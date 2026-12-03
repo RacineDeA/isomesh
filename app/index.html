@@ -2208,7 +2208,8 @@ FIELD_HOOK['info.rack']=(n,v)=>{const I={...(n.info||{})};if(!v){delete I.rack;d
 
 /* ---------- documentation du schéma (runbook, procédures) avec références aux équipements ---------- */
 const DOCS={t:null,
-  find(name){const q=norm(name.trim());let best=null;for(const{n}of allNodes()){const I=n.info||{},keys=[n.label,I.hostname,I.ip].filter(Boolean).map(norm);if(keys.includes(q))return n;if(!best&&keys.some(k=>k.startsWith(q)))best=n}return best},
+  find(name){const q=norm(name.trim()),all=allNodes().map(x=>x.n),ks=n=>{const I=n.info||{};return[n.label,I.hostname,I.ip].filter(Boolean).map(norm)};
+    return all.find(n=>n.label&&norm(n.label)===q)||all.find(n=>ks(n).includes(q))||all.find(n=>ks(n).some(k=>k.startsWith(q)))||null},
   ref(name){const n=this.find(name);if(!n)return`<span class="dref miss" title="Aucun équipement ne porte ce nom">${esc(name)}</span>`;return this.chip(n)},
   chip(n){const I=n.info||{},st=STATUS[I.status];
     return`<button class="dref" data-loc="${n.id}" style="--c:${st?st.color:esc(n.color||iconOf(n.icon).col||'#64748b')}" title="${esc(iconOf(n.icon).name)}${st?' · '+st.name:''} — cliquer pour le voir sur le schéma"><i></i>${esc(nodeName(n))}${I.ip?` <small>${esc(I.ip)}</small>`:''}</button>`},
