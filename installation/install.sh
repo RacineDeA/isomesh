@@ -35,7 +35,15 @@ ok "Node.js $(node -v)"
 
 step "Téléchargement dans $DIR"
 mkdir -p "$DIR"
-curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$DIR" --strip-components=1 --exclude='server/data'
+if ! curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$DIR" --strip-components=1 --exclude='server/data' 2>/dev/null; then
+  # Archive inaccessible (réseau ou DNS filtrant) : fichiers essentiels un par un, par la même adresse que ce script
+  echo "  Archive inaccessible, téléchargement fichier par fichier…"
+  for f in app/index.html app/404.html server/server.js package.json installation/Isomesh.command bin/isomesh.js LICENSE README.md; do
+    mkdir -p "$DIR/$(dirname "$f")"
+    curl -fsSL "https://raw.githubusercontent.com/$REPO/main/$f" -o "$DIR/$f"
+  done
+  chmod +x "$DIR/installation/Isomesh.command" 2>/dev/null || true
+fi
 ok "Fichiers à jour (vos comptes et schémas, dans $DIR/server/data, sont conservés)"
 
 step "Commande « isomesh »"
