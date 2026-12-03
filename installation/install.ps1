@@ -67,7 +67,7 @@ Step 'Lancement'
 $srv = Join-Path $Dir 'server\server.js'
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*$srv*" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Start-Process $ps -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ctl`" start" -WindowStyle Hidden
-Ok "Isomesh démarre en arrière-plan, le navigateur va s'ouvrir."
+& $ps -NoProfile -ExecutionPolicy Bypass -File $ctl start
+Ok "Isomesh tourne en arrière-plan : vous pouvez fermer cette fenêtre."
 Write-Host "    Pour l'arrêter : menu Démarrer › Isomesh › Arrêter Isomesh" -ForegroundColor DarkGray
 Write-Host "    Si une ancienne fenêtre noire « Isomesh » est encore ouverte, fermez-la." -ForegroundColor DarkGray

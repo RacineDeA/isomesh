@@ -2,7 +2,7 @@
 #   powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File isomesh-windows.ps1 [start|stop]
 # « start » : si Isomesh tourne déjà, ouvre simplement le navigateur ; sinon lance le serveur caché puis ouvre le navigateur.
 # « stop »  : arrête le serveur lancé depuis ce dossier.
-# Journal du serveur : server\data\isomesh.log (et isomesh-erreurs.log).
+# Journal du serveur : server\data\isomesh.log
 param([string]$Action = 'start')
 $ErrorActionPreference = 'Stop'
 $Dir    = Split-Path -Parent $PSScriptRoot
@@ -41,13 +41,21 @@ if (-not (Test-Path $node)) {
 
 $data = Join-Path $Dir 'server\data'
 New-Item -ItemType Directory -Force $data | Out-Null
-$env:OPEN_BROWSER = '1'
-Start-Process $node -ArgumentList "`"$Server`"" -WorkingDirectory $Dir -WindowStyle Hidden `
-  -RedirectStandardOutput (Join-Path $data 'isomesh.log') -RedirectStandardError (Join-Path $data 'isomesh-erreurs.log')
+$log = Join-Path $data 'isomesh.log'
+# Lancement sans aucune console (CREATE_NO_WINDOW) : le serveur ne dépend d'aucune fenêtre,
+# même quand Windows Terminal est le terminal par défaut. cmd ne sert qu'à rediriger le journal.
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = Join-Path $env:SystemRoot 'System32\cmd.exe'
+$psi.Arguments = "/d /c `"`"$node`" `"$Server`" > `"$log`" 2>&1`""
+$psi.WorkingDirectory = $Dir
+$psi.UseShellExecute = $false
+$psi.CreateNoWindow = $true
+$psi.EnvironmentVariables['OPEN_BROWSER'] = '1'
+[System.Diagnostics.Process]::Start($psi) | Out-Null
 
 # Le serveur ouvre lui-même le navigateur ; on vérifie seulement qu'il a bien démarré.
 for ($i = 0; $i -lt 20 -and -not (Test-Running); $i++) { Start-Sleep -Milliseconds 500 }
 if (-not (Test-Running)) {
-  Show-Message "Isomesh n'a pas pu démarrer. Détails dans :`n$data\isomesh-erreurs.log" 'Error'
+  Show-Message "Isomesh n'a pas pu démarrer. Détails dans :`n$log" 'Error'
   exit 1
 }

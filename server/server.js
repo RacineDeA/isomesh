@@ -727,6 +727,7 @@ function openBrowser(u) {
 }
 if (process.argv[2]) cli(process.argv.slice(2));
 else {
+  if (process.env.ISOMESH_BACKGROUND === '1') process.on('SIGHUP', () => { }); // lancé en arrière-plan : fermer le terminal ne l'arrête pas
   process.on('uncaughtException', e => console.error('Erreur inattendue (le serveur continue) :', e && e.stack || e));
   const handler = (req, res) => handle(req, res).catch(e => { if (!res.headersSent) send(res, e.code || 500, { error: e.code ? e.message : 'Erreur serveur' }); if (!e.code) console.error(e); });
   const server = TLS ? https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handler) : http.createServer(handler);

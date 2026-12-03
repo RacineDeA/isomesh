@@ -72,12 +72,19 @@ curl -fsSL \
   https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
 ```
 
-Ensuite, tapez simplement `isomesh` pour relancer.
+Isomesh tourne ensuite **en arrière-plan** : vous pouvez fermer le terminal. Les commandes utiles :
+
+| Commande | Effet |
+|---|---|
+| `isomesh` | ouvre Isomesh (le démarre si besoin) |
+| `isomesh stop` | l'arrête |
+| `isomesh status` | indique s'il tourne |
+| `isomesh logs` | affiche le journal |
 
 ### 📦 Sans rien installer
 
 - **Mode local** : téléchargez le ZIP et ouvrez `app/index.html`. Tout est sauvegardé dans le navigateur (sans collaboration).
-- **Double-clic** : `installation/Isomesh.bat` (Windows) ou `installation/Isomesh.command` (macOS). Le serveur tourne tant que sa fenêtre reste ouverte.
+- **Double-clic** : `installation/Isomesh.command` (macOS, tourne en arrière-plan) ou `installation/Isomesh.bat` (Windows, tourne tant que sa fenêtre reste ouverte ; préférez la commande PowerShell ci-dessus pour l'arrière-plan).
 - **npx** : `npx github:RacineDeA/isomesh`
 
 <details>

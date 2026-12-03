@@ -38,19 +38,20 @@ mkdir -p "$DIR"
 if ! curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$DIR" --strip-components=1 --exclude='server/data' 2>/dev/null; then
   # Archive inaccessible (réseau ou DNS filtrant) : fichiers essentiels un par un, par la même adresse que ce script
   echo "  Archive inaccessible, téléchargement fichier par fichier…"
-  for f in app/index.html app/404.html server/server.js package.json installation/Isomesh.command bin/isomesh.js LICENSE README.md; do
+  for f in app/index.html app/404.html server/server.js package.json installation/Isomesh.command installation/isomesh.sh bin/isomesh.js LICENSE README.md; do
     mkdir -p "$DIR/$(dirname "$f")"
     curl -fsSL "https://raw.githubusercontent.com/$REPO/main/$f" -o "$DIR/$f"
   done
-  chmod +x "$DIR/installation/Isomesh.command" 2>/dev/null || true
+  chmod +x "$DIR/installation/Isomesh.command" "$DIR/installation/isomesh.sh" 2>/dev/null || true
 fi
 ok "Fichiers à jour (vos comptes et schémas, dans $DIR/server/data, sont conservés)"
 
 step "Commande « isomesh »"
+chmod +x "$DIR/installation/isomesh.sh" "$DIR/installation/Isomesh.command" 2>/dev/null || true
 BIN="$HOME/.local/bin"; mkdir -p "$BIN"
-printf '#!/usr/bin/env bash\nOPEN_BROWSER="${OPEN_BROWSER:-1}" exec node "%s/server/server.js" "$@"\n' "$DIR" > "$BIN/isomesh"; chmod +x "$BIN/isomesh"
-case ":$PATH:" in *":$BIN:"*) ok "Tapez « isomesh » pour lancer l'app" ;; *) ok "Lancez l'app avec : $BIN/isomesh  (ajoutez $BIN à votre PATH pour taper simplement « isomesh »)";; esac
+printf '#!/usr/bin/env bash\nexec bash "%s/installation/isomesh.sh" "$@"\n' "$DIR" > "$BIN/isomesh"; chmod +x "$BIN/isomesh"
+case ":$PATH:" in *":$BIN:"*) ok "Commande « isomesh » prête (isomesh stop pour l'arrêter)" ;; *) ok "Lancez l'app avec : $BIN/isomesh  (ajoutez $BIN à votre PATH pour taper simplement « isomesh »)";; esac
 
 step "Lancement"
-echo "  Le navigateur va s'ouvrir. Ctrl+C pour arrêter le serveur."
-cd "$DIR" && OPEN_BROWSER=1 exec node server/server.js
+bash "$DIR/installation/isomesh.sh" stop >/dev/null 2>&1 || true   # ancienne instance : on repart sur les fichiers à jour
+bash "$DIR/installation/isomesh.sh" start
