@@ -29,6 +29,7 @@
 | 🧊 **Isométrique et vivant** | Près de 70 icônes 3D (réseau, serveurs, cloud, sécurité, Kubernetes…), zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés. |
 | 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
+| 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
 | 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |
 | 🔎 **Vraiment utile** | Fiches CMDB, plan d'adressage IP, contrôles automatiques, analyse des points uniques de défaillance et simulation de pannes. |
 | 🎬 **Présentable** | Scènes, mode présentation cinématique, pointeur laser, liens de consultation sans compte, intégration en iframe. |
@@ -43,9 +44,7 @@ Choisissez **une** méthode. Toutes affichent un lien de première installation 
 
 <p align="center"><img src="docs/gifs/installation.gif" alt="docker compose up puis lien de première installation" width="78%"></p>
 
-<table>
-<tr><th>🐳 Docker <sub>(recommandé)</sub></th><th>🪟 Windows</th></tr>
-<tr><td>
+### 🐳 Docker <sub>(recommandé, toutes plateformes)</sub>
 
 ```bash
 docker run -d --name isomesh -p 8080:8080 \
@@ -53,36 +52,33 @@ docker run -d --name isomesh -p 8080:8080 \
 docker logs isomesh
 ```
 
-ou, depuis ce dépôt : `docker compose up -d`
+Ou, depuis ce dépôt : `docker compose up -d`. Le lien de première installation s'affiche dans les logs.
 
-</td><td>
+### 🪟 Windows
 
 Dans **PowerShell** :
 
 ```powershell
-irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 | iex
+irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 |
+  iex
 ```
 
 Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Bureau et ouvre le navigateur.
 
-</td></tr>
-<tr><th>🍎 macOS · 🐧 Linux</th><th>📦 Sans rien installer</th></tr>
-<tr><td>
+### 🍎 macOS · 🐧 Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
+curl -fsSL \
+  https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
 ```
 
-Puis tapez simplement `isomesh` pour relancer.
+Ensuite, tapez simplement `isomesh` pour relancer.
 
-</td><td>
+### 📦 Sans rien installer
 
-- **Mode local** : téléchargez le ZIP et ouvrez `app/index.html` — tout est sauvegardé dans le navigateur (sans collaboration).
+- **Mode local** : téléchargez le ZIP et ouvrez `app/index.html`. Tout est sauvegardé dans le navigateur (sans collaboration).
 - **Double-clic** : `installation/Isomesh.bat` (Windows) ou `installation/Isomesh.command` (macOS).
 - **npx** : `npx github:RacineDeA/isomesh`
-
-</td></tr>
-</table>
 
 <details>
 <summary><b>🌍 Mettre Isomesh en ligne pour votre équipe (HTTPS, nom de domaine)</b></summary>
@@ -128,7 +124,9 @@ Chaque collègue a son curseur nommé et coloré, ses sélections apparaissent e
 ### 🗄 Vue baies (rack elevation)
 Rangez serveurs, switchs et onduleurs **au U près**. Glissez pour réorganiser, double-cliquez pour retrouver l'équipement sur le schéma. Les chevauchements et dépassements sont signalés par les contrôles automatiques.
 
-<p align="center"><img src="docs/gifs/racks.gif" alt="Glisser-déposer d'équipements dans l'élévation d'une baie 42U" width="88%"></p>
+Cliquez un switch pour voir **sa façade** : chaque port branché prend la couleur de sa liaison (cuivre, fibre), avec l'équipement et le port d'en face. Le nombre de ports (8, 16, 24, 48…) et les ports SFP se règlent dans la fiche, le port de chaque bout se choisit sur la liaison, et « Numéroter » attribue les ports libres d'un coup. Un port utilisé deux fois est signalé par les contrôles.
+
+<p align="center"><img src="docs/gifs/racks.gif" alt="Élévation d'une baie 42U, puis façade des ports d'un switch" width="88%"></p>
 
 ### 📘 Documentation liée au schéma
 Un runbook Markdown par schéma : procédures, accès, checklists. Tapez `[[Nom d'un équipement]]` : la référence affiche son statut et son IP, et un clic vous emmène dessus.
@@ -169,6 +167,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 
 - Fiche technique par équipement : hostname, IP, VLAN, OS, rôle, responsable, modèle, champs libres
 - **Vue baies** : position et hauteur en U, remplissage, rangement automatique des équipements reliés
+- **Ports réseau** : nombre de ports et SFP par équipement, façade avec ce qui est branché sur chaque port, port choisi aux deux bouts d'une liaison, numérotation automatique, doublons détectés
 - **Documentation Markdown** du schéma avec références `[[équipement]]`
 - Inventaire, plan d'adressage IP, détection des conflits et sous-réseaux incohérents
 - Analyse réseau : chemins, points uniques de défaillance, simulation de pannes

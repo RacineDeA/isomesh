@@ -2052,6 +2052,11 @@ function renderExtras(){renderOverlay();renderComments();scheduleMinimap();sched
 .rk-svg{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;user-select:none;touch-action:none}
 .rk-svg .dev{cursor:grab}.rk-svg .dev:hover rect.body{filter:brightness(1.12)}.rk-svg.ro .dev{cursor:pointer}
 .rk-side h4{margin:0 0 6px}.rk-meter{height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin:6px 0 14px}.rk-meter i{display:block;height:100%;background:linear-gradient(90deg,#4F6EF7,#22D3EE)}
+.pf-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.pf-h b{font-size:15px}.pf-ctl{margin-left:auto;display:flex;gap:6px}.pf-ctl select{width:auto}
+.pf-face{background:linear-gradient(#1f2937,#111827);border:1px solid #334155;border-radius:12px;padding:16px 14px 10px;overflow-x:auto;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.pf-face .pt.used{cursor:pointer}.pf-face .pt.used:hover rect:first-child{stroke:#fff;stroke-opacity:1;stroke-width:2}
+.pf-tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}.pf-tbl th{text-align:left;color:var(--muted);font-weight:600;padding:5px 6px;border-bottom:1px solid var(--line)}.pf-tbl td{padding:5px 6px;border-bottom:1px solid var(--line)}.pf-tbl select,.pf-ctl select{width:auto;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font:inherit;font-size:12.5px}
+.pf-tbl .dot{width:9px;height:9px;border-radius:3px;display:inline-block;margin:0 2px -1px 0}.pf-warn{color:#f59e0b;font-size:12.5px;margin:8px 0 0}
 .rk-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;margin-bottom:5px;background:var(--panel2);font-size:12.5px}
 .rk-row .u{font:600 11px ui-monospace,Menlo,monospace;color:var(--muted);min-width:44px}.rk-row .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rk-row .dot{width:9px;height:9px;border-radius:3px;flex:none}
@@ -2141,7 +2146,7 @@ const RACK={cur:null,drag:null,
         if(k==='all'){let n0=0;for(const n of cand){const u=this.firstFree(rk.id,n);if(u){this.setPos(n,rk.id,u);n0++}}commit();render();toast(n0+' équipement(s) rangé(s) dans '+nodeName(rk));return this.draw()}}
       if(b=t.closest('[data-rkin]')){const n=findItem(b.dataset.rkin).it,u=this.firstFree(rk.id,n);if(!u)return toast('⚠️ Plus assez de place dans cette baie ('+this.hu(n)+' U nécessaires)');this.setPos(n,rk.id,u);commit();render();return this.draw()}
       if(b=t.closest('[data-rkout]')){const n=findItem(b.dataset.rkout).it,I={...n.info};delete I.rack;delete I.ru;n.info=I;commit();render();return this.draw()}
-      if(S.ro&&(b=t.closest('.dev')))locate(b.dataset.id)};
+      if(S.ro&&(b=t.closest('.dev'))){const n=findItem(b.dataset.id).it;if(PORTS.isNet(n))return PORTS.open(n.id);locate(b.dataset.id)}};
     c.ondblclick=e=>{const d=e.target.closest('.dev');if(d)locate(d.dataset.id)};
     c.onchange=e=>{if(e.target.matches('[data-rksz]')){const u=+e.target.value,top=Math.max(0,...pl.map(({n})=>+n.info.ru+this.hu(n)-1));if(u<top){e.target.value=sz;return toast('⚠️ Des équipements sont placés jusqu\'au U'+top)}rk.info={...(rk.info||{}),rackU:u};commit();render();this.draw()}};
     const sv=c.querySelector('.rk-svg');if(!S.ro)this.bindDrag(sv,rk,sz)},
@@ -2155,14 +2160,14 @@ const RACK={cur:null,drag:null,
       s+=`<g class="dev" data-id="${n.id}" transform="translate(0,0)"><title>${esc(lbl)}${I.ip?' — '+esc(I.ip):''} (U${u}${h>1?'–'+(u+h-1):''})</title>
         <rect class="body" x="${X0+1}" y="${yy+1}" width="${IW-2}" height="${hh}" rx="3" fill="${esc(col)}"/><rect x="${X0+1}" y="${yy+1}" width="${IW-2}" height="${hh}" rx="3" fill="url(#rkShine)"/>
         <rect x="${X0+6}" y="${yy+4}" width="4" height="${hh-6}" rx="1" fill="rgba(0,0,0,.25)"/>
-        <text x="${X0+16}" y="${yy+hh/2+(h>1?-1:4)}" font-size="${h>1?11:10}" font-weight="700" fill="#fff">${esc(lbl.slice(0,26))}</text>${h>1&&I.ip?`<text x="${X0+16}" y="${yy+hh/2+12}" font-size="9" fill="rgba(255,255,255,.8)" font-family="ui-monospace,Menlo,monospace">${esc(String(I.ip).slice(0,22))}</text>`:''}
-        <circle cx="${X0+IW-12}" cy="${yy+hh/2+1}" r="2.6" fill="${st?st.color:'#22c55e'}"/><circle cx="${X0+IW-20}" cy="${yy+hh/2+1}" r="2" fill="#38bdf8" opacity=".85"/></g>`}
+        <text x="${X0+16}" y="${yy+hh/2+(h>1?-1:4)}" font-size="${h>1?11:10}" font-weight="700" fill="#fff">${esc(lbl.slice(0,PORTS.isSwitch(n)?Math.max(9,22-Math.ceil(PORTS.total(n)/4)):26))}</text>${h>1&&I.ip?`<text x="${X0+16}" y="${yy+hh/2+12}" font-size="9" fill="rgba(255,255,255,.8)" font-family="ui-monospace,Menlo,monospace">${esc(String(I.ip).slice(0,22))}</text>`:''}
+        ${PORTS.isSwitch(n)?PORTS.mini(n,X0+IW-26,yy,hh):''}<circle cx="${X0+IW-12}" cy="${yy+hh/2+1}" r="2.6" fill="${st?st.color:'#22c55e'}"/><circle cx="${X0+IW-20}" cy="${yy+hh/2+1}" r="2" fill="#38bdf8" opacity=".85"/></g>`}
     return`<svg class="rk-svg${S.ro?' ro':''}" width="${W}" height="${H+34}" viewBox="0 0 ${W} ${H+34}"><defs><linearGradient id="rkShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>${s}<rect class="rk-ghost" x="${X0}" y="0" width="${IW}" height="0" rx="3" fill="none" stroke="#22D3EE" stroke-width="2" stroke-dasharray="5 3" display="none"/></svg>`},
   bindDrag(sv,rk,sz){const UH=this.UH,top=16,gh=sv.querySelector('.rk-ghost');
     sv.addEventListener('pointerdown',e=>{const d=e.target.closest('.dev');if(!d)return;const n=findItem(d.dataset.id).it,h=this.hu(n),r=sv.getBoundingClientRect(),sc=r.height/sv.viewBox.baseVal.height,y0=e.clientY,u0=+n.info.ru;sv.setPointerCapture(e.pointerId);
       let u=u0;const mv=ev=>{const du=Math.round(-(ev.clientY-y0)/sc/UH);u=Math.max(1,Math.min(sz-h+1,u0+du));d.setAttribute('transform',`translate(0,${(u0-u)*UH})`);const ok=this.fits(rk.id,n,u);gh.setAttribute('display','');gh.setAttribute('y',top+(sz-(u+h-1))*UH);gh.setAttribute('height',h*UH-1);gh.setAttribute('stroke',ok?'#22D3EE':'#ef4444')};
       const up=()=>{sv.removeEventListener('pointermove',mv);sv.removeEventListener('pointerup',up);gh.setAttribute('display','none');
-        if(u!==u0){if(this.fits(rk.id,n,u)){this.setPos(n,rk.id,u);commit();render()}else toast('⚠️ Emplacement déjà occupé')}this.draw()};
+        if(u===u0&&PORTS.isNet(n))return PORTS.open(n.id);if(u!==u0){if(this.fits(rk.id,n,u)){this.setPos(n,rk.id,u);commit();render()}else toast('⚠️ Emplacement déjà occupé')}this.draw()};
       sv.addEventListener('pointermove',mv);sv.addEventListener('pointerup',up)})}};
 CMDX.racks=()=>RACK.open();
 PANEL_ACTS.rackview=(b,its)=>RACK.open(its[0].icon==='rack'?its[0].id:(its[0].info||{}).rack);
@@ -2183,7 +2188,8 @@ FIELD_HOOK['info.rack']=(n,v)=>{const I={...(n.info||{})};if(!v){delete I.rack;d
 /* ---------- documentation du schéma (runbook, procédures) avec références aux équipements ---------- */
 const DOCS={t:null,
   find(name){const q=norm(name.trim());let best=null;for(const{n}of allNodes()){const I=n.info||{},keys=[n.label,I.hostname,I.ip].filter(Boolean).map(norm);if(keys.includes(q))return n;if(!best&&keys.some(k=>k.startsWith(q)))best=n}return best},
-  ref(name){const n=this.find(name);if(!n)return`<span class="dref miss" title="Aucun équipement ne porte ce nom">${esc(name)}</span>`;const I=n.info||{},st=STATUS[I.status];
+  ref(name){const n=this.find(name);if(!n)return`<span class="dref miss" title="Aucun équipement ne porte ce nom">${esc(name)}</span>`;return this.chip(n)},
+  chip(n){const I=n.info||{},st=STATUS[I.status];
     return`<button class="dref" data-loc="${n.id}" style="--c:${st?st.color:esc(n.color||iconOf(n.icon).col||'#64748b')}" title="${esc(iconOf(n.icon).name)}${st?' · '+st.name:''} — cliquer pour le voir sur le schéma"><i></i>${esc(nodeName(n))}${I.ip?` <small>${esc(I.ip)}</small>`:''}</button>`},
   inline(raw){const refs=[];let s=String(raw).replace(/\[\[([^\]\n]{1,80})\]\]/g,(m,n)=>{refs.push(n);return'\u0000'+(refs.length-1)+'\u0000'});s=esc(s);
     s=s.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/~~([^~]+)~~/g,'<s>$1</s>')
@@ -2283,6 +2289,69 @@ async function importIconUrl(url){if(S.ro)return toast('Lecture seule');if(url==
 /* ---------- branchements : palette, boutons ---------- */
 {const al=actionList;actionList=function(){const l=al();l.splice(4,0,['Vue baies (élévation des racks)','',()=>RACK.open()],['Documentation du schéma (runbook)','',()=>DOCS.open()]);
   l.push(['Importer une icône depuis un lien','',()=>importIconUrl()],['Importer un pack d\'icônes','',importIconPack],['Exporter mes icônes en pack','',exportIconPack]);if(NET.on&&NET.me&&NET.me.admin)l.push(['Journal d\'audit (administration)','',openAudit]);return l}}
+/* ---------- ports des switchs : façade, branchements, numérotation ---------- */
+const PORT_DEF={switch:24,patch:24,router:4,firewall:8,lb:4,waf:4,ont:4,'k8s-node':2,hypervisor:4,server:2,storage:2};
+const PORT_CHOICES=[0,2,4,5,8,10,12,16,24,28,32,48,52,96];
+const PORTS={
+  count(n){const v=(n.info||{}).ports;return v!==undefined&&v!==''?Math.max(0,Math.min(96,+v||0)):(PORT_DEF[n.icon]||0)},
+  sfp(n){return Math.max(0,Math.min(8,+((n.info||{}).sfp)||0))},
+  total(n){return this.count(n)+this.sfp(n)},
+  setCount(n,N){const old=this.count(n);for(const l of this.links(n))if(l.port>old)l.c[l.end]=l.port-old+N;n.info={...(n.info||{}),ports:N}},
+  isNet(n){return this.isSwitch(n)&&/^(switch|patch|router|firewall|lb|waf|ont)$/.test(n.icon)},
+  isSwitch(n){return n&&n.kind==='node'&&this.total(n)>0},
+  name(n,p){const N=this.count(n);p=+p;return p>N?'SFP'+(p-N):String(p)},
+  links(n){const f=findItem(n.id);if(!f)return[];const out=[];
+    for(const c of S.doc.pages[f.pi].items)if(c.kind==='conn'){const a=c.from&&c.from.id,b=c.to&&c.to.id;
+      if(a===n.id&&b!==n.id)out.push({end:'pa',port:+c.pa||0,c,peer:findItem(b),pend:'pb',pp:+c.pb||0});
+      else if(b===n.id&&a!==n.id)out.push({end:'pb',port:+c.pb||0,c,peer:findItem(a),pend:'pa',pp:+c.pa||0})}
+    return out.filter(l=>l.peer)},
+  used(n){const m=new Map();for(const l of this.links(n))if(l.port&&!m.has(l.port))m.set(l.port,l);return m},
+  free(n,keep){const u=this.used(n),T=this.total(n);const r=[];for(let p=1;p<=T;p++)if(!u.has(p)||p===keep)r.push(p);return r},
+  col(c){const m=MEDIA[c.media];return c.color&&c.color!=='#64748b'?c.color:(m?m.color:'#3b82f6')},
+  auto(n){const N=this.count(n),fr=this.free(n),cu=fr.filter(p=>p<=N),sf=fr.filter(p=>p>N);let k=0;
+    for(const l of this.links(n))if(!l.port){const q=l.c.media==='fibre'&&sf.length?sf:(cu.length?cu:sf);const p=q.shift();if(!p)break;l.c[l.end]=p;k++}return k},
+  mini(n,xr,yy,hh){const f=this.face(n,false);if(!f.w)return'';const k=Math.min(1.6,(hh-5)/f.h,96/f.w);return`<g transform="translate(${(xr-f.w*k).toFixed(1)},${(yy+1+(hh-f.h*k)/2).toFixed(1)}) scale(${k.toFixed(3)})">${f.svg}</g>`},
+  /* façade : ports impairs en haut, pairs en bas, comme sur un vrai switch */
+  face(n,big){const N=this.count(n),S2=this.sfp(n),u=this.used(n),pw=big?26:5,ph=big?20:4,gap=big?5:1.2,cols=Math.ceil(N/2)||0;
+    const cell=(p,x,y)=>{const l=u.get(p),c=l?this.col(l.c):null;const t=l?`Port ${this.name(n,p)} → ${nodeName(l.peer.it)}${l.pp?' (port '+(this.isSwitch(l.peer.it)?this.name(l.peer.it,l.pp):l.pp)+')':''}${l.c.bw?' · '+l.c.bw:''}`:`Port ${this.name(n,p)} : libre`;
+      return big?`<g class="pt${l?' used':''}" data-port="${p}"><title>${esc(t)}</title><rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="3" fill="${l?esc(c):'#1e293b'}" stroke="${l?'#fff':'#475569'}" stroke-opacity="${l?.35:1}"/><rect x="${x+pw/2-5}" y="${y+(p%2?ph-6:2)}" width="10" height="4" rx="1" fill="#0b1020" opacity=".55"/><text x="${x+pw/2}" y="${p%2?y-4:y+ph+11}" text-anchor="middle" font-size="9" fill="#94a3b8" font-family="ui-monospace,Menlo,monospace">${this.name(n,p)}</text></g>`
+        :`<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx=".8" fill="${l?esc(c):'#0b1020'}" opacity="${l?1:.55}"><title>${esc(t)}</title></rect>`};
+    let s='';for(let p=1;p<=N;p++){const col=Math.floor((p-1)/2),grp=Math.floor(col/6);s+=cell(p,col*(pw+gap)+grp*(big?10:2),p%2?0:ph+gap+(big?16:0))}
+    const x0=cols*(pw+gap)+Math.floor((cols-1)/6)*(big?10:2)+(big?22:5);for(let i=1;i<=S2;i++){const p=N+i,col=Math.floor((i-1)/2);s+=cell(p,x0+col*(pw+gap),i%2?0:ph+gap+(big?16:0))}
+    const w=x0+Math.ceil(S2/2)*(pw+gap),h=2*ph+gap+(big?16:0);return{svg:s,w:S2?w:x0-(big?22:5),h}},
+  html(n){const ro=S.ro,N=this.count(n),T=this.total(n),ls=this.links(n),u=this.used(n),un=ls.filter(l=>!l.port),f=this.face(n,true);
+    const dup=[];{const seen=new Map();for(const l of ls)if(l.port){if(seen.has(l.port))dup.push(l);else seen.set(l.port,l)}}
+    const opt=(l)=>`<select data-pset="${l.c.id}" data-end="${l.end}"><option value="">—</option>${this.free(n,l.port).map(p=>`<option value="${p}"${p===l.port?' selected':''}>${this.name(n,p)}</option>`).join('')}</select>`;
+    const rows=[...u.values()].sort((a,b)=>a.port-b.port).map(l=>{const pe=l.peer.it,I=pe.info||{},m=MEDIA[l.c.media];return`<tr><td><b>${this.name(n,l.port)}</b></td><td>${DOCS.chip(pe)}</td><td>${l.pp?(this.isSwitch(pe)?this.name(pe,l.pp):l.pp):'<span class="tips">—</span>'}</td><td><span class="dot" style="background:${esc(this.col(l.c))}"></span> ${esc(m?m.name:'Liaison')}${l.c.bw?' · '+esc(l.c.bw):''}</td><td>${esc(I.vlan||'')}</td><td>${ro?'':opt(l)}</td></tr>`}).join('');
+    return`<div class="pf-card"><div class="pf-h"><b>${esc(nodeName(n))}</b><span class="tips">${u.size} / ${T} ports utilisés${this.sfp(n)?` · dont ${this.sfp(n)} SFP`:''}</span>
+      ${ro?'':`<span class="pf-ctl"><select data-pcount title="Nombre de ports">${PORT_CHOICES.filter(x=>x).map(x=>`<option value="${x}"${x===N?' selected':''}>${x} ports</option>`).join('')}</select><select data-psfp title="Ports SFP (fibre)">${[0,2,4,8].map(x=>`<option value="${x}"${x===this.sfp(n)?' selected':''}>${x} SFP</option>`).join('')}</select>${un.length?`<button class="mini" data-pauto>Numéroter (${un.length})</button>`:''}</span>`}</div>
+      <div class="pf-face"><svg viewBox="-6 -14 ${f.w+12} ${f.h+30}" width="${Math.min(720,f.w+12)}" style="max-width:100%">${f.svg}</svg></div>
+      ${dup.length?`<p class="pf-warn">⚠️ Port en double : ${dup.map(l=>this.name(n,l.port)+' ('+esc(nodeName(l.peer.it))+')').join(', ')}</p>`:''}
+      ${rows?`<table class="pf-tbl"><thead><tr><th>Port</th><th>Branché sur</th><th>Port distant</th><th>Liaison</th><th>VLAN</th><th>${ro?'':'Changer'}</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="tips">Aucun port branché. Reliez cet équipement à d\'autres avec l\'outil connecteur (C).</p>'}
+      ${un.length?`<h4>Liaisons sans port (${un.length})</h4>${un.map(l=>`<div class="rk-row"><span class="grow">${DOCS.chip(l.peer.it)}</span>${ro?'':opt(l)}</div>`).join('')}`:''}</div>`},
+  bind(box,n,redraw){box.onchange=e=>{const t=e.target;if(t.matches('[data-pset]')){const c=findItem(t.dataset.pset).it;if(t.value)c[t.dataset.end]=+t.value;else delete c[t.dataset.end];commit();render();redraw()}
+      else if(t.matches('[data-pcount]')){this.setCount(n,+t.value);commit();render();redraw()}
+      else if(t.matches('[data-psfp]')){n.info={...(n.info||{}),sfp:+t.value};commit();render();redraw()}};
+    box.onclick=e=>{if(e.target.closest('[data-rkv]'))return RACK.open(n.info.rack);if(e.target.closest('[data-pauto]')){const k=this.auto(n);commit();render();toast(k+' port(s) numéroté(s)');return redraw()}
+      const r=e.target.closest('[data-loc]');if(r)return locate(r.dataset.loc);const p=e.target.closest('[data-port]');if(p){const l=this.used(n).get(+p.dataset.port);if(l)locate(l.peer.it.id)}}},
+  open(id){const n=findItem(id).it;const draw=()=>{const c=fmodal(`<h3>Ports · ${esc(nodeName(n))}</h3>${this.html(n)}<div class="btns">${(n.info||{}).rack?'<button class="btn" data-rkv>Voir la baie</button>':''}<button class="btn" data-close>Fermer</button></div>`,'xwide');
+    this.bind(c,n,draw)};draw()}};
+PANEL_ACTS.ports=(b,its)=>PORTS.open(its[0].id);
+/* panneau : nombre de ports d'un équipement, ports aux deux bouts d'une liaison */
+{const bp=buildPanel;buildPanel=function(){bp();const its=selItems();if(its.length!==1)return;const it=its[0],last=[...props.querySelectorAll('.acts')].pop();if(!last)return;let h='';
+  if(it.kind==='node'&&(PORT_DEF[it.icon]||(it.info||{}).ports)){const u=PORTS.used(it).size;h=sec('ports','Ports réseau',`<div class="row2">${F('Ports',inSel('info.ports',String(PORTS.count(it)),PORT_CHOICES.map(x=>[String(x),x?x+' ports':'Aucun'])))}${F('SFP (fibre)',inSel('info.sfp',String(PORTS.sfp(it)),[0,2,4,8].map(x=>[String(x),String(x)])))}</div>${PORTS.total(it)?`<button class="mini" data-act="ports">Voir la façade (${u} / ${PORTS.total(it)} utilisés)</button>`:''}`)}
+  else if(it.kind==='conn'){const A=findItem(it.from&&it.from.id),B=findItem(it.to&&it.to.id),end=(x,k)=>x&&PORTS.isSwitch(x.it)?F('Port côté '+esc(nodeName(x.it)),`<select data-field="${k}"><option value="">—</option>${PORTS.free(x.it,+it[k]||0).map(p=>`<option value="${p}"${p===+it[k]?' selected':''}>${PORTS.name(x.it,p)}</option>`).join('')}</select>`):'';
+    const e1=end(A,'pa'),e2=end(B,'pb');if(e1||e2)h=sec('cports','Ports',`<div class="row2">${e1}${e2}</div>`)}
+  if(h)last.insertAdjacentHTML('beforebegin',h)}}
+FIELD_HOOK.pa=(c,v)=>{if(v)c.pa=+v;else delete c.pa};FIELD_HOOK.pb=(c,v)=>{if(v)c.pb=+v;else delete c.pb};
+FIELD_HOOK['info.ports']=(n,v)=>{PORTS.setCount(n,+v);S.panelKey=null};FIELD_HOOK['info.sfp']=(n,v)=>{n.info={...(n.info||{}),sfp:+v};S.panelKey=null};
+/* contrôles : port en double, port inexistant */
+{const rc=runChecks;runChecks=function(){const out=rc();for(const{n,p}of allNodes()){if(!PORTS.isSwitch(n))continue;const T=PORTS.total(n),seen=new Map();
+  for(const l of PORTS.links(n)){if(!l.port)continue;if(l.port>T)out.push({sev:'warn',msg:`${nodeName(n)} : port ${l.port} inexistant (${T} ports)`,id:n.id,p});
+    const o=seen.get(l.port);if(o)out.push({sev:'err',msg:`${nodeName(n)} : port ${PORTS.name(n,l.port)} utilisé deux fois (${nodeName(o.peer.it)} et ${nodeName(l.peer.it)})`,id:n.id,p});else seen.set(l.port,l)}}return out}}
+/* vue baie : façade miniature des switchs, clic = carte des ports */
+{const dr=RACK.draw;RACK.draw=function(){dr.call(this);const prev=fCard.onclick;fCard.onclick=e=>{const b=e.target.closest('[data-rkports]');if(b)return PORTS.open(b.dataset.rkports);if(prev)prev(e)}}}
+{const rw=RACK.row;RACK.row=function(n,u,btn){return rw.call(this,n,u,(PORTS.isSwitch(n)?`<button class="mini" data-rkports="${n.id}" title="Voir les ports">🔌 ${PORTS.used(n).size}/${PORTS.total(n)}</button>`:'')+btn)}}
 </script>
 </body>
 </html>
