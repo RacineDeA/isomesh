@@ -1,0 +1,3 @@
+# Scripts Windows : fins de ligne CRLF conservées telles quelles (aussi via raw.githubusercontent.com)
+*.bat -text
+*.ps1 -text

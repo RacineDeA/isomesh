@@ -23,6 +23,9 @@ start https://nodejs.org
 pause
 exit /b 1
 :run
+echo   Isomesh tourne tant que cette fenetre reste ouverte.
+echo   Pour le garder en arriere-plan sans fenetre : utilisez le raccourci cree par l'installeur.
+echo.
 set OPEN_BROWSER=1
 node server\server.js
 pause

@@ -63,7 +63,7 @@ irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/instal
   iex
 ```
 
-Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Bureau et ouvre le navigateur.
+Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Bureau et ouvre le navigateur. Isomesh tourne ensuite **en arrière-plan, sans fenêtre** : fermer le navigateur ne l'arrête pas, et le raccourci rouvre simplement l'app. Pour l'arrêter : menu Démarrer › Isomesh › **Arrêter Isomesh**.
 
 ### 🍎 macOS · 🐧 Linux
 
@@ -77,7 +77,7 @@ Ensuite, tapez simplement `isomesh` pour relancer.
 ### 📦 Sans rien installer
 
 - **Mode local** : téléchargez le ZIP et ouvrez `app/index.html`. Tout est sauvegardé dans le navigateur (sans collaboration).
-- **Double-clic** : `installation/Isomesh.bat` (Windows) ou `installation/Isomesh.command` (macOS).
+- **Double-clic** : `installation/Isomesh.bat` (Windows) ou `installation/Isomesh.command` (macOS). Le serveur tourne tant que sa fenêtre reste ouverte.
 - **npx** : `npx github:RacineDeA/isomesh`
 
 <details>

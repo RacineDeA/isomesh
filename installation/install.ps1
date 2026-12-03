@@ -22,7 +22,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 Ok ("Node.js " + (node -v))
 
 Step "Téléchargement dans $Dir"
-$Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','LICENSE','README.md'
+$Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','installation/isomesh-windows.ps1','LICENSE','README.md'
 $zip = Join-Path $env:TEMP 'isomesh.zip'; $tmp = Join-Path $env:TEMP 'isomesh-src'
 New-Item -ItemType Directory -Force $Dir | Out-Null
 try {
@@ -45,11 +45,29 @@ try {
 }
 Ok 'Fichiers à jour (vos comptes et schémas sont conservés)'
 
-Step 'Raccourci sur le Bureau'
-$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Isomesh.lnk'))
-$lnk.TargetPath = Join-Path $Dir 'installation\Isomesh.bat'; $lnk.WorkingDirectory = $Dir; $lnk.Description = 'Lancer Isomesh'; $lnk.Save()
-Ok 'Raccourci « Isomesh » créé sur le Bureau'
+Step 'Raccourcis'
+# Le serveur tourne en arrière-plan, sans fenêtre : fermer le navigateur ne l'arrête pas.
+$ps  = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$ctl = Join-Path $Dir 'installation\isomesh-windows.ps1'
+$ico = Join-Path $env:SystemRoot 'System32\SHELL32.dll'
+function New-Shortcut($path, $action, $desc, $icon) {
+  $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+  $l.TargetPath = $ps; $l.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ctl`" $action"
+  $l.WorkingDirectory = $Dir; $l.Description = $desc; $l.IconLocation = "$ico,$icon"; $l.WindowStyle = 7; $l.Save()
+}
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Isomesh'
+New-Item -ItemType Directory -Force $menu | Out-Null
+New-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 13
+New-Shortcut (Join-Path $menu 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 13
+New-Shortcut (Join-Path $menu 'Arrêter Isomesh.lnk') 'stop' 'Arrêter le serveur Isomesh' 27
+Ok 'Raccourci « Isomesh » sur le Bureau, « Arrêter Isomesh » dans le menu Démarrer'
 
 Step 'Lancement'
-Start-Process (Join-Path $Dir 'installation\Isomesh.bat') -WorkingDirectory $Dir
-Ok "Isomesh démarre dans une nouvelle fenêtre, le navigateur va s'ouvrir."
+# Serveur Isomesh déjà lancé depuis ce dossier : on l'arrête pour repartir sur les fichiers à jour
+$srv = Join-Path $Dir 'server\server.js'
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*$srv*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Process $ps -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ctl`" start" -WindowStyle Hidden
+Ok "Isomesh démarre en arrière-plan, le navigateur va s'ouvrir."
+Write-Host "    Pour l'arrêter : menu Démarrer › Isomesh › Arrêter Isomesh" -ForegroundColor DarkGray
+Write-Host "    Si une ancienne fenêtre noire « Isomesh » est encore ouverte, fermez-la." -ForegroundColor DarkGray
