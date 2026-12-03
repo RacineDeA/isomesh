@@ -2071,6 +2071,7 @@ function renderExtras(){renderOverlay();renderComments();scheduleMinimap();sched
 .rk-svg{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;user-select:none;touch-action:none}
 .rk-svg .dev{cursor:grab}.rk-svg .dev:hover rect.body{filter:brightness(1.12)}.rk-svg.ro .dev{cursor:pointer}
 .rk-side h4{margin:0 0 6px}.rk-meter{height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin:6px 0 14px}.rk-meter i{display:block;height:100%;background:linear-gradient(90deg,#4F6EF7,#22D3EE)}
+.iu-help{margin:0 0 12px 18px;padding:0;font-size:13px;line-height:1.55}.iu-help li{margin-bottom:6px}
 .lib-add{margin-left:auto;display:inline-flex;gap:4px}.lib-add .mini{padding:2px 7px}
 .pf-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.pf-h b{font-size:15px}.pf-ctl{margin-left:auto;display:flex;gap:6px}.pf-ctl select{width:auto}
 .pf-face{background:linear-gradient(#1f2937,#111827);border:1px solid #334155;border-radius:12px;padding:16px 14px 10px;overflow-x:auto;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
@@ -2302,8 +2303,8 @@ async function importIconUrl(url){if(S.ro)return toast('Lecture seule');if(url==
   url=String(url||'').trim();if(!url)return;if(!/^https?:\/\//i.test(url))return toast('⚠️ Le lien doit commencer par http:// ou https://');toast('Téléchargement de l\'icône…');let ic=null;
   try{if(NET.on&&NET.me)ic=await NET.api('/api/icon-from-url','POST',{url});
     else{const r=await fetch(url);if(!r.ok)throw new Error('Le site a répondu '+r.status);const b=await r.blob();if(b.size>2e6)throw new Error('Image trop lourde');const src=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});ic={name:decodeURIComponent(url.split(/[?#]/)[0].split('/').pop().replace(/\.[a-z0-9]+$/i,''))||'icône',src}}}
-  catch(e){return toast('⚠️ '+(NET.on?e.message:'Ce site bloque le téléchargement direct : enregistrez l\'image puis importez le fichier'))}
-  if(!ic||!SAFE_SRC.test(ic.src))return toast('⚠️ Ce lien ne pointe pas vers une image prise en charge');
+  catch(e){return iconUrlHelp(NET.on?e.message:'Ce site bloque le téléchargement direct depuis le navigateur')}
+  if(!ic||!SAFE_SRC.test(ic.src))return iconUrlHelp('Ce lien ne pointe pas vers une image prise en charge');
   const id=uid();S.doc.customIcons.push({id,name:String(ic.name).slice(0,60),src:ic.src});commit();buildLib();render();toast('Icône « '+ic.name+' » ajoutée à « Mes icônes » ✓')}
 
 /* ---------- branchements : palette, boutons ---------- */
@@ -2383,6 +2384,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-menu]'),cu
 document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const m of document.querySelectorAll('.hm.open'))m.classList.remove('open')});
 {const ck=$('#chkBadge'),tb=$('#toolsBadge');new MutationObserver(()=>{tb.hidden=ck.hidden;tb.textContent=ck.textContent;tb.style.background=ck.style.background}).observe(ck,{attributes:true,childList:true,characterData:true,subtree:true})}
 {const uf=updFollow;updFollow=function(){uf();const b=$('#bFollow span');if(b)b.textContent=NET.following?'Ne plus suivre ce schéma':'Suivre ce schéma'}}
+/* import par lien impossible : expliquer comment faire autrement */
+function iconUrlHelp(msg){closeModals();const c=fmodal(`<h3>Import impossible</h3><p class="pf-warn" style="font-size:13.5px">⚠️ ${esc(msg)}.</p>
+  <p class="tips" style="font-size:13px;margin:10px 0 6px">Le lien doit mener directement à <b>une image</b>, pas à la page qui la présente. Trois façons d'y arriver :</p>
+  <ol class="iu-help"><li><b>Glissez l'image</b> depuis l'onglet du site directement sur le schéma : elle est importée toute seule.</li>
+  <li>Sur le site, faites <b>clic droit sur l'icône → « Copier l'adresse de l'image »</b>, puis collez cette adresse dans « 🔗 Lien ».</li>
+  <li>Si le site bloque tout (pack complet, compte requis), <b>téléchargez les images</b> puis utilisez <b>« + Fichier »</b> : vous pouvez en sélectionner plusieurs d'un coup.</li></ol>
+  <p class="tips">Pensez à la licence : beaucoup de sites d'icônes gratuites demandent de citer l'auteur.</p>
+  <div class="btns"><button class="btn" data-iu="file">+ Fichier</button><button class="btn" data-iu="url">Réessayer avec un lien</button><button class="btn pri" data-close>OK</button></div>`,'wide');
+  c.onclick=e=>{const b=e.target.closest('[data-iu]');if(!b)return;closeModals();if(b.dataset.iu==='file')$('#fIcon').click();else importIconUrl()}}
 </script>
 </body>
 </html>

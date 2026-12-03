@@ -324,7 +324,9 @@ function fetchIcon(u, hops = 0) {
     const mod = url.protocol === 'https:' ? https : http;
     const rq = mod.get(url, { lookup: safeLookup, timeout: 10e3, headers: { 'User-Agent': 'Isomesh-icon-import/1.0', Accept: 'image/*' } }, r => {
       if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); if (hops >= 3) return ko(new Error('Trop de redirections')); return fetchIcon(new URL(r.headers.location, url).href, hops + 1).then(ok, ko); }
+      if ([401, 403, 429].includes(r.statusCode)) { r.resume(); return ko(new Error('Ce site bloque les téléchargements automatiques (code ' + r.statusCode + ')')); }
       if (r.statusCode !== 200) { r.resume(); return ko(new Error('Le site a répondu ' + r.statusCode)); }
+      if (/text\/html/i.test(r.headers['content-type'] || '')) { r.resume(); return ko(new Error('Ce lien ouvre une page web, pas une image')); }
       let n = 0; const ch = [];
       r.on('data', c => { n += c.length; if (n > 2 * 1024 * 1024) { rq.destroy(); ko(new Error('Image trop lourde (2 Mo max.)')); } else ch.push(c); });
       r.on('end', () => { const b = Buffer.concat(ch), t = sniffImg(b); if (!t) return ko(new Error('Ce lien ne pointe pas vers une image (PNG, JPEG, GIF, WebP ou SVG)'));
