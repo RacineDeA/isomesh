@@ -28,7 +28,21 @@ fs.mkdirSync(DIAG_DIR, { recursive: true });
 
 /* ---------- stockage ---------- */
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
-const writeJSON = (f, o) => { const t = f + '.' + process.pid + '.tmp'; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
+// Écriture atomique (fichier temporaire puis renommage). Sous Windows, un antivirus peut verrouiller le fichier
+// quelques millisecondes : on réessaie, puis on écrit directement. Ne lève jamais d'exception (sinon le serveur s'arrêterait).
+const writeJSON = (f, o) => {
+  const d = JSON.stringify(o), t = f + '.' + process.pid + '.tmp';
+  try {
+    fs.writeFileSync(t, d);
+    for (let i = 0; ; i++) {
+      try { fs.renameSync(t, f); return; }
+      catch (e) { if (i >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; const w = Date.now() + 25 * (i + 1); while (Date.now() < w); }
+    }
+  } catch (e) {
+    try { fs.writeFileSync(f, d); } catch (e2) { console.error('Écriture impossible : ' + f + ' (' + (e2.code || e2.message) + ')'); }
+    try { fs.rmSync(t, { force: true }); } catch { }
+  }
+};
 const USERS_F = path.join(DATA, 'users.json'), SESS_F = path.join(DATA, 'sessions.json');
 let users = readJSON(USERS_F, []);
 let sessions = readJSON(SESS_F, {}); // sha256(token) -> { uid, exp }
@@ -713,6 +727,7 @@ function openBrowser(u) {
 }
 if (process.argv[2]) cli(process.argv.slice(2));
 else {
+  process.on('uncaughtException', e => console.error('Erreur inattendue (le serveur continue) :', e && e.stack || e));
   const handler = (req, res) => handle(req, res).catch(e => { if (!res.headersSent) send(res, e.code || 500, { error: e.code ? e.message : 'Erreur serveur' }); if (!e.code) console.error(e); });
   const server = TLS ? https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handler) : http.createServer(handler);
   server.on('upgrade', onUpgrade);
