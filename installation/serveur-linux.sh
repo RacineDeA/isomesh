@@ -16,12 +16,16 @@ CADDY=/etc/caddy/Caddyfile
 
 [ "$(id -u)" = 0 ] || { echo "Lancer avec sudo"; exit 1; }
 [ -f "$SRC/app/index.html" ] && [ -f "$SRC/server/server.js" ] || { echo "Source introuvable : $SRC"; exit 1; }
-if ss -ltn | awk '{print $4}' | grep -q ":$PORT\$" && ! systemctl is-active --quiet isomesh; then echo "Le port $PORT est déjà utilisé"; exit 1; fi
 
 # Anciennes installations sous un autre nom : on reprend leurs données (comptes, schémas, versions) puis on les retire
 for OLD in isoefrei isoerei; do
   if [ -f "/etc/systemd/system/$OLD.service" ]; then
     echo "== Migration de l'ancienne installation « $OLD » vers « isomesh »"
+    if [ -d "/var/lib/$OLD" ]; then
+      install -d -m 700 /var/backups/isomesh
+      B="/var/backups/isomesh/$OLD-avant-migration-$(date +%F-%H%M%S).tar.gz"
+      tar -czf "$B" -C /var/lib "$OLD" && chmod 600 "$B" && echo "   sauvegarde : $B"
+    fi
     systemctl disable --now "$OLD" 2>/dev/null || true
     rm -f "/etc/systemd/system/$OLD.service"; systemctl daemon-reload
     if [ -d "/var/lib/$OLD" ] && [ ! -e "$DATA" ]; then mv "/var/lib/$OLD" "$DATA"; fi
@@ -29,6 +33,9 @@ for OLD in isoefrei isoerei; do
     id "$OLD" >/dev/null 2>&1 && userdel "$OLD" 2>/dev/null || true
   fi
 done
+
+# Port libre ? (vérifié après l'arrêt des anciennes installations)
+if ss -ltn | awk '{print $4}' | grep -q ":$PORT\$" && ! systemctl is-active --quiet isomesh; then echo "Le port $PORT est déjà utilisé"; exit 1; fi
 
 echo "== Node.js"
 command -v node >/dev/null || { apt-get update -qq; apt-get install -y nodejs; }
