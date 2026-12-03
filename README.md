@@ -63,7 +63,7 @@ irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/instal
   iex
 ```
 
-Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Bureau et ouvre le navigateur. Isomesh tourne ensuite **en arrière-plan, sans fenêtre** : fermer le navigateur ne l'arrête pas, et le raccourci rouvre simplement l'app. Pour l'arrêter : menu Démarrer › Isomesh › **Arrêter Isomesh**.
+Installe Node.js si besoin (winget), crée un raccourci **Isomesh** (avec son logo) sur le Bureau et ouvre le navigateur. Isomesh tourne ensuite **en arrière-plan, sans fenêtre** : fermer le navigateur ne l'arrête pas, et le raccourci rouvre simplement l'app. Pour l'arrêter : menu Démarrer › Isomesh › **Arrêter Isomesh**.
 
 ### 🍎 macOS · 🐧 Linux
 
@@ -71,6 +71,8 @@ Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Burea
 curl -fsSL \
   https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
 ```
+
+Crée aussi les icônes : apps **Isomesh** et **Arrêter Isomesh** dans `~/Applications` sous macOS (Launchpad, Spotlight, Dock), entrée **Isomesh** dans le menu des applications sous Linux.
 
 Isomesh tourne ensuite **en arrière-plan** : vous pouvez fermer le terminal. Les commandes utiles :
 

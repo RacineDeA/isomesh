@@ -38,7 +38,7 @@ mkdir -p "$DIR"
 if ! curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$DIR" --strip-components=1 --exclude='server/data' 2>/dev/null; then
   # Archive inaccessible (réseau ou DNS filtrant) : fichiers essentiels un par un, par la même adresse que ce script
   echo "  Archive inaccessible, téléchargement fichier par fichier…"
-  for f in app/index.html app/404.html server/server.js package.json installation/Isomesh.command installation/isomesh.sh bin/isomesh.js LICENSE README.md; do
+  for f in app/index.html app/404.html server/server.js package.json installation/Isomesh.command installation/isomesh.sh installation/icones/isomesh.png installation/icones/isomesh-stop.png installation/icones/isomesh.icns installation/icones/isomesh-stop.icns bin/isomesh.js LICENSE README.md; do
     mkdir -p "$DIR/$(dirname "$f")"
     curl -fsSL "https://raw.githubusercontent.com/$REPO/main/$f" -o "$DIR/$f"
   done
@@ -51,6 +51,9 @@ chmod +x "$DIR/installation/isomesh.sh" "$DIR/installation/Isomesh.command" 2>/d
 BIN="$HOME/.local/bin"; mkdir -p "$BIN"
 printf '#!/usr/bin/env bash\nexec bash "%s/installation/isomesh.sh" "$@"\n' "$DIR" > "$BIN/isomesh"; chmod +x "$BIN/isomesh"
 case ":$PATH:" in *":$BIN:"*) ok "Commande « isomesh » prête (isomesh stop pour l'arrêter)" ;; *) ok "Lancez l'app avec : $BIN/isomesh  (ajoutez $BIN à votre PATH pour taper simplement « isomesh »)";; esac
+
+step "Icônes"
+bash "$DIR/installation/isomesh.sh" raccourcis | sed 's/^/  ✓ /' || true
 
 step "Lancement"
 bash "$DIR/installation/isomesh.sh" stop >/dev/null 2>&1 || true   # ancienne instance : on repart sur les fichiers à jour

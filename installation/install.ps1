@@ -22,7 +22,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 Ok ("Node.js " + (node -v))
 
 Step "Téléchargement dans $Dir"
-$Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','installation/isomesh-windows.ps1','LICENSE','README.md'
+$Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','installation/isomesh-windows.ps1', 'installation/icones/isomesh.ico', 'installation/icones/isomesh-stop.ico','LICENSE','README.md'
 $zip = Join-Path $env:TEMP 'isomesh.zip'; $tmp = Join-Path $env:TEMP 'isomesh-src'
 New-Item -ItemType Directory -Force $Dir | Out-Null
 try {
@@ -49,17 +49,17 @@ Step 'Raccourcis'
 # Le serveur tourne en arrière-plan, sans fenêtre : fermer le navigateur ne l'arrête pas.
 $ps  = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $ctl = Join-Path $Dir 'installation\isomesh-windows.ps1'
-$ico = Join-Path $env:SystemRoot 'System32\SHELL32.dll'
+$icons = Join-Path $Dir 'installation\icones'
 function New-Shortcut($path, $action, $desc, $icon) {
   $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
   $l.TargetPath = $ps; $l.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ctl`" $action"
-  $l.WorkingDirectory = $Dir; $l.Description = $desc; $l.IconLocation = "$ico,$icon"; $l.WindowStyle = 7; $l.Save()
+  $l.WorkingDirectory = $Dir; $l.Description = $desc; $l.IconLocation = "$(Join-Path $icons $icon),0"; $l.WindowStyle = 7; $l.Save()
 }
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Isomesh'
 New-Item -ItemType Directory -Force $menu | Out-Null
-New-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 13
-New-Shortcut (Join-Path $menu 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 13
-New-Shortcut (Join-Path $menu 'Arrêter Isomesh.lnk') 'stop' 'Arrêter le serveur Isomesh' 27
+New-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 'isomesh.ico'
+New-Shortcut (Join-Path $menu 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 'isomesh.ico'
+New-Shortcut (Join-Path $menu 'Arrêter Isomesh.lnk') 'stop' 'Arrêter le serveur Isomesh' 'isomesh-stop.ico'
 Ok 'Raccourci « Isomesh » sur le Bureau, « Arrêter Isomesh » dans le menu Démarrer'
 
 Step 'Lancement'
