@@ -1,0 +1,735 @@
+#!/usr/bin/env node
+/*
+ * Isomesh — serveur de collaboration (sans dépendance, Node.js >= 18)
+ *
+ *   node server/server.js                       démarre le serveur
+ *   node server/server.js adduser <login> [--admin|--viewer]   crée un compte
+ *   node server/server.js passwd <login>        change un mot de passe
+ *   node server/server.js users                 liste les comptes
+ *
+ * Variables d'environnement : PORT (8080), HOST (0.0.0.0), ISOMESH_DATA (server/data),
+ *   TLS_CERT + TLS_KEY (chemins PEM pour activer HTTPS), COOKIE_SECURE=1 (derrière un proxy HTTPS),
+ *   TRUST_PROXY=1 (lire l'IP cliente dans X-Forwarded-For, uniquement derrière un proxy de confiance)
+ */
+'use strict';
+const http = require('http'), https = require('https'), fs = require('fs'), path = require('path');
+const crypto = require('crypto'), readline = require('readline'), { EventEmitter } = require('events'), dns = require('dns'), net = require('net');
+
+const APP_FILE = path.join(__dirname, '..', 'app', 'index.html');
+const NOT_FOUND_FILE = path.join(__dirname, '..', 'app', '404.html');
+const DATA = path.resolve((process.env.ISOMESH_DATA || process.env.ISOMESH_DATA) || path.join(__dirname, 'data'));
+const DIAG_DIR = path.join(DATA, 'diagrams');
+const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
+const TLS = process.env.TLS_CERT && process.env.TLS_KEY;
+const COOKIE_SECURE = TLS || process.env.COOKIE_SECURE === '1';
+const SESSION_DAYS = 14, MAX_BODY = 25 * 1024 * 1024, MAX_WS_MSG = 25 * 1024 * 1024;
+const COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#0ea5e9'];
+fs.mkdirSync(DIAG_DIR, { recursive: true });
+
+/* ---------- stockage ---------- */
+const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const writeJSON = (f, o) => { const t = f + '.' + process.pid + '.tmp'; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
+const USERS_F = path.join(DATA, 'users.json'), SESS_F = path.join(DATA, 'sessions.json');
+let users = readJSON(USERS_F, []);
+let sessions = readJSON(SESS_F, {}); // sha256(token) -> { uid, exp }
+const saveUsers = () => writeJSON(USERS_F, users);
+let sessTimer = null;
+const saveSessions = () => { clearTimeout(sessTimer); sessTimer = setTimeout(() => writeJSON(SESS_F, sessions), 300); };
+const uid = (n = 9) => crypto.randomBytes(n).toString('base64url');
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const ACC_ROLES = ['admin', 'member', 'viewer'];
+const accRole = u => ACC_ROLES.includes(u.role) ? u.role : (u.admin ? 'admin' : 'member');
+const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', color: u.color });
+/* Droits sur un schéma : none < read < edit < manage (le plus élevé s'applique) */
+const RIGHTS = ['none', 'read', 'edit', 'manage'], rank = r => Math.max(0, RIGHTS.indexOf(r));
+function rightOn(u, meta) {
+  const ar = accRole(u); if (ar === 'admin') return 'manage';
+  let r = meta.createdBy === u.id ? 'manage' : 'none';
+  const a = meta.access || {}, ur = a.users && a.users[u.id], tr = a.team || 'none';
+  if (rank(ur) > rank(r)) r = ur; if (rank(tr) > rank(r)) r = tr;
+  if (ar === 'viewer' && rank(r) > 1) r = 'read';
+  return RIGHTS.includes(r) ? r : 'none';
+}
+const admins = () => users.filter(u => accRole(u) === 'admin');
+
+function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') }; }
+function checkPw(u, pw) { try { return crypto.timingSafeEqual(crypto.scryptSync(String(pw), u.salt, 64), Buffer.from(u.hash, 'hex')); } catch { return false; } }
+const validLogin = s => typeof s === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(s);
+const validPw = s => typeof s === 'string' && s.length >= 12 && s.length <= 200;
+function createUser({ username, name, password, admin, role }) {
+  if (!validLogin(username)) throw new Error('Identifiant invalide (2–32 caractères : lettres, chiffres, . _ -)');
+  if (!validPw(password)) throw new Error('Mot de passe trop court (12 caractères minimum)');
+  if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Cet identifiant existe déjà');
+  const u = { id: uid(), username, name: String(name || username).slice(0, 60), role: ACC_ROLES.includes(role) ? role : (admin ? 'admin' : 'member'), color: COLORS[users.length % COLORS.length], created: Date.now(), ...hashPw(password) };
+  users.push(u); saveUsers(); return u;
+}
+
+/* ---------- schémas ---------- */
+const diagPath = id => path.join(DIAG_DIR, id + '.json');
+const THUMB_DIR = path.join(DATA, 'thumbs'); fs.mkdirSync(THUMB_DIR, { recursive: true });
+const thumbPath = id => path.join(THUMB_DIR, id + '.jpg');
+const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(id);
+const loaded = new Map(); // id -> room
+/* Historique des versions : data/versions/<schéma>/<horodatage>.json + index.json */
+const VER_DIR = path.join(DATA, 'versions'), SNAP_MS = 10 * 60e3, MAX_AUTO_VERSIONS = 60;
+const verDir = id => path.join(VER_DIR, id);
+const verIndex = id => readJSON(path.join(verDir(id), 'index.json'), []);
+function snapshot(room, name, user) {
+  const dir = verDir(room.id); fs.mkdirSync(dir, { recursive: true });
+  const idx = verIndex(room.id); let t = Date.now(); while (idx.some(v => v.t === t)) t++;
+  writeJSON(path.join(dir, t + '.json'), room.doc);
+  idx.unshift({ t, name: String(name || '').slice(0, 80), by: user ? user.id : room.meta.updatedBy });
+  let autos = 0; const keep = [];
+  for (const v of idx) { if (v.name || ++autos <= MAX_AUTO_VERSIONS) keep.push(v); else { try { fs.unlinkSync(path.join(dir, v.t + '.json')); } catch {} } }
+  writeJSON(path.join(dir, 'index.json'), keep); room.lastSnap = Date.now(); room.snapDirty = false; return t;
+}
+/* Sécurité : les valeurs de couleur et d'image d'un document finissent dans des attributs HTML/SVG.
+   On n'accepte que des formats sûrs (anti-injection / XSS stockée entre collaborateurs). */
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,24}|(rgb|hsl)a?\([\d.,%\s]+\)|none|transparent|currentColor)$/i;
+const SAFE_SRC = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i;
+function secDeep(o, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 14) return o;
+  for (const k of Object.keys(o)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') { delete o[k]; continue; }
+    const v = o[k];
+    if (typeof v === 'string') {
+      if (/colou?r|fill|stroke|^col$|^bg$/i.test(k) && !SAFE_COLOR.test(v.trim())) delete o[k];
+      else if ((k === 'src' || k === 'href') && !SAFE_SRC.test(v)) delete o[k];
+    } else if (v && typeof v === 'object') secDeep(v, depth + 1);
+  }
+  return o;
+}
+function blankDoc(title) { return { v: 1, title: title || 'Nouveau schéma', pages: [{ id: uid(6), name: 'Page 1', items: [] }], customIcons: [] }; }
+function sanitizeDoc(d, title) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.pages) || !d.pages.length) return blankDoc(title);
+  secDeep(d);
+  return { v: 1, title: String(d.title || title || 'Schéma').slice(0, 120), customIcons: Array.isArray(d.customIcons) ? d.customIcons : [],
+    scenes: Array.isArray(d.scenes) ? d.scenes : undefined, settings: d.settings && typeof d.settings === 'object' ? d.settings : undefined, wiki: typeof d.wiki === 'string' ? d.wiki.slice(0, 2e5) : undefined,
+    pages: d.pages.filter(p => p && typeof p === 'object').map(p => ({ id: String(p.id || uid(6)), name: String(p.name || 'Page').slice(0, 80), layers: Array.isArray(p.layers) ? p.layers : undefined, items: Array.isArray(p.items) ? p.items.filter(i => i && typeof i === 'object' && typeof i.id === 'string') : [] })) };
+}
+function getMeta(id) { const room = loaded.get(id); if (room) return room.meta; const d = readJSON(diagPath(id), null); if (d) delete d.doc; return d; }
+function saveMeta(id, meta) { const room = loaded.get(id); if (room) { room.meta = meta; persist(room, true); } else { const d = readJSON(diagPath(id), null); if (d) writeJSON(diagPath(id), { ...d, ...meta, doc: d.doc }); } }
+function listDiagrams(me) {
+  return fs.readdirSync(DIAG_DIR).filter(f => f.endsWith('.json')).map(f => {
+    const id = f.slice(0, -5), room = loaded.get(id), d = room ? room.meta : readJSON(diagPath(id), null);
+    if (!d) return null;
+    const right = rightOn(me, d); if (rank(right) < 1) return null;
+    const by = users.find(u => u.id === d.updatedBy), own = users.find(u => u.id === d.createdBy);
+    const doc = room ? room.doc : (d.doc || {}), pgs = doc.pages || [];
+    const users_ = room ? [...new Set([...room.clients.values()].map(c => c.user.name))] : [];
+    return { id, title: doc.title || 'Schéma', updated: d.updated, created: d.created, updatedBy: by ? by.name : '', owner: own ? own.name : '—', ownerColor: own ? own.color : '#64748b', mine: d.createdBy === me.id, right, team: (d.access && d.access.team) || 'none',
+      online: room ? room.clients.size : 0, onlineUsers: users_, following: isFollower(d, me.id), pages: pgs.length, elements: pgs.reduce((a, pg) => a + (pg.items || []).filter(i => i.kind === 'node').length, 0),
+      scenes: (doc.scenes || []).length, thumb: fs.existsSync(thumbPath(id)) ? Math.round(fs.statSync(thumbPath(id)).mtimeMs) : 0 };
+  }).filter(Boolean).sort((a, b) => b.updated - a.updated);
+}
+/* Met à jour les droits des personnes connectées après un changement d'accès ou de rôle */
+function refreshRights() {
+  for (const room of loaded.values()) for (const c of room.clients.values()) {
+    const u = users.find(x => x.id === c.user.id); const r = u ? rightOn(u, room.meta) : 'none';
+    if (rank(r) < 1) { c.ws.send(JSON.stringify({ t: 'revoked' })); c.ws.close(); }
+    else if (r !== c.right) { c.right = r; c.ws.send(JSON.stringify({ t: 'role', right: r })); }
+  }
+}
+function createDiagram(user, title, doc) {
+  const id = uid(9), now = Date.now();
+  writeJSON(diagPath(id), { id, doc: sanitizeDoc(doc, title), created: now, createdBy: user.id, updated: now, updatedBy: user.id, access: { team: 'read', users: {} } });
+  return id;
+}
+function openRoom(id) {
+  if (loaded.has(id)) return loaded.get(id);
+  const meta = readJSON(diagPath(id), null); if (!meta) return null;
+  const room = { id, meta, doc: sanitizeDoc(meta.doc), clients: new Map(), seq: 0, timer: null };
+  delete meta.doc; loaded.set(id, room); return room;
+}
+function persist(room, now) {
+  clearTimeout(room.timer);
+  const write = () => { room.timer = null; writeJSON(diagPath(room.id), { ...room.meta, doc: room.doc }); };
+  if (now) write(); else room.timer = setTimeout(write, 800);
+}
+
+/* Application des opérations (identique au client) — dernier écrivain gagnant par élément */
+const DOC_KEYS = ['scenes', 'settings', 'wiki'];
+function applyOps(d, ops) {
+  for (const op of ops) {
+    if (!op || typeof op !== 'object') continue;
+    secDeep(op);
+    if (op.o === 'meta') d.title = String(op.title ?? '').slice(0, 120);
+    else if (op.o === 'set') { if (op.k === 'wiki' && op.v != null && (typeof op.v !== 'string' || op.v.length > 2e5)) continue; if (DOC_KEYS.includes(op.k)) { if (op.v == null) delete d[op.k]; else d[op.k] = op.v; } }
+    else if (op.o === 'icons') d.customIcons = Array.isArray(op.list) ? op.list : [];
+    else if (op.o === 'pages') {
+      if (!Array.isArray(op.list) || !op.list.length) continue;
+      const old = new Map(d.pages.map(p => [p.id, p]));
+      d.pages = op.list.map(x => { const p = old.get(String(x.id)) || { id: String(x.id), items: [] }; p.name = String(x.name ?? '').slice(0, 80); if (Array.isArray(x.layers)) p.layers = x.layers; else delete p.layers; return p; });
+    } else {
+      const p = d.pages.find(p => p.id === op.p); if (!p) continue;
+      if (op.o === 'put') {
+        if (!op.item || typeof op.item !== 'object' || typeof op.item.id !== 'string') continue;
+        const k = p.items.findIndex(i => i.id === op.item.id);
+        if (k >= 0) p.items[k] = op.item; else p.items.splice(Math.max(0, Math.min(+op.i || 0, p.items.length)), 0, op.item);
+      } else if (op.o === 'del') p.items = p.items.filter(i => i.id !== op.id);
+      else if (op.o === 'order' && Array.isArray(op.ids)) {
+        const ix = new Map(op.ids.map((id, i) => [id, i])), r = i => ix.has(i.id) ? ix.get(i.id) : 1e9;
+        p.items.sort((a, b) => r(a) - r(b));
+      }
+    }
+  }
+}
+
+/* ---------- notifications ---------- */
+const NOTIF_F = path.join(DATA, 'notifications.json');
+const NOTIFS = readJSON(NOTIF_F, {}); // uid -> [{ id, t, type, diag, title, by, text, read }]
+let notifT = null;
+const saveNotifs = () => { clearTimeout(notifT); notifT = setTimeout(() => writeJSON(NOTIF_F, NOTIFS), 500); };
+const isFollower = (meta, uid_) => (meta.followers || []).includes(uid_) || (meta.createdBy === uid_ && !(meta.unfollow || []).includes(uid_));
+function pushTo(uid_, msg) { const s = JSON.stringify(msg); for (const r of loaded.values()) for (const c of r.clients.values()) if (c.user.id === uid_) c.ws.send(s); }
+function notify(uids, room, actor, type, text, item) {
+  for (const u of new Set(uids)) {
+    if (!u || u === actor.id) continue;
+    const usr = users.find(x => x.id === u); if (!usr || rank(rightOn(usr, room.meta)) < 1) continue;
+    const n = { id: uid(6), t: Date.now(), type, diag: room.id, title: room.doc.title || 'Schéma', by: actor.name, text: String(text || '').slice(0, 200), item: item || null, read: false };
+    (NOTIFS[u] ||= []).unshift(n); NOTIFS[u].length = Math.min(NOTIFS[u].length, 100);
+    pushTo(u, { t: 'notif', n });
+  }
+  saveNotifs();
+}
+/* Analyse des opérations reçues : nouveaux commentaires, réponses, mentions @identifiant, modifications */
+function notifEvents(room, ops) {
+  const ev = [];
+  for (const op of ops) {
+    if (op.o !== 'put' || !op.item || op.item.kind !== 'comment') continue;
+    const pg = room.doc.pages.find(x => x.id === op.p), ex = pg && pg.items.find(i => i.id === op.item.id);
+    if (!ex) ev.push({ type: 'comment', it: op.item, text: op.item.text });
+    else if ((op.item.replies || []).length > (ex.replies || []).length) { const r = op.item.replies[op.item.replies.length - 1]; ev.push({ type: 'reply', it: op.item, ex, text: r && r.text }); }
+  }
+  return { ev, edit: ops.some(op => !(op.o === 'put' && op.item && op.item.kind === 'comment') && !(op.o === 'del' && false)) };
+}
+function handleNotifs(room, actor, { ev, edit }) {
+  const followers = users.filter(u => isFollower(room.meta, u.id)).map(u => u.id);
+  for (const e of ev) {
+    const mentioned = [...String(e.text || '').matchAll(/@([\w.-]{2,32})/g)].map(m_ => (users.find(u => u.username.toLowerCase() === m_[1].toLowerCase()) || {}).id).filter(Boolean);
+    if (mentioned.length) notify(mentioned, room, actor, 'mention', e.text, e.it.id);
+    if (e.type === 'reply') notify([(e.ex.author || {}).id, ...(e.ex.replies || []).map(r => (r.author || {}).id)].filter(u => !mentioned.includes(u)), room, actor, 'reply', e.text, e.it.id);
+    else notify(followers.filter(u => !mentioned.includes(u)), room, actor, 'comment', e.text, e.it.id);
+  }
+  if (edit) {
+    const here = new Set([...room.clients.values()].map(c => c.user.id)), now = Date.now();
+    room.editNotif ||= {};
+    const who = followers.filter(u => !here.has(u) && u !== actor.id && now - (room.editNotif[u] || 0) > 30 * 60e3);
+    who.forEach(u => { room.editNotif[u] = now; });
+    if (who.length) notify(who, room, actor, 'edit', '', null);
+  }
+}
+
+/* ---------- authentification ---------- */
+function parseCookies(h) { const o = {}; (h || '').split(';').forEach(c => { const i = c.indexOf('='); if (i > 0) o[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); }); return o; }
+function userFromReq(req) {
+  const t = parseCookies(req.headers.cookie).isomesh_sid; if (!t) return null;
+  const s = sessions[sha(t)]; if (!s || s.exp < Date.now()) return null;
+  return users.find(u => u.id === s.uid) || null;
+}
+function cookie(token, maxAge) { return `isomesh_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${COOKIE_SECURE ? '; Secure' : ''}`; }
+const fails = new Map(); // ip -> { n, t }
+function tooMany(ip) { const f = fails.get(ip); if (!f) return false; if (Date.now() - f.t > 10 * 60e3) { fails.delete(ip); return false; } return f.n >= 10; }
+setInterval(() => { const n = Date.now(); for (const [k, f] of fails) if (n - f.t > 10 * 60e3) fails.delete(k); for (const k in sessions) if (sessions[k].exp < n) delete sessions[k]; }, 10 * 60e3).unref();
+function failed(ip) { const f = fails.get(ip) || { n: 0, t: Date.now() }; f.n++; f.t = Date.now(); fails.set(ip, f); }
+const DUMMY_USER = hashPw('dummy-password-' + crypto.randomBytes(8).toString('hex'));
+const SETUP_CODE = crypto.randomBytes(4).toString('hex').toUpperCase();
+
+/* ---------- HTTP ---------- */
+const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  ...(COOKIE_SECURE ? { 'Strict-Transport-Security': 'max-age=31536000' } : {})
+};
+/* Pages HTML : seuls les scripts intégrés dont l'empreinte SHA-256 est connue peuvent s'exécuter
+   (un script ou un attribut onclick injecté dans un schéma serait bloqué par le navigateur). */
+function pageCSP(html) {
+  const h = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m_ => `'sha256-${crypto.createHash('sha256').update(m_[1]).digest('base64')}'`).join(' ');
+  return `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src ${h || "'none'"}; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+}
+const pageCache = new Map();
+function sendPage(res, file, code, embed) {
+  fs.stat(file, (e, st) => {
+    if (e) return send(res, code === 404 ? 404 : 500, code === 404 ? 'Introuvable' : 'Page introuvable');
+    let c = pageCache.get(file);
+    if (!c || c.mtime !== st.mtimeMs) { const buf = fs.readFileSync(file); c = { mtime: st.mtimeMs, buf, csp: pageCSP(buf.toString('utf8')) }; pageCache.set(file, c); }
+    // Intégration (/e/<jeton>) : seule page autorisée dans une iframe d'un autre site. Le cookie de session (SameSite=Strict)
+    // n'y est jamais envoyé : la page n'affiche qu'un lien de consultation en lecture seule.
+    send(res, code, c.buf, embed ? { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': c.csp.replace("frame-ancestors 'none'", 'frame-ancestors *'), 'X-Frame-Options': null, 'Cross-Origin-Resource-Policy': 'cross-origin' }
+      : { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': c.csp });
+  });
+}
+function send(res, code, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  const h = { ...SEC_HEADERS, 'Cache-Control': 'no-store', 'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', ...headers };
+  for (const k in h) if (h[k] == null) delete h[k];
+  res.writeHead(code, h);
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+function readBody(req) {
+  return new Promise((ok, ko) => {
+    let n = 0; const chunks = [];
+    req.on('data', c => { n += c.length; if (n > MAX_BODY) { ko(Object.assign(new Error('Requête trop volumineuse'), { code: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { ko(Object.assign(new Error('JSON invalide'), { code: 400 })); } });
+    req.on('error', ko);
+  });
+}
+// Derrière un reverse proxy (Caddy, nginx), TRUST_PROXY=1 lit l'IP réelle transmise dans X-Forwarded-For
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const ip = req => { if (TRUST_PROXY) { const f = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean); if (f.length) return f[f.length - 1]; } return req.socket.remoteAddress || '?'; };
+
+/* ---------- journal d'audit : qui a fait quoi, quand, depuis quelle adresse (consultable par les admins) ---------- */
+const AUDIT_F = path.join(DATA, 'audit.log');
+function audit(req, actor, action, detail) {
+  try {
+    try { if (fs.statSync(AUDIT_F).size > 5e6) fs.renameSync(AUDIT_F, AUDIT_F + '.1'); } catch { }
+    const e = { t: Date.now(), ip: req ? ip(req) : '', by: actor ? actor.username : '', name: actor ? actor.name : '', a: action, d: String(detail ?? '').slice(0, 300) };
+    fs.appendFileSync(AUDIT_F, JSON.stringify(e) + '\n', { mode: 0o600 });
+  } catch { }
+}
+function readAudit() {
+  const out = [];
+  for (const f of [AUDIT_F + '.1', AUDIT_F]) { let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch { continue; } for (const l of txt.split('\n')) if (l) try { out.push(JSON.parse(l)); } catch { } }
+  return out.reverse();
+}
+const titleOf = id => { const r = loaded.get(id); return (r ? r.doc.title : (readJSON(diagPath(id), {}).doc || {}).title) || id; };
+
+/* ---------- import d'une icône depuis un lien ----------
+   Le serveur télécharge l'image à la place du navigateur. Protections contre la falsification de requêtes (SSRF) :
+   http(s) uniquement, adresses privées/locales refusées (vérifiées sur l'IP réellement contactée), 3 redirections
+   maximum, 2 Mo, 10 s, et seuls les vrais formats d'image sont acceptés. */
+function privateIp(a) {
+  if (net.isIPv6(a)) { const l = a.toLowerCase(); if (l.startsWith('::ffff:')) return privateIp(l.slice(7)); return l === '::' || l === '::1' || /^f[cd]/.test(l) || /^fe[89ab]/.test(l) || l.startsWith('ff') || l.startsWith('64:ff9b') || l.startsWith('2001:db8'); }
+  const p = a.split('.').map(Number); if (p.length !== 4) return true;
+  return p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 || (p[0] === 100 && p[1] >= 64 && p[1] < 128) || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] < 32) || (p[0] === 192 && p[1] === 168) || (p[0] === 192 && p[1] === 0) || (p[0] === 198 && (p[1] === 18 || p[1] === 19));
+}
+const safeLookup = (host, opts, cb) => dns.lookup(host, { family: opts && opts.family, all: true }, (e, list) => {
+  if (e) return cb(e);
+  if (!list.length || list.some(a => privateIp(a.address))) return cb(Object.assign(new Error('Adresse interne refusée'), { code: 'EPRIVATE' }));
+  if (opts && opts.all) cb(null, list); else cb(null, list[0].address, list[0].family);
+});
+const IMG_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg+xml' };
+function sniffImg(b) {
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png'; if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg'; if (b.slice(0, 3).toString() === 'GIF') return 'image/gif';
+  if (b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+  if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(b.slice(0, 2048).toString('utf8'))) return 'image/svg+xml'; return null;
+}
+function fetchIcon(u, hops = 0) {
+  return new Promise((ok, ko) => {
+    let url; try { url = new URL(u); } catch { return ko(new Error('Lien invalide')); }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) return ko(new Error('Seuls les liens http(s) sont acceptés'));
+    if (net.isIP(url.hostname.replace(/^\[|\]$/g, '')) && privateIp(url.hostname.replace(/^\[|\]$/g, ''))) return ko(new Error('Adresse interne refusée'));
+    const mod = url.protocol === 'https:' ? https : http;
+    const rq = mod.get(url, { lookup: safeLookup, timeout: 10e3, headers: { 'User-Agent': 'Isomesh-icon-import/1.0', Accept: 'image/*' } }, r => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); if (hops >= 3) return ko(new Error('Trop de redirections')); return fetchIcon(new URL(r.headers.location, url).href, hops + 1).then(ok, ko); }
+      if (r.statusCode !== 200) { r.resume(); return ko(new Error('Le site a répondu ' + r.statusCode)); }
+      let n = 0; const ch = [];
+      r.on('data', c => { n += c.length; if (n > 2 * 1024 * 1024) { rq.destroy(); ko(new Error('Image trop lourde (2 Mo max.)')); } else ch.push(c); });
+      r.on('end', () => { const b = Buffer.concat(ch), t = sniffImg(b); if (!t) return ko(new Error('Ce lien ne pointe pas vers une image (PNG, JPEG, GIF, WebP ou SVG)'));
+        const name = decodeURIComponent((url.pathname.split('/').pop() || 'icone').replace(/\.[a-z0-9]+$/i, '')).slice(0, 60) || 'icone';
+        ok({ name, src: `data:${t};base64,${b.toString('base64')}` }); });
+      r.on('error', ko);
+    });
+    rq.on('timeout', () => rq.destroy(new Error('Le site ne répond pas')));
+    rq.on('error', e => ko(e.code === 'EPRIVATE' ? e : new Error(e.message === 'Le site ne répond pas' ? e.message : 'Téléchargement impossible : ' + (e.code || e.message))));
+  });
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x'), p = url.pathname, m = req.method;
+  if ((m === 'GET' || m === 'HEAD') && (p === '/' || p === '/index.html' || /^\/[se]\/[A-Za-z0-9_-]{20,64}$/.test(p))) {
+    return sendPage(res, APP_FILE, 200, p.startsWith('/e/'));
+  }
+  if ((m === 'GET' || m === 'HEAD') && p === '/healthz') return send(res, 200, 'ok');
+  if (!p.startsWith('/api/')) return (m === 'GET' || m === 'HEAD') ? sendPage(res, NOT_FOUND_FILE, 404) : send(res, 404, 'Introuvable');
+  // Protection CSRF : les écritures doivent venir de l'app (en-tête personnalisé + JSON)
+  if (m !== 'GET' && req.headers['x-isomesh'] !== '1') return send(res, 403, { error: 'Requête refusée' });
+  if (m !== 'GET' && m !== 'DELETE' && !/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'JSON attendu' });
+  const me = userFromReq(req);
+  const body = m === 'GET' || m === 'DELETE' ? {} : await readBody(req);
+
+  mm0: { const sm = p.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})$/);
+    if (sm && m === 'GET') {
+      const h = sha(sm[1]);
+      for (const f of fs.readdirSync(DIAG_DIR).filter(f => f.endsWith('.json'))) {
+        const id = f.slice(0, -5), meta = getMeta(id), sh_ = meta && (meta.shares || []).find(x => x.h === h);
+        if (!sh_) continue;
+        if (sh_.exp < Date.now()) return send(res, 410, { error: 'Ce lien de consultation a expiré.' });
+        sh_.views = (sh_.views || 0) + 1; sh_.last = Date.now(); saveMeta(id, meta); audit(req, null, 'lien.consultation', `${titleOf(id)} — ${sh_.label}`);
+        const room = loaded.get(id), src = room ? room.doc : (readJSON(diagPath(id), {}).doc || {});
+        // Les commentaires restent internes à l'équipe : ils ne sont jamais montrés dans un lien de consultation
+        const doc = { ...src, pages: (src.pages || []).map(pg => ({ ...pg, items: (pg.items || []).filter(i => i.kind !== 'comment') })) };
+        const own = users.find(u => u.id === meta.createdBy);
+        return send(res, 200, { doc, exp: sh_.exp, label: sh_.label, owner: own ? own.name : '', updated: meta.updated });
+      }
+      return send(res, 404, { error: 'Lien de consultation introuvable ou révoqué.' });
+    } }
+  if (p === '/api/status') return send(res, 200, { server: true, setup: users.length === 0, user: me ? publicUser(me) : null });
+  if (p === '/api/setup' && m === 'POST') {
+    if (users.length) return send(res, 409, { error: 'Le serveur est déjà configuré' });
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    if (String(body.code || '').trim().toUpperCase() !== SETUP_CODE) { failed(ip(req)); return send(res, 403, { error: 'Code d\'installation incorrect (voir la console du serveur)' }); }
+    try { const u = createUser({ username: body.username, name: body.name, password: body.password, role: 'admin' }); audit(req, u, 'installation', 'Premier compte administrateur'); try { fs.unlinkSync(path.join(DATA, 'code-installation.txt')); } catch { } return login(res, u); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/login' && m === 'POST') {
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    const u = users.find(x => x.username.toLowerCase() === String(body.username || '').toLowerCase());
+    if (!u) checkPw(DUMMY_USER, body.password);
+    if (!u || !checkPw(u, body.password)) { failed(ip(req)); audit(req, null, 'connexion.echec', String(body.username || '').slice(0, 40)); STATS.fail++; STATS.lastFail = Date.now(); writeStats(); return send(res, 401, { error: 'Identifiant ou mot de passe incorrect' }); }
+    fails.delete(ip(req)); audit(req, u, 'connexion'); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u);
+  }
+  if (p === '/api/logout' && m === 'POST') {
+    if (me) audit(req, me, 'deconnexion'); const t = parseCookies(req.headers.cookie).isomesh_sid; if (t) { delete sessions[sha(t)]; saveSessions(); }
+    return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
+  }
+  if (!me) return send(res, 401, { error: 'Non connecté' });
+
+  if (p === '/api/me/password' && m === 'POST') {
+    if (!checkPw(me, body.old)) return send(res, 403, { error: 'Mot de passe actuel incorrect' });
+    if (!validPw(body.password)) return send(res, 400, { error: 'Nouveau mot de passe trop court (12 caractères minimum)' });
+    Object.assign(me, hashPw(body.password)); saveUsers(); audit(req, me, 'motdepasse', 'Changé par l\'utilisateur');
+    const cur = sha(parseCookies(req.headers.cookie).isomesh_sid || ''); for (const k in sessions) if (sessions[k].uid === me.id && k !== cur) delete sessions[k]; saveSessions();
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/me' && m === 'PATCH') {
+    if (body.name) me.name = String(body.name).slice(0, 60);
+    if (typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color)) me.color = body.color;
+    saveUsers(); return send(res, 200, publicUser(me));
+  }
+  /* comptes (admin) */
+  if (p === '/api/directory' && m === 'GET') return send(res, 200, users.map(u => ({ id: u.id, name: u.name, username: u.username, role: accRole(u), color: u.color })));
+  if (p === '/api/users') {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    if (m === 'GET') return send(res, 200, users.map(publicUser));
+    if (m === 'POST') { try { const nu = createUser(body); audit(req, me, 'compte.creation', `${nu.username} (${accRole(nu)})`); return send(res, 201, publicUser(nu)); } catch (e) { return send(res, 400, { error: e.message }); } }
+  }
+  let mm = p.match(/^\/api\/users\/([\w-]+)$/);
+  if (mm) {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    const u = users.find(x => x.id === mm[1]); if (!u) return send(res, 404, { error: 'Compte introuvable' });
+    if (m === 'DELETE') {
+      if (u.id === me.id) return send(res, 400, { error: 'Vous ne pouvez pas supprimer votre propre compte' });
+      if (accRole(u) === 'admin' && admins().length <= 1) return send(res, 400, { error: 'Impossible de supprimer le dernier administrateur' });
+      users = users.filter(x => x !== u); saveUsers(); audit(req, me, 'compte.suppression', u.username);
+      for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions();
+      for (const room of loaded.values()) for (const c of room.clients.values()) if (c.user.id === u.id) c.ws.close();
+      return send(res, 200, { ok: true });
+    }
+    if (m === 'PATCH') {
+      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions(); }
+      if (body.name) u.name = String(body.name).slice(0, 60);
+      if (body.role !== undefined) {
+        if (!ACC_ROLES.includes(body.role)) return send(res, 400, { error: 'Rôle invalide' });
+        if (u.id === me.id && body.role !== 'admin') return send(res, 400, { error: 'Vous ne pouvez pas retirer votre propre rôle administrateur' });
+        u.role = body.role; delete u.admin;
+      }
+      saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}`); return send(res, 200, publicUser(u));
+    }
+  }
+  if (p === '/api/icon-from-url' && m === 'POST') {
+    if (accRole(me) === 'viewer') return send(res, 403, { error: 'Votre compte est en lecture seule' });
+    if (tooMany('icon:' + me.id)) return send(res, 429, { error: 'Trop d\'imports, réessayez dans 10 minutes' });
+    failed('icon:' + me.id); // compte aussi les réussites : 10 imports par 10 minutes
+    try { return send(res, 200, await fetchIcon(String(body.url || '').trim().slice(0, 2000))); } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/audit' && m === 'GET') {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    const q = String(url.searchParams.get('q') || '').toLowerCase(), lim = Math.max(1, Math.min(5000, +url.searchParams.get('limit') || 500));
+    return send(res, 200, readAudit().filter(e => !q || JSON.stringify(e).toLowerCase().includes(q)).slice(0, lim));
+  }
+  /* schémas */
+  if (p === '/api/diagrams') {
+    if (m === 'GET') return send(res, 200, listDiagrams(me));
+    if (accRole(me) === 'viewer') return send(res, 403, { error: 'Votre compte est en lecture seule : création impossible' });
+    if (m === 'POST') { const t = String(body.title || 'Nouveau schéma').slice(0, 120), nid = createDiagram(me, t, body.doc); audit(req, me, 'schema.creation', t); return send(res, 201, { id: nid }); }
+  }
+  mm = p.match(/^\/api\/diagrams\/([\w-]+)\/access$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
+    if (rightOn(me, meta) !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de gérer les accès de ce schéma' });
+    const own = users.find(u => u.id === meta.createdBy);
+    if (m === 'GET') return send(res, 200, { owner: own ? { id: own.id, name: own.name } : null, team: (meta.access && meta.access.team) || 'none', users: (meta.access && meta.access.users) || {} });
+    if (m === 'PUT') {
+      const team = ['none', 'read', 'edit'].includes(body.team) ? body.team : 'none', ul = {};
+      for (const [k, v] of Object.entries(body.users || {})) if (users.some(u => u.id === k) && ['read', 'edit', 'manage'].includes(v)) ul[k] = v;
+      meta.access = { team, users: ul }; saveMeta(id, meta); refreshRights(); audit(req, me, 'acces.modification', `${titleOf(id)} — équipe : ${team}, ${Object.keys(ul).length} accès individuel(s)`); return send(res, 200, { ok: true });
+    }
+  }
+  if (p === '/api/notifications' && m === 'GET') { const l = (NOTIFS[me.id] || []); return send(res, 200, { list: l.slice(0, 60), unread: l.filter(n => !n.read).length }); }
+  if (p === '/api/notifications/read' && m === 'POST') {
+    const ids = new Set(Array.isArray(body.ids) ? body.ids : []);
+    for (const n of NOTIFS[me.id] || []) if (body.all || ids.has(n.id)) n.read = true;
+    saveNotifs(); return send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/api\/diagrams\/([\w-]+)\/(thumb|duplicate|rename)$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
+    const right = rightOn(me, meta); if (rank(right) < 1) return send(res, 404, { error: 'Schéma introuvable' });
+    if (mm[2] === 'thumb' && m === 'GET') {
+      return fs.readFile(thumbPath(id), (e, buf) => e ? send(res, 404, 'Pas d\'aperçu') : send(res, 200, buf, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' }));
+    }
+    if (mm[2] === 'thumb' && m === 'PUT') {
+      if (rank(right) < 2) return send(res, 403, { error: 'Droit de modification requis' });
+      const mt = String(body.data || '').match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
+      if (!mt) return send(res, 400, { error: 'Image invalide' });
+      const buf = Buffer.from(mt[1], 'base64'); if (buf.length > 400 * 1024 || buf[0] !== 0xFF || buf[1] !== 0xD8) return send(res, 400, { error: 'Image invalide ou trop lourde' });
+      fs.writeFileSync(thumbPath(id), buf); return send(res, 200, { ok: true });
+    }
+    if (mm[2] === 'rename' && m === 'POST') {
+      if (rank(right) < 2) return send(res, 403, { error: 'Droit de modification requis' });
+      const t = String(body.title || '').trim().slice(0, 120); if (!t) return send(res, 400, { error: 'Titre vide' }); audit(req, me, 'schema.renommage', `${titleOf(id)} → ${t}`);
+      const room = loaded.get(id);
+      if (room) { applyOps(room.doc, [{ o: 'meta', title: t }]); room.seq++; persist(room); const s_ = JSON.stringify({ t: 'ops', from: 'server', id: 'rename', ops: [{ o: 'meta', title: t }], seq: room.seq, by: me.name }); for (const c of room.clients.values()) c.ws.send(s_); }
+      else { const d = readJSON(diagPath(id), null); if (d) { d.doc.title = t; writeJSON(diagPath(id), d); } }
+      return send(res, 200, { ok: true });
+    }
+    if (mm[2] === 'duplicate' && m === 'POST') {
+      if (accRole(me) === 'viewer') return send(res, 403, { error: 'Votre compte est en lecture seule : création impossible' });
+      const room = loaded.get(id), src = room ? room.doc : readJSON(diagPath(id), {}).doc;
+      const nid = createDiagram(me, (src.title || 'Schéma') + ' (copie)', { ...JSON.parse(JSON.stringify(src)), title: (src.title || 'Schéma') + ' (copie)' });
+      if (fs.existsSync(thumbPath(id))) fs.copyFileSync(thumbPath(id), thumbPath(nid)); audit(req, me, 'schema.duplication', src.title || id);
+      return send(res, 201, { id: nid });
+    }
+  }
+  mm = p.match(/^\/api\/diagrams\/([\w-]+)\/(shares|follow)(?:\/([\w-]+))?$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
+    const right = rightOn(me, meta); if (rank(right) < 1) return send(res, 404, { error: 'Schéma introuvable' });
+    if (mm[2] === 'follow') {
+      const f = new Set(meta.followers || []); if (body.on === false) { f.delete(me.id); (meta.unfollow ||= []).includes(me.id) || meta.unfollow.push(me.id); } else { f.add(me.id); meta.unfollow = (meta.unfollow || []).filter(x => x !== me.id); }
+      meta.followers = [...f]; saveMeta(id, meta); return send(res, 200, { following: isFollower(meta, me.id) });
+    }
+    if (right !== 'manage') return send(res, 403, { error: 'Seuls ceux qui gèrent le schéma peuvent créer des liens de consultation' });
+    const list = () => (meta.shares || []).map(x => ({ id: x.id, label: x.label, exp: x.exp, created: x.created, by: (users.find(u => u.id === x.by) || {}).name || '', views: x.views || 0, last: x.last || null }));
+    if (m === 'GET' && !mm[3]) return send(res, 200, list());
+    if (m === 'POST' && !mm[3]) {
+      const hours = Math.max(1, Math.min(24 * 90, Math.round(+body.hours || 24))), token = crypto.randomBytes(24).toString('base64url');
+      meta.shares = (meta.shares || []).filter(x => x.exp > Date.now() - 7 * 864e5).slice(-30);
+      meta.shares.push({ id: uid(6), h: sha(token), label: String(body.label || 'Lien de consultation').slice(0, 80), exp: Date.now() + hours * 3600e3, created: Date.now(), by: me.id, views: 0 });
+      saveMeta(id, meta); audit(req, me, 'lien.creation', `${titleOf(id)} — ${meta.shares[meta.shares.length - 1].label} (${hours} h)`); return send(res, 201, { token, shares: list() });
+    }
+    if (m === 'DELETE' && mm[3]) { audit(req, me, 'lien.revocation', titleOf(id)); meta.shares = (meta.shares || []).filter(x => x.id !== mm[3]); saveMeta(id, meta); return send(res, 200, list()); }
+  }
+  mm = p.match(/^\/api\/diagrams\/([\w-]+)\/versions(?:\/(\d+))?$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
+    const right = rightOn(me, meta); if (rank(right) < 1) return send(res, 404, { error: 'Schéma introuvable' });
+    if (m === 'GET' && !mm[2]) return send(res, 200, verIndex(id).map(v => ({ t: v.t, name: v.name, by: (users.find(u => u.id === v.by) || {}).name || '' })));
+    if (m === 'GET') { const f = path.join(verDir(id), (+mm[2]) + '.json'); return fs.existsSync(f) ? send(res, 200, readJSON(f, null)) : send(res, 404, { error: 'Version introuvable' }); }
+    if (m === 'DELETE') {
+      if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+      const keep = Math.max(0, +new URL(req.url, 'http://x').searchParams.get('keep') || 0), all = verIndex(id);
+      const del = mm[2] ? all.filter(v => v.t === +mm[2]) : all.slice(keep);
+      if (!del.length) return send(res, 404, { error: 'Version introuvable' });
+      const gone = new Set(del.map(v => v.t));
+      del.forEach(v => { try { fs.unlinkSync(path.join(verDir(id), v.t + '.json')); } catch { } });
+      writeJSON(path.join(verDir(id), 'index.json'), all.filter(v => !gone.has(v.t))); audit(req, me, 'version.suppression', `${titleOf(id)} — ${del.length} version(s)`);
+      return send(res, 200, { deleted: del.length });
+    }
+    if (m === 'POST' && !mm[2]) {
+      if (rank(right) < 2) return send(res, 403, { error: 'Droit de modification requis' });
+      const room = openRoom(id); const t = snapshot(room, String(body.name || 'Version').slice(0, 80), me);
+      if (!room.clients.size) { persist(room, true); loaded.delete(id); }
+      return send(res, 201, { t });
+    }
+  }
+  mm = p.match(/^\/api\/diagrams\/([\w-]+)$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1]; if (!fs.existsSync(diagPath(id))) return send(res, 404, { error: 'Schéma introuvable' });
+    const right = rightOn(me, getMeta(id) || {});
+    if (rank(right) < 1) return send(res, 404, { error: 'Schéma introuvable' });
+    if (m === 'GET') { const room = loaded.get(id); return send(res, 200, room ? room.doc : readJSON(diagPath(id), {}).doc); }
+    if (m === 'DELETE') {
+      const room = loaded.get(id), meta = room ? room.meta : readJSON(diagPath(id), {});
+      if (right !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de supprimer ce schéma' });
+      audit(req, me, 'schema.suppression', titleOf(id));
+      if (room) { clearTimeout(room.timer); for (const c of room.clients.values()) { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } loaded.delete(id); }
+      fs.unlinkSync(diagPath(id)); fs.rmSync(verDir(id), { recursive: true, force: true }); fs.rmSync(thumbPath(id), { force: true }); return send(res, 200, { ok: true });
+    }
+  }
+  return send(res, 404, { error: 'Introuvable' });
+}
+/* Statistiques pour la supervision (dashboard du serveur) : fichier local, aucune donnée sensible
+   (ni mot de passe, ni contenu de schéma, ni IP) — lu en local par root. */
+const STATS = { started: Date.now(), ok: 0, fail: 0, lastLogin: null, lastFail: null };
+const STATS_F = path.join(DATA, 'stats.json');
+let statsT = null;
+function writeStats(now) {
+  if (process.argv[2]) return; // commandes en ligne : pas de statistiques
+  clearTimeout(statsT);
+  const go = () => {
+    statsT = null;
+    const rooms = [...loaded.values()].filter(r => r.clients.size).map(r => ({ id: r.id, title: r.doc.title, clients: r.clients.size, users: [...new Set([...r.clients.values()].map(c => c.user.name))] }));
+    try { writeJSON(STATS_F, { ts: Date.now(), started: STATS.started, pid: process.pid, node: process.version, online: new Set(rooms.flatMap(r => r.users)).size, connections: rooms.reduce((a, r) => a + r.clients, 0), rooms, logins_ok: STATS.ok, logins_fail: STATS.fail, last_login: STATS.lastLogin, last_fail: STATS.lastFail, blocked_ips: [...fails.values()].filter(f => f.n >= 10 && Date.now() - f.t < 10 * 60e3).length, mem_rss: process.memoryUsage().rss }); } catch {}
+  };
+  if (now) go(); else statsT = setTimeout(go, 1000);
+}
+
+function login(res, u) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  sessions[sha(token)] = { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 };
+  for (const k in sessions) if (sessions[k].exp < Date.now()) delete sessions[k];
+  saveSessions();
+  send(res, 200, publicUser(u), { 'Set-Cookie': cookie(token, SESSION_DAYS * 86400) });
+}
+
+function commentOpAllowed(d, op, user) {
+  if (!op || (op.o !== 'put' && op.o !== 'del')) return false;
+  const p = d.pages.find(x => x.id === op.p); if (!p) return false;
+  const id = op.o === 'put' ? op.item && op.item.id : op.id, ex = p.items.find(i => i.id === id);
+  if (op.o === 'put') return !!op.item && op.item.kind === 'comment' && (ex ? ex.kind === 'comment' : !!(op.item.author && op.item.author.id === user.id));
+  return !!ex && ex.kind === 'comment' && !!ex.author && ex.author.id === user.id;
+}
+
+/* ---------- WebSocket minimal (RFC 6455) ---------- */
+class WS extends EventEmitter {
+  constructor(sock) {
+    super(); this.sock = sock; this.buf = Buffer.alloc(0); this.frags = []; this.fragLen = 0; this.alive = true;
+    sock.setNoDelay(true);
+    sock.on('data', d => { this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d; try { this.parse(); } catch { this.close(); } });
+    sock.on('close', () => this.emit('close')); sock.on('end', () => sock.destroy()); sock.on('error', () => sock.destroy());
+  }
+  parse() {
+    for (;;) {
+      const b = this.buf; if (b.length < 2) return;
+      const fin = b[0] & 0x80, op = b[0] & 0x0f, masked = b[1] & 0x80; let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) return; len = b.readUInt32BE(2) * 2 ** 32 + b.readUInt32BE(6); off = 10; }
+      if (!masked || len > MAX_WS_MSG) return this.close();
+      if (b.length < off + 4 + len) return;
+      const mask = b.subarray(off, off + 4), data = Buffer.from(b.subarray(off + 4, off + 4 + len));
+      for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
+      this.buf = b.subarray(off + 4 + len);
+      if (op === 8) return this.close();
+      if (op === 9) { this.frame(10, data); continue; }
+      if (op === 10) { this.alive = true; continue; }
+      if (op <= 2) {
+        this.frags.push(data); this.fragLen += data.length;
+        if (this.fragLen > MAX_WS_MSG) return this.close();
+        if (fin) { const msg = Buffer.concat(this.frags).toString('utf8'); this.frags = []; this.fragLen = 0; this.emit('message', msg); }
+      }
+    }
+  }
+  frame(op, payload) {
+    if (this.sock.destroyed) return;
+    const n = payload.length; let h;
+    if (n < 126) h = Buffer.from([0x80 | op, n]);
+    else if (n < 65536) { h = Buffer.alloc(4); h[0] = 0x80 | op; h[1] = 126; h.writeUInt16BE(n, 2); }
+    else { h = Buffer.alloc(10); h[0] = 0x80 | op; h[1] = 127; h.writeUInt32BE(Math.floor(n / 2 ** 32), 2); h.writeUInt32BE(n >>> 0, 6); }
+    this.sock.write(Buffer.concat([h, payload]));
+  }
+  send(s) { this.frame(1, Buffer.from(s, 'utf8')); }
+  close() { if (this.closed) return; this.closed = true; try { this.frame(8, Buffer.alloc(0)); } catch {} this.sock.end(); setTimeout(() => this.sock.destroy(), 1000); }
+}
+
+function onUpgrade(req, sock) {
+  const url = new URL(req.url, 'http://x'), user = userFromReq(req), id = url.searchParams.get('d');
+  const origin = req.headers.origin, host = req.headers.host;
+  const bad = c => { sock.write(`HTTP/1.1 ${c}\r\nConnection: close\r\n\r\n`); sock.destroy(); };
+  if (url.pathname !== '/ws' || !req.headers['sec-websocket-key']) return bad('400 Bad Request');
+  let oh = null; try { oh = new URL(origin).host; } catch { }
+  if (!oh || !host || oh !== host) return bad('403 Forbidden');
+  if (!user) return bad('401 Unauthorized');
+  if (!validId(id)) return bad('404 Not Found');
+  const room = openRoom(id); if (!room) return bad('404 Not Found');
+  const right = rightOn(user, room.meta);
+  if (rank(right) < 1) { if (!room.clients.size) loaded.delete(id); return bad('403 Forbidden'); }
+  const acc = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`);
+  const ws = new WS(sock), cid = uid(6);
+  const client = { cid, ws, user, right, cur: null, sel: [], page: null };
+  const peerInfo = c => ({ cid: c.cid, uid: c.user.id, name: c.user.name, color: c.user.color, cur: c.cur, sel: c.sel, page: c.page, view: c.view });
+  const others = (msg) => { const s = JSON.stringify(msg); for (const c of room.clients.values()) if (c !== client) c.ws.send(s); };
+  room.clients.set(cid, client); writeStats();
+  ws.send(JSON.stringify({ t: 'init', cid, right, following: isFollower(room.meta, user.id), doc: room.doc, seq: room.seq, you: publicUser(user), peers: [...room.clients.values()].filter(c => c !== client).map(peerInfo) }));
+  others({ t: 'join', peer: peerInfo(client) });
+  ws.on('message', raw => {
+    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    if (!users.includes(user)) return ws.close();
+    if (msg.t === 'ops' && Array.isArray(msg.ops)) {
+      if (msg.ops.length > 5000) return ws.send(JSON.stringify({ t: 'denied', id: msg.id, msg: 'Modification trop volumineuse' }));
+      // Lecture seule : seuls les commentaires sont autorisés (créer, répondre, résoudre, supprimer les siens)
+      if (rank(client.right) < 2 && !msg.ops.every(op => commentOpAllowed(room.doc, op, user)))
+        return ws.send(JSON.stringify({ t: 'denied', id: msg.id, msg: 'Lecture seule : seuls les commentaires sont autorisés' }));
+      const nev = notifEvents(room, msg.ops);
+      applyOps(room.doc, msg.ops);
+      room.seq++; room.meta.updated = Date.now(); room.meta.updatedBy = user.id; persist(room);
+      room.snapDirty = true;
+      if (room.lastSnap === undefined) { const i = verIndex(room.id); room.lastSnap = i.length ? i[0].t : 0; }
+      if (Date.now() - room.lastSnap > SNAP_MS) snapshot(room, '', user);
+      const s = JSON.stringify({ t: 'ops', from: cid, id: msg.id, ops: msg.ops, seq: room.seq, by: user.name });
+      for (const c of room.clients.values()) c.ws.send(s);
+      try { handleNotifs(room, user, nev); } catch (e) { console.error('notifications', e); }
+    } else if (msg.t === 'presence') {
+      client.cur = Array.isArray(msg.cur) ? msg.cur.slice(0, 2).map(Number) : null;
+      client.sel = Array.isArray(msg.sel) ? msg.sel.slice(0, 200).map(String) : [];
+      client.page = typeof msg.page === 'string' ? msg.page : null;
+      client.view = Array.isArray(msg.view) ? msg.view.slice(0, 3).map(Number) : null;
+      others({ t: 'presence', ...peerInfo(client) });
+    }
+  });
+  ws.on('close', () => {
+    if (!room.clients.delete(cid)) return;
+    writeStats();
+    others({ t: 'leave', cid });
+    if (!room.clients.size) { if (room.snapDirty) snapshot(room, '', null); persist(room, true); loaded.delete(room.id); }
+  });
+}
+setInterval(() => { for (const room of loaded.values()) for (const c of room.clients.values()) { if (!c.ws.alive) { c.ws.sock.destroy(); continue; } c.ws.alive = false; c.ws.frame(9, Buffer.alloc(0)); } }, 30e3).unref();
+
+/* ---------- ligne de commande ---------- */
+function ask(q, hidden) {
+  return new Promise(ok => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    if (hidden) rl._writeToOutput = s => { if (s.includes(q)) process.stdout.write(s); };
+    rl.question(q, a => { rl.close(); if (hidden) process.stdout.write('\n'); ok(a.trim()); });
+  });
+}
+async function cli(args) {
+  const [cmd, login] = args;
+  if (cmd === 'users') { users.forEach(u => console.log(`${accRole(u).padEnd(7)} ${u.username.padEnd(20)} ${u.name}`)); return; }
+  if (cmd === 'adduser') {
+    if (!login) return console.log('Usage : node server/server.js adduser <identifiant> [--admin]');
+    const name = await ask('Nom affiché : ') || login, pw = await ask('Mot de passe (12 caractères min.) : ', true);
+    try { createUser({ username: login, name, password: pw, role: args.includes('--admin') ? 'admin' : args.includes('--viewer') ? 'viewer' : 'member' }); console.log('✓ Compte créé : ' + login); } catch (e) { console.log('✗ ' + e.message); process.exitCode = 1; }
+    return;
+  }
+  if (cmd === 'passwd') {
+    const u = users.find(x => x.username === login); if (!u) return console.log('✗ Compte introuvable');
+    const pw = await ask('Nouveau mot de passe : ', true); if (!validPw(pw)) return console.log('✗ 12 caractères minimum');
+    Object.assign(u, hashPw(pw)); saveUsers(); for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; writeJSON(SESS_F, sessions); console.log('✓ Mot de passe modifié (sessions fermées)'); return;
+  }
+  console.log('Commandes : adduser <login> [--admin] | passwd <login> | users');
+}
+
+function openBrowser(u) {
+  const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : process.platform === 'darwin' ? ['open', [u]] : ['xdg-open', [u]];
+  try { require('child_process').spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }).unref(); } catch { }
+}
+if (process.argv[2]) cli(process.argv.slice(2));
+else {
+  const handler = (req, res) => handle(req, res).catch(e => { if (!res.headersSent) send(res, e.code || 500, { error: e.code ? e.message : 'Erreur serveur' }); if (!e.code) console.error(e); });
+  const server = TLS ? https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handler) : http.createServer(handler);
+  server.on('upgrade', onUpgrade);
+  setInterval(() => writeStats(true), 30e3).unref();
+  server.listen(PORT, HOST, () => {
+    writeStats(true);
+    let nets = []; try { nets = Object.values(require('os').networkInterfaces()).flat().filter(n => n && n.family === 'IPv4' && !n.internal).map(n => n.address); } catch { /* interfaces illisibles (bac à sable systemd) */ }
+    console.log(`\n  Isomesh — serveur de collaboration`);
+    console.log(`  ${TLS ? 'https' : 'http'}://localhost:${PORT}` + nets.map(a => `\n  ${TLS ? 'https' : 'http'}://${a}:${PORT}`).join(''));
+    console.log(`  Données : ${DATA}`);
+    const base = (process.env.PUBLIC_URL || `${TLS ? 'https' : 'http'}://localhost:${PORT}`).replace(/\/$/, '');
+    if (!users.length) {
+      const link = `${base}/#setup=${SETUP_CODE}`;
+      console.log(`\n  ➜ Première installation : ouvrez ce lien pour créer le compte administrateur\n\n      ${link}\n\n    (ou ouvrez l'adresse ci-dessus et saisissez le code ${SETUP_CODE})`);
+      try { fs.writeFileSync(path.join(DATA, 'code-installation.txt'), `Code d'installation Isomesh : ${SETUP_CODE}\nLien direct : ${link}\n`, { mode: 0o600 }); } catch { }
+      if (process.env.OPEN_BROWSER === '1') openBrowser(link);
+    } else if (process.env.OPEN_BROWSER === '1') openBrowser(base);
+    console.log('');
+  });
+  const stop = () => { for (const room of loaded.values()) persist(room, true); writeJSON(SESS_F, sessions); writeJSON(NOTIF_F, NOTIFS); process.exit(0); };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+}

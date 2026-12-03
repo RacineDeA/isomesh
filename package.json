@@ -1,0 +1,15 @@
+{
+  "name": "isomesh",
+  "version": "2.0.0",
+  "description": "Schémas d'infrastructure IT isométriques, collaboratifs en temps réel et auto-hébergés",
+  "license": "MIT",
+  "keywords": ["isometric", "diagram", "network", "infrastructure", "self-hosted", "collaboration", "homelab"],
+  "engines": { "node": ">=18" },
+  "bin": { "isomesh": "bin/isomesh.js" },
+  "files": ["app", "server/server.js", "bin", "exemples"],
+  "scripts": {
+    "start": "node server/server.js",
+    "adduser": "node server/server.js adduser",
+    "users": "node server/server.js users"
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 80" role="img" aria-label="Isomesh">
+  <rect width="340" height="80" rx="16" fill="#0E1420"/>
+  <g transform="translate(14 8) scale(1)">
+    <path d="M32 5 56 18.5 32 32 8 18.5Z" fill="#8CA0FF"/>
+    <path d="M8 22.5 30 35v24L8 46.5Z" fill="#4F6EF7"/>
+    <path d="M34 35 56 22.5v24L34 59Z" fill="#2A3FBF"/>
+    <path d="M21 18.5 32 12.3 43 18.5" fill="none" stroke="#FFFFFF" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round"/><circle cx="21" cy="18.5" r="3" fill="#FFFFFF" fill-opacity=".92"/><circle cx="43" cy="18.5" r="3" fill="#FFFFFF" fill-opacity=".92"/>
+    <circle cx="32" cy="12.3" r="3.6" fill="#22D3EE"/>
+  </g>
+  <text x="84" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="30" letter-spacing="-0.5" fill="#F1F5F9"><tspan font-weight="300">Iso</tspan><tspan font-weight="800">mesh</tspan></text>
+  <text x="85" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="2.4" fill="#94A3B8">SCHÉMAS D'INFRASTRUCTURE</text>
+</svg>

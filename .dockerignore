@@ -1,0 +1,8 @@
+.git
+.github
+.claude
+server/data
+node_modules
+docs
+*.md
+.DS_Store

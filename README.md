@@ -1,0 +1,251 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Isomesh — schémas d'infrastructure isométriques, collaboratifs et auto-hébergés" width="100%">
+</p>
+
+<p align="center">
+  <a href="#-installation-en-30-secondes"><img alt="Installation" src="https://img.shields.io/badge/installation-30_secondes-22D3EE?style=for-the-badge"></a>
+  <img alt="Zéro dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-0-4F6EF7?style=for-the-badge">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
+  <img alt="Node.js 18+" src="https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
+  <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-A78BFA?style=for-the-badge">
+</p>
+
+<p align="center">
+  <b>Dessinez votre infra en 3D isométrique, à plusieurs, en temps réel.</b><br>
+  Réseau, serveurs, baies, cloud, Kubernetes : un schéma beau <i>et</i> utile — fiches techniques, plan IP, analyse de pannes, runbook.<br>
+  Un seul fichier HTML, un petit serveur Node.js sans dépendance, vos données restent chez vous.
+</p>
+
+<p align="center">
+  <img src="docs/gifs/hero.gif" alt="Accueil des projets, ouverture d'un schéma et navigation entre les pages" width="92%">
+</p>
+
+---
+
+## ✨ En bref
+
+| | |
+|---|---|
+| 🧊 **Isométrique et vivant** | Près de 70 icônes 3D (réseau, serveurs, cloud, sécurité, Kubernetes…), zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés. |
+| 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
+| 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
+| 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |
+| 🔎 **Vraiment utile** | Fiches CMDB, plan d'adressage IP, contrôles automatiques, analyse des points uniques de défaillance et simulation de pannes. |
+| 🎬 **Présentable** | Scènes, mode présentation cinématique, pointeur laser, liens de consultation sans compte, intégration en iframe. |
+| 🔐 **Sérieux sur la sécurité** | CSP stricte, scrypt, CSRF, journal d'audit, droits par schéma, anti-SSRF. Voir [docs/SECURITE.md](docs/SECURITE.md). |
+| 📦 **Zéro dépendance** | Aucun `npm install`. Fonctionne même sans serveur : ouvrez `app/index.html`. |
+
+---
+
+## 🚀 Installation en 30 secondes
+
+Choisissez **une** méthode. Toutes affichent un lien de première installation qui crée votre compte administrateur en un clic.
+
+<p align="center"><img src="docs/gifs/installation.gif" alt="docker compose up puis lien de première installation" width="78%"></p>
+
+<table>
+<tr><th>🐳 Docker <sub>(recommandé)</sub></th><th>🪟 Windows</th></tr>
+<tr><td>
+
+```bash
+docker run -d --name isomesh -p 8080:8080 \
+  -v isomesh-data:/data ghcr.io/racinedea/isomesh
+docker logs isomesh
+```
+
+ou, depuis ce dépôt : `docker compose up -d`
+
+</td><td>
+
+Dans **PowerShell** :
+
+```powershell
+irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 | iex
+```
+
+Installe Node.js si besoin (winget), crée un raccourci **Isomesh** sur le Bureau et ouvre le navigateur.
+
+</td></tr>
+<tr><th>🍎 macOS · 🐧 Linux</th><th>📦 Sans rien installer</th></tr>
+<tr><td>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
+```
+
+Puis tapez simplement `isomesh` pour relancer.
+
+</td><td>
+
+- **Mode local** : téléchargez le ZIP et ouvrez `app/index.html` — tout est sauvegardé dans le navigateur (sans collaboration).
+- **Double-clic** : `installation/Isomesh.bat` (Windows) ou `installation/Isomesh.command` (macOS).
+- **npx** : `npx github:RacineDeA/isomesh`
+
+</td></tr>
+</table>
+
+<details>
+<summary><b>🌍 Mettre Isomesh en ligne pour votre équipe (HTTPS, nom de domaine)</b></summary>
+
+Sur un serveur Debian ou Ubuntu, avec un nom de domaine qui pointe vers lui (un sous-domaine DuckDNS gratuit suffit) :
+
+```bash
+git clone https://github.com/RacineDeA/isomesh && cd isomesh
+sudo bash installation/serveur-linux.sh mon-equipe.duckdns.org
+```
+
+Le script installe Node.js et Caddy si besoin, crée un service systemd durci (utilisateur dédié, écriture limitée aux données), et obtient un certificat HTTPS Let's Encrypt automatiquement. **Relancer le script = mettre à jour**, sans perdre les comptes ni les schémas.
+
+Avec Docker derrière un reverse proxy (Traefik, Caddy, nginx) : définissez `COOKIE_SECURE=1`, `TRUST_PROXY=1` et `PUBLIC_URL=https://votre-domaine`.
+</details>
+
+<details>
+<summary><b>⚙️ Variables d'environnement</b></summary>
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PORT` | `8080` | Port d'écoute |
+| `HOST` | `0.0.0.0` | Adresse d'écoute (`127.0.0.1` derrière un reverse proxy) |
+| `ISOMESH_DATA` | `server/data` | Dossier des comptes, schémas, versions et du journal d'audit |
+| `PUBLIC_URL` | `http://localhost:PORT` | Adresse affichée dans le lien de première installation |
+| `COOKIE_SECURE` | — | `1` derrière HTTPS : cookie `Secure` et en-tête HSTS |
+| `TRUST_PROXY` | — | `1` pour lire l'IP réelle dans `X-Forwarded-For` (anti-bruteforce, audit) |
+| `OPEN_BROWSER` | — | `1` pour ouvrir le navigateur au démarrage |
+| `TLS_CERT` / `TLS_KEY` | — | HTTPS direct, sans reverse proxy |
+
+En ligne de commande : `node server/server.js adduser <login> [--admin|--viewer]`, `passwd <login>`, `users`.
+</details>
+
+---
+
+## 🎞 Les fonctionnalités en images
+
+### 👥 Collaboration en temps réel
+Chaque collègue a son curseur nommé et coloré, ses sélections apparaissent en pointillés, les modifications arrivent instantanément. Cliquez un avatar pour **suivre** sa vue.
+
+<p align="center"><img src="docs/gifs/collab.gif" alt="Le curseur d'un collègue se déplace et déplace un équipement en direct" width="88%"></p>
+
+### 🗄 Vue baies (rack elevation)
+Rangez serveurs, switchs et onduleurs **au U près**. Glissez pour réorganiser, double-cliquez pour retrouver l'équipement sur le schéma. Les chevauchements et dépassements sont signalés par les contrôles automatiques.
+
+<p align="center"><img src="docs/gifs/racks.gif" alt="Glisser-déposer d'équipements dans l'élévation d'une baie 42U" width="88%"></p>
+
+### 📘 Documentation liée au schéma
+Un runbook Markdown par schéma : procédures, accès, checklists. Tapez `[[Nom d'un équipement]]` : la référence affiche son statut et son IP, et un clic vous emmène dessus.
+
+<p align="center"><img src="docs/gifs/documentation.gif" alt="Écriture d'un runbook avec références cliquables vers les équipements" width="88%"></p>
+
+### 🧩 Icônes : Kubernetes, packs et import par lien
+Pods, Deployments, Services, Ingress, volumes… dessinés dans le même style. Ajoutez vos propres icônes par glisser-déposer, **depuis un lien web**, ou partagez-les en **pack** avec vos collègues.
+
+<p align="center"><img src="docs/gifs/icones.gif" alt="Placement d'icônes Kubernetes et import d'une icône depuis un lien" width="88%"></p>
+
+### 🎬 Mode présentation
+Écran titre, transitions entre scènes, lecture automatique, focus sur les éléments, pointeur laser (`L`). Idéal pour une soutenance, un comité d'architecture ou une démo client.
+
+<p align="center"><img src="docs/gifs/presentation.gif" alt="Présentation scène par scène d'une architecture 3-tiers" width="88%"></p>
+
+### 🔗 Intégration dans un wiki, Notion ou un site
+Créez un **lien de consultation** (lecture seule, sans compte, avec expiration) et copiez le code `<iframe>` : le schéma s'affiche en plein cadre, toujours à jour.
+
+<p align="center"><img src="docs/gifs/integration.gif" alt="Schéma intégré dans une page de wiki, navigable" width="88%"></p>
+
+---
+
+## 🧰 Tout ce qu'il y a dedans
+
+<details open>
+<summary><b>Dessin</b></summary>
+
+- Vue isométrique 2:1, grille magnétique, zoom et déplacement fluides, mini-carte, plein écran
+- Bibliothèque : réseau, calcul, données, postes, sécurité, services, cloud, campus, **Kubernetes** + vos icônes
+- Liaisons typées (Ethernet, fibre, Wi-Fi, 4G/5G, VPN, WAN, série) avec débit, sens du flux et paquets animés
+- Zones (VLAN, DMZ, sites), textes, couleurs, étiquettes à variables `{ip}` `{os}` `{vlan}`, pastilles d'état
+- Pages multiples, calques, copier/coller, annuler/rétablir, palette de commandes `⌘K`
+</details>
+
+<details>
+<summary><b>Documentation d'infrastructure</b></summary>
+
+- Fiche technique par équipement : hostname, IP, VLAN, OS, rôle, responsable, modèle, champs libres
+- **Vue baies** : position et hauteur en U, remplissage, rangement automatique des équipements reliés
+- **Documentation Markdown** du schéma avec références `[[équipement]]`
+- Inventaire, plan d'adressage IP, détection des conflits et sous-réseaux incohérents
+- Analyse réseau : chemins, points uniques de défaillance, simulation de pannes
+</details>
+
+<details>
+<summary><b>Collaboration et partage</b></summary>
+
+- Comptes individuels, rôles **admin / membre / lecteur**, droits par schéma (lecture, modification, gestion)
+- Édition simultanée : curseurs, sélections, avatars, mode « suivre », commentaires épinglés, notifications
+- Page d'accueil des projets : aperçus automatiques, recherche, filtres, favoris
+- Historique des versions : instantanés automatiques, versions nommées, aperçu et restauration
+- Liens de consultation sans compte (expiration, révocation, compteur de vues) et **intégration iframe**
+- **Journal d'audit** pour les administrateurs : connexions, échecs, comptes, droits, liens, suppressions (export CSV)
+</details>
+
+<details>
+<summary><b>Import / export</b></summary>
+
+- **Import** : JSON, CSV (inventaire), scan **Nmap**, texte « as code », modèles, icônes (fichier, lien, pack)
+- **Export** : PNG, SVG, PDF multipage, dossier technique HTML, Markdown, **Mermaid**, **draw.io**, CSV, JSON
+- Modèles prêts à l'emploi : home lab, lab Active Directory, 3-tiers, SOC, multi-sites VPN, cloud & Kubernetes
+- Tutoriel interactif intégré
+</details>
+
+<details>
+<summary><b>Raccourcis clavier</b></summary>
+
+| Touche | Action | Touche | Action |
+|---|---|---|---|
+| `V` `H` | Sélection / main | `C` `Z` `T` | Connecteur / zone / texte |
+| `F` | Ajuster à l'écran | `G` | Grille |
+| `A` | Analyse réseau | `I` | Inventaire et plan IP |
+| `L` | Calques (laser en présentation) | `M` | Commentaire |
+| `P` | Présentation | `⌘K` | Palette de commandes |
+| `⌘D` | Dupliquer | `⇧⌘H` | Accueil des projets |
+</details>
+
+---
+
+## 🔐 Sécurité
+
+Isomesh est pensé pour être exposé sur Internet par une petite équipe :
+
+- mots de passe **scrypt** (12 caractères minimum), sessions `HttpOnly` + `SameSite=Strict`, rotation à chaque changement de mot de passe ;
+- **CSP stricte** par empreintes SHA-256 : aucun script injecté ne peut s'exécuter, même via un schéma piégé ;
+- assainissement des documents côté serveur et client (couleurs, images, clés prototype) ;
+- protection CSRF, limitation des tentatives, temps de réponse constant (pas d'énumération des comptes) ;
+- import d'icônes par lien protégé contre le SSRF (adresses internes refusées, taille et format vérifiés) ;
+- **journal d'audit** consultable par les administrateurs.
+
+Le détail de l'audit et des corrections est dans [docs/SECURITE.md](docs/SECURITE.md). Une faille ? Signalez-la en privé via l’onglet « Security » du dépôt plutôt qu’en issue publique.
+
+---
+
+## 🏗 Architecture
+
+```
+app/            → l'application web : index.html (HTML + CSS + JS, aucun framework, aucun CDN) et la page 404 animée
+server/         → server.js, serveur Node.js sans dépendance : API, WebSocket (RFC 6455), comptes, versions, audit
+installation/   → installeurs en une ligne (macOS/Linux, Windows), lanceurs double-clic, serveur Linux HTTPS
+bin/            → lanceur npx
+exemples/       → schéma de démonstration et tutoriel
+docs/           → sécurité, identité graphique, GIFs et bannière du README
+Dockerfile, docker-compose.yml → image Docker (amd64 + arm64)
+```
+
+La synchronisation repose sur des opérations (`put`, `del`, `order`, `pages`…) diffusées par WebSocket, avec instantanés réguliers sur disque. Pas de base de données : de simples fichiers JSON, faciles à sauvegarder.
+
+---
+
+## 🤝 Contribuer
+
+Les issues et pull requests sont les bienvenues : nouvelles icônes, traductions, intégrations. Gardez l'esprit du projet : **zéro dépendance** et **un seul fichier** pour l'app.
+
+## 📄 Licence
+
+[MIT](LICENSE) — utilisez, modifiez, partagez.
+
+<p align="center"><sub>Isomesh est un projet indépendant. Les icônes sont des dessins originaux ; les noms de produits cités dans les fiches d'exemple appartiennent à leurs propriétaires.</sub></p>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>404 — Paquet perdu · Isomesh</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 5 56 18.5 32 32 8 18.5Z' fill='%238CA0FF'/%3E%3Cpath d='M8 22.5 30 35v24L8 46.5Z' fill='%234F6EF7'/%3E%3Cpath d='M34 35 56 22.5v24L34 59Z' fill='%232A3FBF'/%3E%3Ccircle cx='32' cy='12.3' r='3.6' fill='%2322D3EE'/%3E%3C/svg%3E">
+<style>
+:root{--nuit:#0E1420;--ardoise:#151C29;--ligne:#263042;--texte:#E2E8F0;--gris:#8B98AD;--indigo:#4F6EF7;--indigo-c:#8CA0FF;--indigo-f:#2A3FBF;--cyan:#22D3EE;--rouge:#F87171}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--nuit);color:var(--texte);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;
+  background:radial-gradient(70% 55% at 50% 30%,rgba(79,110,247,.20),transparent 70%),radial-gradient(40% 40% at 85% 90%,rgba(34,211,238,.08),transparent 70%),var(--nuit)}
+/* grille isométrique de fond */
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(30deg,transparent 0 34px,rgba(124,147,255,.06) 34px 35px),repeating-linear-gradient(150deg,transparent 0 34px,rgba(124,147,255,.06) 34px 35px);
+  -webkit-mask:radial-gradient(70% 70% at 50% 40%,#000,transparent);mask:radial-gradient(70% 70% at 50% 40%,#000,transparent)}
+header{position:relative;display:flex;align-items:center;gap:10px;padding:18px 28px}
+header a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+header svg{width:34px;height:34px}
+.wm{font-size:19px;letter-spacing:-.3px}.wm span{font-weight:300}.wm b{font-weight:800}
+main{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding:0 20px 40px;text-align:center}
+#hero{width:min(820px,96vw);height:auto;max-height:52vh;overflow:visible;margin-top:-10px}
+.cube{transform-box:fill-box;animation:drop .7s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes drop{from{transform:translateY(-260px);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+#hero .float{animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+#lost{cursor:pointer;transition:transform .2s}
+#lost:hover{filter:brightness(1.25)}
+#lost .wob{transform-box:fill-box;transform-origin:center;animation:wob 2.4s ease-in-out infinite}
+@keyframes wob{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(-6deg) translateY(-3px)}}
+.hint{font:600 11px/1 ui-monospace,Menlo,monospace;fill:var(--cyan);opacity:.9}
+h1{margin:6px 0 4px;font-size:clamp(26px,4.4vw,40px);letter-spacing:-1px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--indigo-c),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+#joke{min-height:48px;max-width:620px;margin:6px auto 18px;color:var(--gris);font-size:16.5px;transition:opacity .35s}
+#joke.out{opacity:0}
+#scene{width:min(640px,96vw);height:auto;margin:4px 0 0}
+.flow{stroke-dasharray:6 8;animation:flow 1s linear infinite}@keyframes flow{to{stroke-dashoffset:-28}}
+.spark{animation:spark .35s steps(2) infinite}@keyframes spark{50%{opacity:0}}
+.lbl{font:600 11px/1 -apple-system,sans-serif;fill:var(--gris)}
+#counter{font:700 12px/1 ui-monospace,Menlo,monospace;fill:var(--rouge)}
+.term{width:min(640px,96vw);margin:8px 0 22px;text-align:left;background:rgba(10,14,25,.85);border:1px solid var(--ligne);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:hidden}
+.term .bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid var(--ligne);background:var(--ardoise)}
+.term .bar i{width:11px;height:11px;border-radius:50%;background:#ef4444}.term .bar i:nth-child(2){background:#eab308}.term .bar i:nth-child(3){background:#22c55e}
+.term .bar span{margin-left:8px;font-size:12px;color:var(--gris)}
+#out{margin:0;padding:14px 16px 16px;min-height:186px;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cbd5e1;white-space:pre-wrap;word-break:break-all}
+#out .p{color:var(--cyan)}#out .ok{color:#86efac}#out .ko{color:var(--rouge)}#out .dim{color:#64748b}
+#out .cur{display:inline-block;width:8px;height:15px;vertical-align:-3px;background:var(--cyan);animation:spark 1s steps(2) infinite}
+.acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;border:1px solid var(--ligne);background:var(--ardoise);color:var(--texte);font:600 14.5px/1 inherit;text-decoration:none;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--indigo-c)}
+.btn.pri{border:0;color:#fff;background:linear-gradient(135deg,var(--indigo),#3B82F6 55%,var(--cyan));box-shadow:0 12px 30px rgba(79,110,247,.45)}
+.btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+footer{position:relative;padding:18px;text-align:center;color:#556178;font-size:12px}
+footer code{color:var(--gris)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;padding:10px 16px;border-radius:10px;background:var(--ardoise);border:1px solid var(--ligne);box-shadow:0 14px 34px rgba(0,0,0,.4);font-size:13.5px;transition:.3s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.shake{animation:shake .45s}@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><a href="/" aria-label="Isomesh — accueil">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 56 18.5 32 32 8 18.5Z" fill="#8CA0FF"/><path d="M8 22.5 30 35v24L8 46.5Z" fill="#4F6EF7"/><path d="M34 35 56 22.5v24L34 59Z" fill="#2A3FBF"/><path d="M21 18.5 32 12.3 43 18.5" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round"/><circle cx="21" cy="18.5" r="3.2" fill="#fff" fill-opacity=".92"/><circle cx="43" cy="18.5" r="3.2" fill="#fff" fill-opacity=".92"/><circle cx="32" cy="12.3" r="3.6" fill="#22D3EE"/></svg>
+  <div class="wm"><span>Iso</span><b>mesh</b></div></a>
+</header>
+
+<main>
+  <svg id="hero" role="img" aria-label="404 en blocs isométriques"></svg>
+  <h1>Erreur 404 : <em>paquet perdu</em></h1>
+  <p id="joke">La page demandée n'existe pas… ou alors elle est très bien cachée.</p>
+
+  <svg id="scene" viewBox="-330 -120 660 230" aria-hidden="true"></svg>
+
+  <div class="term">
+    <div class="bar"><i></i><i></i><i></i><span>diagnostic réseau — isomesh</span></div>
+    <pre id="out"></pre>
+  </div>
+
+  <div class="acts">
+    <a class="btn pri" href="/#accueil"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h4.5v-6h4v6h4.5V9.5"/></svg>Retour à l'accueil</a>
+    <button class="btn" id="retry"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>Relancer le diagnostic</button>
+    <button class="btn" id="reboot"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg>Éteindre et rallumer</button>
+  </div>
+</main>
+
+<footer>Code d'erreur interne : <code>PEBKAC-404</code> · Aucun stagiaire n'a été maltraité pendant cette panne.</footer>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+const NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2600); };
+
+/* ---------- projection isométrique 2:1 (la même que dans l'app) ---------- */
+const U = 24;
+const P = (a, b, c) => [(a - b) * U, (a + b) * U / 2 - c * U];
+const pts = l => l.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+const COL = { top: '#A5B4FF', left: '#5B7BFF', right: '#2A3FBF' };
+function cube(g, a, b, c, col = COL, s = 1) {
+  const q = el('g', { class: 'cube' }, g);
+  el('polygon', { points: pts([P(a, b, c + s), P(a + s, b, c + s), P(a + s, b + s, c + s), P(a, b + s, c + s)]), fill: col.top }, q);
+  el('polygon', { points: pts([P(a, b + s, c + s), P(a + s, b + s, c + s), P(a + s, b + s, c), P(a, b + s, c)]), fill: col.left }, q);
+  el('polygon', { points: pts([P(a + s, b, c + s), P(a + s, b + s, c + s), P(a + s, b + s, c), P(a + s, b, c)]), fill: col.right }, q);
+  el('path', { d: 'M' + pts([P(a, b + s, c + s), P(a + s, b + s, c + s), P(a + s, b, c + s)]), fill: 'none', stroke: '#fff', 'stroke-opacity': '.25', 'stroke-width': '1' }, q);
+  el('polygon', { points: pts([P(a, b, c + s), P(a + s, b, c + s), P(a + s, b, c), P(a + s, b + s, c), P(a, b + s, c), P(a, b + s, c + s)]), fill: 'none', stroke: '#0E1420', 'stroke-opacity': '.35', 'stroke-width': '1', 'stroke-linejoin': 'round' }, q);
+  return q;
+}
+
+/* ---------- le « 404 » en voxels ---------- */
+const FONT = {
+  4: ['101', '101', '111', '001', '001'],
+  0: ['111', '101', '101', '101', '111']
+};
+const MISSING = { a: 7, c: 2 };            // le bloc qui est tombé du « 0 »
+let repaired = false;
+function drawHero() {
+  const svg = $('#hero'); svg.innerHTML = '';
+  const g = el('g', { class: 'float' }, svg);
+  // socle
+  for (let a = -1; a < 15; a++) for (let b = -1; b < 3; b++) {
+    const t = el('polygon', { points: pts([P(a, b, -1.15), P(a + 1, b, -1.15), P(a + 1, b + 1, -1.15), P(a, b + 1, -1.15)]), fill: (a + b) % 2 ? '#1b2433' : '#182030', stroke: '#263042', 'stroke-width': '.8' }, g);
+  }
+  // ombre portée du socle
+  const blocks = [];
+  ['4', '0', '4'].forEach((d, i) => FONT[d].forEach((row, r) => [...row].forEach((v, col) => {
+    if (v !== '1') return;
+    const a = i * 5 + col, c = 4 - r;
+    if (!repaired && a === MISSING.a && c === MISSING.c) return;
+    blocks.push({ a, b: 0, c });
+  })));
+  // ordre de dessin : de l'arrière vers l'avant, du bas vers le haut
+  blocks.sort((p, q) => (p.a + p.b) - (q.a + q.b) || p.c - q.c);
+  blocks.forEach((k, n) => { const q = cube(g, k.a, k.b, k.c); q.style.animationDelay = (reduce ? 0 : 60 + n * 38 + (4 - k.c) * 25) + 'ms'; });
+
+  // bloc tombé, posé de travers devant le socle
+  if (!repaired) {
+    const lost = el('g', { id: 'lost', role: 'button', 'aria-label': 'Remettre le bloc manquant', tabindex: '0' }, svg);
+    const w = el('g', { class: 'wob' }, lost);
+    const [x, y] = P(10.6, 3.6, -1.15);
+    const inner = el('g', { transform: `translate(${x - P(0, 0, 0)[0]} ${y})` }, w);
+    cube(inner, 0, 0, 0, { top: '#A5B4FF', left: '#5B7BFF', right: '#2F45C9' }).style.animationDelay = (reduce ? 0 : 1300) + 'ms';
+    const [hx, hy] = P(8.6, 3.4, 2.1);
+    const [tx, ty] = P(10.6, 3.6, -1.15); el('text', { x: tx + 12, y: ty + 44, 'text-anchor': 'middle', class: 'hint' }, lost).textContent = 'un bloc s\'est fait la malle : clique dessus';
+    const fix = () => { repaired = true; drawHero(); toast('Bloc remis en place ✓ … mais la page reste introuvable. Classique.'); };
+    lost.addEventListener('click', fix);
+    lost.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fix(); } });
+  }
+  // cadrage
+  const xs = [P(-1, 3, 0)[0], P(15, -1, 0)[0]], top = P(0, 0, 5.4)[1], bottom = P(15, 3, -1.15)[1] + 30;
+  svg.setAttribute('viewBox', `${xs[0] - 10} ${top - 20} ${xs[1] - xs[0] + 20} ${bottom - top + 30}`);
+}
+drawHero();
+
+/* ---------- la petite scène : routeur → câble coupé → serveur ---------- */
+const scene = $('#scene');
+const S = 18, Q = (a, b, c) => [(a - b) * S, (a + b) * S / 2 - c * S];
+function box(g, a, b, c, w, d, h, col) {
+  el('polygon', { points: pts([Q(a, b + d, c + h), Q(a + w, b + d, c + h), Q(a + w, b + d, c), Q(a, b + d, c)]), fill: col[1] }, g);
+  el('polygon', { points: pts([Q(a + w, b, c + h), Q(a + w, b + d, c + h), Q(a + w, b + d, c), Q(a + w, b, c)]), fill: col[2] }, g);
+  el('polygon', { points: pts([Q(a, b, c + h), Q(a + w, b, c + h), Q(a + w, b + d, c + h), Q(a, b + d, c + h)]), fill: col[0] }, g);
+}
+// sol
+for (let a = -9; a < 9; a++) for (let b = -3; b < 4; b++) el('polygon', { points: pts([Q(a, b, 0), Q(a + 1, b, 0), Q(a + 1, b + 1, 0), Q(a, b + 1, 0)]), fill: 'none', stroke: '#263042', 'stroke-width': '.7', opacity: Math.max(0, 1 - Math.hypot(a, b * 2) / 10).toFixed(2) }, scene);
+// câble (deux morceaux), la coupure au milieu
+const A = Q(-5, 0.5, 0), B = Q(5, 0.5, 0), CUT1 = Q(-0.8, 0.5, 0), CUT2 = Q(0.8, 0.5, 0);
+el('line', { x1: A[0], y1: A[1], x2: CUT1[0], y2: CUT1[1], stroke: '#22D3EE', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: .9 }, scene);
+el('line', { x1: A[0], y1: A[1], x2: CUT1[0], y2: CUT1[1], stroke: '#fff', 'stroke-width': 1.4, class: 'flow', opacity: .7 }, scene);
+el('line', { x1: CUT2[0], y1: CUT2[1], x2: B[0], y2: B[1], stroke: '#22D3EE', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: .3 }, scene);
+// étincelles à la coupure
+const sp = el('g', { class: 'spark' }, scene);
+[[-8, -10], [9, -7], [-3, -14], [6, 4], [-10, 2]].forEach(([dx, dy]) => el('line', { x1: CUT1[0], y1: CUT1[1], x2: CUT1[0] + dx, y2: CUT1[1] + dy, stroke: '#FDE047', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, sp));
+// le trou dans lequel tombent les paquets
+const [hx, hy] = Q(0, 0.5, 0);
+el('ellipse', { cx: hx, cy: hy + 2, rx: 22, ry: 9, fill: '#05080f', stroke: '#263042' }, scene);
+// routeur (à gauche)
+const R = el('g', {}, scene);
+box(R, -7, -0.5, 0, 2, 2, 0.8, ['#A5B4FF', '#4F6EF7', '#2A3FBF']);
+[[-6.6, -0.2], [-5.4, -0.2]].forEach(([a, b]) => { const p = Q(a, b, 0.8), t = Q(a, b, 2.2); el('line', { x1: p[0], y1: p[1], x2: t[0], y2: t[1], stroke: '#8CA0FF', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, R); });
+[0, 1, 2].forEach(i => { const p = Q(-6.6 + i * 0.5, 1.5, 0.4); el('circle', { cx: p[0], cy: p[1], r: 2, fill: i === 2 ? '#F87171' : '#22c55e', class: i === 2 ? 'spark' : '' }, R); });
+const rl = Q(-6, 1.5, -1.4); el('text', { x: rl[0], y: rl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, R).textContent = 'Routeur';
+// serveur (à droite) — avec un point d'interrogation
+const SV = el('g', { id: 'srv', style: 'cursor:pointer' }, scene);
+box(SV, 5, -0.5, 0, 2, 2, 3.4, ['#A5B4FF', '#4F6EF7', '#2A3FBF']);
+[0.6, 1.4, 2.2].forEach(c => { const p1 = Q(5.25, 1.5, c), p2 = Q(6.75, 1.5, c); el('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: '#0E1420', 'stroke-width': 2, opacity: .55 }, SV); });
+const qm = Q(6, 0.5, 5.3); el('text', { x: qm[0], y: qm[1], 'text-anchor': 'middle', fill: '#22D3EE', 'font-size': 34, 'font-weight': 800, class: 'qm' }, SV).textContent = '?';
+const sl = Q(6, 1.5, -1.4); el('text', { x: sl[0], y: sl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, SV).textContent = 'Serveur (la page ?)';
+SV.addEventListener('click', () => { SV.classList.remove('shake'); void SV.getBBox(); SV.classList.add('shake'); toast(['Le serveur affirme que ce n\'est pas sa faute.', 'Ping ? … Pong ! Mais toujours pas de page.', 'Le serveur vous ignore poliment.'][Math.random() * 3 | 0]); });
+// compteur de paquets perdus
+const cnt = el('text', { id: 'counter', x: 0, y: -92, 'text-anchor': 'middle' }, scene);
+let lostN = 0; const setCnt = () => cnt.textContent = `Paquets perdus : ${lostN}`; setCnt();
+const cl = Q(0, 0.5, 0); el('text', { x: cl[0] - 24, y: cl[1] + 32, 'text-anchor': 'middle', class: 'lbl' }, scene).textContent = 'câble débranché';
+el('text', { x: cl[0] - 24, y: cl[1] + 46, 'text-anchor': 'middle', class: 'lbl', opacity: .7 }, scene).textContent = '(pour charger un téléphone)';
+
+// les paquets : ils partent du routeur, arrivent à la coupure et tombent dans le trou
+const packets = [];
+function spawn() { const g = el('g', {}, scene); el('polygon', { points: pts([[0, -5], [7, -1.5], [0, 2], [-7, -1.5]]), fill: '#67E8F9' }, g); el('polygon', { points: pts([[-7, -1.5], [0, 2], [0, 6], [-7, 2.5]]), fill: '#22D3EE' }, g); el('polygon', { points: pts([[0, 2], [7, -1.5], [7, 2.5], [0, 6]]), fill: '#0891B2' }, g); packets.push({ g, t: 0, fall: 0 }); }
+let last = 0, acc = 0;
+function tick(now) {
+  const dt = Math.min(50, now - (last || now)) / 1000; last = now; acc += dt;
+  if (acc > 1.1) { acc = 0; spawn(); }
+  for (let i = packets.length - 1; i >= 0; i--) {
+    const k = packets[i];
+    if (k.fall === 0) {
+      k.t += dt / 1.6;
+      const x = A[0] + (CUT1[0] - A[0]) * Math.min(1, k.t), y = A[1] + (CUT1[1] - A[1]) * Math.min(1, k.t);
+      k.g.setAttribute('transform', `translate(${x} ${y - 6})`);
+      if (k.t >= 1) { k.fall = 0.0001; k.x = x; k.y = y - 6; }
+    } else {
+      k.fall += dt;
+      const f = k.fall, x = k.x + f * 38, y = k.y + 160 * f * f - 10 * f;
+      k.g.setAttribute('transform', `translate(${x} ${y}) rotate(${f * 400}) scale(${Math.max(0, 1 - f * 1.3)})`);
+      k.g.setAttribute('opacity', Math.max(0, 1 - f * 1.4));
+      if (f > 0.75) { k.g.remove(); packets.splice(i, 1); lostN++; setCnt(); }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+if (!reduce) requestAnimationFrame(tick); else { lostN = 404; setCnt(); }
+
+/* ---------- blagues tournantes ---------- */
+const JOKES = [
+  'La page a été déplacée dans un VLAN que personne n\'a documenté.',
+  'Le stagiaire jure qu\'il n\'a touché à rien. Le stagiaire ment.',
+  'Ce n\'est pas le DNS. Ce n\'est jamais le DNS. … C\'était le DNS.',
+  'Cette page est en télétravail aujourd\'hui. Elle a coupé sa caméra.',
+  'Le pare-feu a dit non. Le pare-feu dit toujours non.',
+  'TTL expiré : la page s\'est perdue quelque part entre deux routeurs.',
+  'Nous avons cherché partout, même derrière la baie de brassage.',
+  'Cette page a été migrée vers le cloud. Le cloud de quelqu\'un d\'autre.',
+  'Erreur de couche 8 détectée : celle entre la chaise et le clavier.',
+  'La page est en maintenance depuis 2019. Ticket toujours « en cours ».'
+];
+let j = Math.random() * JOKES.length | 0;
+const nextJoke = () => { const e = $('#joke'); e.classList.add('out'); setTimeout(() => { j = (j + 1) % JOKES.length; e.textContent = JOKES[j]; e.classList.remove('out'); }, 350); };
+$('#joke').textContent = JOKES[j];
+setInterval(nextJoke, 5200);
+
+/* ---------- faux terminal de diagnostic ---------- */
+const host = location.host || 'isomesh';
+const path = decodeURIComponent(location.pathname + location.search).slice(0, 80);
+const SCRIPT = [
+  ['p', `vous@isomesh:~$ `, 0], ['', `traceroute ${host}${path}`, 22, true],
+  ['dim', `traceroute vers ${host}, 30 sauts max`, 300],
+  ['ok', ' 1  routeur-maison (192.168.1.1)        0.42 ms', 380],
+  ['ok', ' 2  box-fibre (10.0.0.1)                 1.87 ms', 380],
+  ['ok', ' 3  coeur-de-reseau.isomesh            3.11 ms', 380],
+  ['ko', ' 4  * * *   (câble débranché)', 650],
+  ['ko', ' 5  * * *   (toujours débranché)', 650],
+  ['dim', ' 6  pause-café.local                  ∞ ms', 500],
+  ['ko', `✗ 404 — « ${path} » introuvable : 100 % de paquets perdus`, 500],
+  ['p', `vous@isomesh:~$ `, 400]
+];
+let run = 0;
+async function play() {
+  const id = ++run, out = $('#out'); out.textContent = '';
+  const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+  for (const [cls, text, delay, typed] of SCRIPT) {
+    await wait(delay); if (id !== run) return;
+    const s = document.createElement('span'); if (cls) s.className = cls; out.appendChild(s);
+    if (typed && !reduce) { for (const ch of text) { s.textContent += ch; await wait(28); if (id !== run) return; } out.appendChild(document.createTextNode('\n')); }
+    else { s.textContent = text; if (!text.endsWith('$ ')) out.appendChild(document.createTextNode('\n')); }
+  }
+  const c = document.createElement('span'); c.className = 'cur'; out.appendChild(c);
+}
+play();
+$('#retry').addEventListener('click', () => { play(); nextJoke(); });
+
+/* ---------- « Avez-vous essayé de l'éteindre et de le rallumer ? » ---------- */
+$('#reboot').addEventListener('click', () => {
+  document.body.style.transition = 'filter .5s, opacity .5s';
+  document.body.style.filter = 'brightness(0)';
+  setTimeout(() => { document.body.style.filter = ''; toast('Redémarrage effectué. Résultat : toujours 404. Mais c\'était bien essayé.'); repaired = false; drawHero(); play(); }, 900);
+});
+})();
+</script>
+</body>
+</html>

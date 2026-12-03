@@ -1,0 +1,8 @@
+# Données du serveur (comptes, sessions, schémas) — ne jamais versionner
+server/data/
+*.tmp
+node_modules/
+.DS_Store
+.claude/
+docs/raw/
+notes-perso/

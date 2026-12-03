@@ -1,0 +1,20 @@
+# Isomesh en une commande :  docker compose up -d
+# Puis : docker compose logs isomesh  → lien de première installation (compte administrateur)
+services:
+  isomesh:
+    build: .
+    image: isomesh:latest
+    container_name: isomesh
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Adresse affichée dans le lien de première installation (changez-la si vous utilisez un autre port ou un domaine)
+      PUBLIC_URL: "http://localhost:8080"
+      # Derrière un reverse proxy HTTPS (Caddy, Traefik, nginx), décommentez :
+      # COOKIE_SECURE: "1"
+      # TRUST_PROXY: "1"
+    volumes:
+      - isomesh-data:/data
+volumes:
+  isomesh-data:

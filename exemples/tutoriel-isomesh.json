@@ -1,0 +1,1386 @@
+{
+ "v": 1,
+ "title": "Tutoriel Isomesh",
+ "pages": [
+  {
+   "id": "251i77x7",
+   "name": "1 · Les bases",
+   "items": [
+    {
+     "kind": "zone",
+     "id": "b2kdjtff",
+     "x": -1,
+     "y": -2,
+     "w": 8,
+     "h": 5,
+     "label": "Ma maison",
+     "color": "#22c55e",
+     "opacity": 0.14,
+     "dashed": false,
+     "cidr": "192.168.1.0/24",
+     "gw": "192.168.1.1"
+    },
+    {
+     "kind": "text",
+     "id": "svub46hw",
+     "x": -5,
+     "y": -6,
+     "text": "1 · Les bases",
+     "size": 26,
+     "color": null,
+     "orient": "a",
+     "bold": true
+    },
+    {
+     "kind": "node",
+     "id": "kjbri3s8",
+     "icon": "laptop",
+     "x": 0,
+     "y": 0,
+     "label": "Mon PC",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.1.20",
+      "os": "Windows 11"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "m5sqhfu8",
+     "icon": "wifi",
+     "x": 3,
+     "y": 0,
+     "label": "Borne Wi-Fi",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.1.2"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "qyq1xzcj",
+     "icon": "router",
+     "x": 6,
+     "y": 0,
+     "label": "Box",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.1.1",
+      "role": "Passerelle Internet"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "c5gpevhr",
+     "icon": "globe",
+     "x": 9,
+     "y": 0,
+     "label": "Internet",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "j00s8oiw",
+     "from": {
+      "id": "kjbri3s8"
+     },
+     "to": {
+      "id": "m5sqhfu8"
+     },
+     "color": "#06b6d4",
+     "width": 2.5,
+     "style": "dashed",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "Wi-Fi",
+     "media": "wifi",
+     "flow": true
+    },
+    {
+     "kind": "conn",
+     "id": "ofqknc8i",
+     "from": {
+      "id": "m5sqhfu8"
+     },
+     "to": {
+      "id": "qyq1xzcj"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true
+    },
+    {
+     "kind": "conn",
+     "id": "av6cz1ah",
+     "from": {
+      "id": "qyq1xzcj"
+     },
+     "to": {
+      "id": "c5gpevhr"
+     },
+     "color": "#f59e0b",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "fibre",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "text",
+     "id": "iyce6knx",
+     "x": 3,
+     "y": -9,
+     "text": "Bienvenue ! Voici l'essentiel pour dessiner :\n\n① Glisse une icône de la bibliothèque (à gauche) sur la grille\n② Clique sur un élément : ses propriétés s'affichent à droite\n③ Double-clic : renommer l'élément sélectionné\n④ Touche C : tire un connecteur d'un élément à un autre\n⑤ Touche Z : dessine une zone (VLAN, salle, site…)\n⑥ Touche T : ajoute un texte comme celui-ci\n⑦ Espace + glisser pour te déplacer, ⌘ + molette pour zoomer\n⑧ ⌘Z annule · ⌘D duplique · Suppr efface · F recadre\n\n✏️ Exercice : ajoute une imprimante dans « Ma maison »\net relie-la à la borne Wi-Fi.\n\nPage suivante : les types de liaison (onglets en bas).",
+     "size": 16,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "comment",
+     "id": "ekd304kg",
+     "x": 3,
+     "y": -2,
+     "author": {
+      "id": "tutoriel",
+      "name": "Tutoriel",
+      "color": "#f59e0b"
+     },
+     "text": "👋 Je suis un commentaire épinglé (touche M pour en créer).\nRéponds-moi, ou clique « Résoudre » quand c'est lu.",
+     "t": 1796243297100,
+     "replies": [],
+     "resolved": false
+    }
+   ]
+  },
+  {
+   "id": "k5q16ri4",
+   "name": "2 · Liaisons et échanges",
+   "items": [
+    {
+     "kind": "text",
+     "id": "5ejh41zx",
+     "x": -5,
+     "y": -5,
+     "text": "2 · Liaisons et échanges",
+     "size": 26,
+     "color": null,
+     "orient": "a",
+     "bold": true
+    },
+    {
+     "kind": "node",
+     "id": "7qyrv9vp",
+     "icon": "switch",
+     "x": 0,
+     "y": 0,
+     "label": "Switch",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "18x7noyf",
+     "icon": "server",
+     "x": 5,
+     "y": 0,
+     "label": "Serveur",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "id5epiru",
+     "from": {
+      "id": "7qyrv9vp"
+     },
+     "to": {
+      "id": "18x7noyf"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "HTTP",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "text",
+     "id": "qtdav2w1",
+     "x": 10,
+     "y": -2,
+     "text": "Ethernet : câble cuivre RJ45, le plus courant",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "zn0xzd0i",
+     "icon": "ont",
+     "x": 0,
+     "y": 2,
+     "label": "Box fibre",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "1hxdv8hw",
+     "icon": "router",
+     "x": 5,
+     "y": 2,
+     "label": "Routeur",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "95aovri2",
+     "from": {
+      "id": "zn0xzd0i"
+     },
+     "to": {
+      "id": "1hxdv8hw"
+     },
+     "color": "#f59e0b",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "fibre",
+     "flow": true,
+     "bw": "2 Gb/s"
+    },
+    {
+     "kind": "text",
+     "id": "vh2aslrx",
+     "x": 10,
+     "y": 0,
+     "text": "Fibre optique : très haut débit, longues distances",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "6ku22qa1",
+     "icon": "wifi",
+     "x": 0,
+     "y": 4,
+     "label": "Borne Wi-Fi",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "nu0sofbz",
+     "icon": "laptop",
+     "x": 5,
+     "y": 4,
+     "label": "Portable",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "vgpp02b3",
+     "from": {
+      "id": "6ku22qa1"
+     },
+     "to": {
+      "id": "nu0sofbz"
+     },
+     "color": "#06b6d4",
+     "width": 2.5,
+     "style": "dashed",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "Wi-Fi 6",
+     "media": "wifi",
+     "flow": true,
+     "bw": "600 Mb/s"
+    },
+    {
+     "kind": "text",
+     "id": "gxydqjfn",
+     "x": 10,
+     "y": 2,
+     "text": "Wi-Fi : sans fil, débit partagé entre les appareils",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "wxek3pfs",
+     "icon": "antenna",
+     "x": 0,
+     "y": 6,
+     "label": "Antenne 4G",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "cxnr94tz",
+     "icon": "router",
+     "x": 5,
+     "y": 6,
+     "label": "Routeur",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "xxami2xt",
+     "from": {
+      "id": "wxek3pfs"
+     },
+     "to": {
+      "id": "cxnr94tz"
+     },
+     "color": "#a855f7",
+     "width": 2.5,
+     "style": "dotted",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "cell",
+     "flow": true,
+     "bw": "100 Mb/s"
+    },
+    {
+     "kind": "text",
+     "id": "m9bnwsob",
+     "x": 10,
+     "y": 4,
+     "text": "4G / 5G : lien cellulaire, souvent en secours",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "xziaafrv",
+     "icon": "router",
+     "x": 0,
+     "y": 8,
+     "label": "Siège",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "bo1mlbku",
+     "icon": "router",
+     "x": 5,
+     "y": 8,
+     "label": "Agence",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "7vc0pjr2",
+     "from": {
+      "id": "xziaafrv"
+     },
+     "to": {
+      "id": "bo1mlbku"
+     },
+     "color": "#10b981",
+     "width": 3,
+     "style": "dashed",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "IPsec",
+     "media": "vpn",
+     "flow": true,
+     "bw": ""
+    },
+    {
+     "kind": "text",
+     "id": "fp39v3bq",
+     "x": 10,
+     "y": 6,
+     "text": "VPN : tunnel chiffré à travers Internet",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "j8kogtwh",
+     "icon": "globe",
+     "x": 0,
+     "y": 10,
+     "label": "Internet",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "d7sz922g",
+     "icon": "firewall",
+     "x": 5,
+     "y": 10,
+     "label": "Pare-feu",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "0pw6wv30",
+     "from": {
+      "id": "j8kogtwh"
+     },
+     "to": {
+      "id": "d7sz922g"
+     },
+     "color": "#64748b",
+     "width": 3.5,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "wan",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "text",
+     "id": "9246kcnz",
+     "x": 10,
+     "y": 8,
+     "text": "WAN : accès Internet ou réseau opérateur (MPLS)",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "node",
+     "id": "mlhzxot3",
+     "icon": "laptop",
+     "x": 0,
+     "y": 12,
+     "label": "PC admin",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "yp2mu231",
+     "icon": "switch",
+     "x": 5,
+     "y": 12,
+     "label": "Switch",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "jfnpp0cw",
+     "from": {
+      "id": "mlhzxot3"
+     },
+     "to": {
+      "id": "yp2mu231"
+     },
+     "color": "#94a3b8",
+     "width": 1.5,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "Console",
+     "media": "serial",
+     "flow": true,
+     "bw": ""
+    },
+    {
+     "kind": "text",
+     "id": "iq6whqnl",
+     "x": 10,
+     "y": 10,
+     "text": "Série / console : administration directe d'un équipement",
+     "size": 15,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "text",
+     "id": "kf7ok4k0",
+     "x": 2,
+     "y": -10,
+     "text": "Sélectionne une liaison pour régler :\n• son type (Ethernet, fibre, Wi-Fi…) : couleur et style suivent\n• son débit et son protocole, affichés sur l'étiquette\n• « Échanges de données animés » : les paquets circulent\n\nSurvole une liaison : sa fiche apparaît.\nLa légende (en bas à gauche) liste les types utilisés ;\nle bouton ▷ en bas à droite coupe ou relance les animations.",
+     "size": 16,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    }
+   ]
+  },
+  {
+   "id": "fiz33wt7",
+   "name": "3 · Fiches et plan IP",
+   "items": [
+    {
+     "kind": "zone",
+     "id": "12h6e1lt",
+     "x": -1,
+     "y": -2,
+     "w": 9,
+     "h": 7,
+     "label": "LAN Bureau — VLAN 10",
+     "color": "#3b82f6",
+     "opacity": 0.14,
+     "dashed": false,
+     "cidr": "192.168.10.0/24",
+     "vlan": "10",
+     "gw": "192.168.10.1"
+    },
+    {
+     "kind": "text",
+     "id": "fbcr7f5a",
+     "x": -6,
+     "y": -5,
+     "text": "3 · Fiches techniques et plan d'adressage",
+     "size": 26,
+     "color": null,
+     "orient": "a",
+     "bold": true
+    },
+    {
+     "kind": "node",
+     "id": "wa7ole0m",
+     "icon": "router",
+     "x": -4,
+     "y": 1,
+     "label": "Routeur",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.10.1",
+      "role": "Passerelle"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "80i46kuo",
+     "icon": "switch",
+     "x": 1,
+     "y": 1,
+     "label": "Switch bureau",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.10.2",
+      "vlan": "10",
+      "model": "24 ports PoE"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "t80knetd",
+     "icon": "desktop",
+     "x": 4,
+     "y": -1,
+     "label": "PC-01",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "hostname": "pc-01",
+      "ip": "192.168.10.21",
+      "vlan": "10",
+      "os": "Windows 11",
+      "owner": "Comptabilité",
+      "status": "ok"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "ig0841hh",
+     "icon": "desktop",
+     "x": 4,
+     "y": 1,
+     "label": "PC-02",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "hostname": "pc-02",
+      "ip": "192.168.10.20",
+      "vlan": "10",
+      "os": "Windows 11",
+      "owner": "Direction",
+      "status": "ok"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "vbqieks4",
+     "icon": "printer",
+     "x": 4,
+     "y": 3,
+     "label": "Imprimante",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "ip": "192.168.10.20",
+      "vlan": "10",
+      "model": "HP LaserJet",
+      "status": "warn"
+     }
+    },
+    {
+     "kind": "node",
+     "id": "ey5mfah2",
+     "icon": "storage",
+     "x": 7,
+     "y": 1,
+     "label": "NAS",
+     "sub": "{ip}",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {
+      "hostname": "nas-bureau",
+      "ip": "192.168.20.5",
+      "vlan": "10",
+      "os": "Synology DSM 7",
+      "role": "Partage de fichiers"
+     },
+     "custom": [
+      [
+       "Capacité",
+       "4 × 4 To (RAID 5)"
+      ],
+      [
+       "Garantie",
+       "2028"
+      ]
+     ]
+    },
+    {
+     "kind": "conn",
+     "id": "hy00gu75",
+     "from": {
+      "id": "wa7ole0m"
+     },
+     "to": {
+      "id": "80i46kuo"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "s8jw6oyq",
+     "from": {
+      "id": "80i46kuo"
+     },
+     "to": {
+      "id": "t80knetd"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "none",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": false
+    },
+    {
+     "kind": "conn",
+     "id": "0v42xjc1",
+     "from": {
+      "id": "80i46kuo"
+     },
+     "to": {
+      "id": "ig0841hh"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "none",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": false
+    },
+    {
+     "kind": "conn",
+     "id": "fdrzpjw4",
+     "from": {
+      "id": "80i46kuo"
+     },
+     "to": {
+      "id": "vbqieks4"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "none",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": false
+    },
+    {
+     "kind": "conn",
+     "id": "ip1gs313",
+     "from": {
+      "id": "80i46kuo"
+     },
+     "to": {
+      "id": "ey5mfah2"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "text",
+     "id": "qasffefz",
+     "x": 5,
+     "y": -9,
+     "text": "Sélectionne un PC : la « Fiche technique » contient IP, VLAN, OS,\nrôle, responsable… et des champs libres (vois le NAS).\nLe sous-titre « {ip} » recopie l'IP de la fiche automatiquement.\n\nOuvre l'Inventaire (touche I) :\n• tableau modifiable, export et import CSV (Excel)\n• plan d'adressage : occupation et prochaine IP libre\n\n⚠️ Exercice : le bouclier en haut à droite signale\n2 erreurs volontaires (IP en double, IP hors du sous-réseau).\nOuvre Inventaire → Contrôles, puis corrige-les dans la fiche.",
+     "size": 16,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    },
+    {
+     "kind": "comment",
+     "id": "ub401hmx",
+     "x": 5,
+     "y": 2,
+     "author": {
+      "id": "tutoriel",
+      "name": "Tutoriel",
+      "color": "#f59e0b"
+     },
+     "text": "Indice : deux équipements de cette zone partagent la même adresse IP…",
+     "t": 1796243297100,
+     "replies": [],
+     "resolved": false
+    }
+   ]
+  },
+  {
+   "id": "v6ean26x",
+   "name": "4 · Analyse réseau",
+   "items": [
+    {
+     "kind": "text",
+     "id": "axy64sl6",
+     "x": -7,
+     "y": -6,
+     "text": "4 · Analyse réseau",
+     "size": 26,
+     "color": null,
+     "orient": "a",
+     "bold": true
+    },
+    {
+     "kind": "node",
+     "id": "fk8xrdq1",
+     "icon": "globe",
+     "x": -6,
+     "y": 0,
+     "label": "Internet",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "sha20nqb",
+     "icon": "firewall",
+     "x": -3,
+     "y": 0,
+     "label": "Pare-feu",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "sykmp454",
+     "icon": "switch",
+     "x": 0,
+     "y": 0,
+     "label": "Cœur de réseau",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1.2,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "wdqv82i2",
+     "icon": "switch",
+     "x": 3,
+     "y": -2,
+     "label": "Switch A",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "yev6k9an",
+     "icon": "switch",
+     "x": 3,
+     "y": 2,
+     "label": "Switch B",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "bxrwddox",
+     "icon": "server",
+     "x": 6,
+     "y": -2,
+     "label": "Serveur web",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "node",
+     "id": "bv8jp1bd",
+     "icon": "database",
+     "x": 6,
+     "y": 2,
+     "label": "Serveur BDD",
+     "sub": "",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "5mmyjvpi",
+     "from": {
+      "id": "fk8xrdq1"
+     },
+     "to": {
+      "id": "sha20nqb"
+     },
+     "color": "#64748b",
+     "width": 3.5,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "wan",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "f6o8na61",
+     "from": {
+      "id": "sha20nqb"
+     },
+     "to": {
+      "id": "sykmp454"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "10 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "yabd9smd",
+     "from": {
+      "id": "sykmp454"
+     },
+     "to": {
+      "id": "wdqv82i2"
+     },
+     "color": "#f59e0b",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "yx",
+     "label": "",
+     "media": "fibre",
+     "flow": true,
+     "bw": "10 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "scpeckai",
+     "from": {
+      "id": "sykmp454"
+     },
+     "to": {
+      "id": "yev6k9an"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "yx",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "g6dteo2f",
+     "from": {
+      "id": "wdqv82i2"
+     },
+     "to": {
+      "id": "yev6k9an"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "dashed",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "Lien de secours",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "ahgy6oob",
+     "from": {
+      "id": "wdqv82i2"
+     },
+     "to": {
+      "id": "bxrwddox"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "1 Gb/s"
+    },
+    {
+     "kind": "conn",
+     "id": "z67sh8qu",
+     "from": {
+      "id": "yev6k9an"
+     },
+     "to": {
+      "id": "bv8jp1bd"
+     },
+     "color": "#3b82f6",
+     "width": 3,
+     "style": "solid",
+     "arrow": "both",
+     "anim": false,
+     "route": "xy",
+     "label": "",
+     "media": "ethernet",
+     "flow": true,
+     "bw": "100 Mb/s"
+    },
+    {
+     "kind": "text",
+     "id": "l3ffhuq7",
+     "x": 4,
+     "y": -9,
+     "text": "Touche A (ou l'outil en bas de la barre de gauche) :\n\n• Chemin : clique « Internet » puis « Serveur BDD »\n  → trajet, nombre de sauts et goulot d'étranglement\n• Pannes : clique le « Switch B » puis le lien de secours :\n  quels éléments deviennent injoignables ?\n• Points critiques : les éléments dont la panne coupe le réseau\n  (ajoute un 2ᵉ pare-feu pour en supprimer un !)\n\nÉchap pour quitter l'analyse.",
+     "size": 16,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    }
+   ]
+  },
+  {
+   "id": "bnz8o14j",
+   "name": "5 · Présenter et partager",
+   "items": [
+    {
+     "kind": "text",
+     "id": "ouk4kni0",
+     "x": -5,
+     "y": -5,
+     "text": "5 · Présenter, partager, exporter",
+     "size": 26,
+     "color": null,
+     "orient": "a",
+     "bold": true
+    },
+    {
+     "kind": "node",
+     "id": "hhygasbl",
+     "icon": "building",
+     "x": 0,
+     "y": 0,
+     "label": "Siège",
+     "sub": "cliquer en présentation",
+     "desc": "",
+     "color": null,
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {},
+     "link": "page:251i77x7"
+    },
+    {
+     "kind": "node",
+     "id": "5pwyq78z",
+     "icon": "building",
+     "x": 5,
+     "y": 0,
+     "label": "Agence",
+     "sub": "",
+     "desc": "",
+     "color": "#a8a29e",
+     "scale": 1,
+     "labelH": 16,
+     "showLabel": true,
+     "flip": false,
+     "tag": "",
+     "info": {}
+    },
+    {
+     "kind": "conn",
+     "id": "maoq2kpi",
+     "from": {
+      "id": "hhygasbl"
+     },
+     "to": {
+      "id": "5pwyq78z"
+     },
+     "color": "#10b981",
+     "width": 3,
+     "style": "dashed",
+     "arrow": "both",
+     "anim": false,
+     "route": "direct",
+     "label": "IPsec",
+     "media": "vpn",
+     "flow": true
+    },
+    {
+     "kind": "text",
+     "id": "qbzqgoz6",
+     "x": 3,
+     "y": -7,
+     "text": "• P : mode présentation. Les scènes (bouton écran, en haut)\n  déroulent ce tutoriel page par page avec ← →\n• En présentation, clique sur le « Siège » : il ouvre la page 1 (lien)\n• ⌘K : palette pour tout retrouver (actions, équipements, icônes)\n• Exporter : PNG, SVG, PDF de toutes les pages, dossier technique HTML\n• Historique des versions : revenir à un état précédent\n• Calques (en bas à droite) : masquer une partie du schéma\n• Avatar d'un collègue : suivre ce qu'il regarde en direct\n\nÀ toi de jouer : Nouveau → un modèle, ou Importer → Texte → schéma.",
+     "size": 16,
+     "color": null,
+     "orient": "flat",
+     "bold": false
+    }
+   ]
+  }
+ ],
+ "customIcons": [],
+ "scenes": [
+  {
+   "id": "mpmuw75f",
+   "title": "1 · Les bases",
+   "note": "Les bases : placer, relier, regrouper, se déplacer.",
+   "page": "251i77x7",
+   "focus": []
+  },
+  {
+   "id": "b2c6213e",
+   "title": "2 · Liaisons et échanges",
+   "note": "Chaque liaison a un type, un débit et peut animer ses échanges.",
+   "page": "k5q16ri4",
+   "focus": []
+  },
+  {
+   "id": "nhqz9dx3",
+   "title": "3 · Fiches et plan IP",
+   "note": "Fiches techniques, variables {ip}, inventaire et plan d'adressage. Deux erreurs à corriger !",
+   "page": "fiz33wt7",
+   "focus": []
+  },
+  {
+   "id": "t9tdhi6a",
+   "title": "4 · Analyse réseau",
+   "note": "Chemin le plus court, simulation de pannes et points critiques.",
+   "page": "v6ean26x",
+   "focus": []
+  },
+  {
+   "id": "0euk8g67",
+   "title": "5 · Présenter et partager",
+   "note": "Présenter, partager, exporter : à toi de jouer !",
+   "page": "bnz8o14j",
+   "focus": []
+  }
+ ]
+}
