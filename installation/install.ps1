@@ -39,12 +39,42 @@ Step "Téléchargement dans $Dir"
 $Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','installation/isomesh-windows.ps1', 'installation/icones/isomesh.ico', 'installation/icones/isomesh-stop.ico','LICENSE','README.md'
 $zip = Join-Path $env:TEMP 'isomesh.zip'; $tmp = Join-Path $env:TEMP 'isomesh-src'
 New-Item -ItemType Directory -Force $Dir | Out-Null
+# Seuls les fichiers utiles à l'app (pas les GIF ni la doc du dépôt)
+$Want = '^(app/|server/server\.js$|installation/|bin/|exemples/|package\.json$|LICENSE$|README\.md$)'
+function Get-GitSha($file) {
+  # Empreinte calculée comme Git (« blob <taille>\0 » + contenu) : comparable à celle de GitHub
+  $b = [IO.File]::ReadAllBytes($file); $h = [Text.Encoding]::ASCII.GetBytes("blob $($b.Length)`0")
+  $sha = [Security.Cryptography.SHA1]::Create()
+  [void]$sha.TransformBlock($h, 0, $h.Length, $null, 0); [void]$sha.TransformFinalBlock($b, 0, $b.Length)
+  -join ($sha.Hash | ForEach-Object { $_.ToString('x2') })
+}
+$done = $false
+try {
+  # 1) Mise à jour différentielle : on compare chaque fichier avec GitHub et on ne télécharge que ce qui a changé
+  $api = @{ 'User-Agent' = 'isomesh-installer'; 'Accept' = 'application/vnd.github+json' }
+  $commit = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/main" -Headers $api -UseBasicParsing
+  $tree = Invoke-RestMethod "https://api.github.com/repos/$Repo/git/trees/$($commit.commit.tree.sha)?recursive=1" -Headers $api -UseBasicParsing
+  $items = @($tree.tree | Where-Object { $_.type -eq 'blob' -and $_.path -match $Want })
+  if (-not $items.Count) { throw 'liste vide' }
+  $n = 0
+  foreach ($it in $items) {
+    $out = Join-Path $Dir $it.path
+    if ((Test-Path $out) -and ((Get-GitSha $out) -eq $it.sha)) { continue }
+    New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+    # Adresse figée sur la version exacte (pas de cache de 5 minutes)
+    Invoke-WebRequest "https://raw.githubusercontent.com/$Repo/$($commit.sha)/$($it.path)" -OutFile $out -UseBasicParsing
+    Write-Host "  ↓ $($it.path)"; $n++
+  }
+  if ($n -eq $items.Count) { Ok "$n fichiers téléchargés" } elseif ($n) { Ok "$n fichier(s) mis à jour, les $($items.Count - $n) autres étaient déjà à jour" } else { Ok 'Déjà à jour : rien à télécharger' }
+  $done = $true
+} catch { Write-Host "  Comparaison avec GitHub impossible ($($_.Exception.Message)), téléchargement complet…" -ForegroundColor Yellow }
+if (-not $done) {
 try {
   Invoke-WebRequest "https://codeload.github.com/$Repo/zip/refs/heads/main" -OutFile $zip -UseBasicParsing
   if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
   Expand-Archive $zip $tmp -Force
   $src = Get-ChildItem $tmp | Select-Object -First 1
-  Get-ChildItem $src.FullName | Where-Object { $_.Name -ne 'server' } | Copy-Item -Destination $Dir -Recurse -Force
+  Get-ChildItem $src.FullName | Where-Object { $_.Name -notin 'server','docs' } | Copy-Item -Destination $Dir -Recurse -Force
   New-Item -ItemType Directory -Force (Join-Path $Dir 'server') | Out-Null
   Copy-Item (Join-Path $src.FullName 'server\server.js') (Join-Path $Dir 'server\server.js') -Force
   Remove-Item $zip, $tmp -Recurse -Force
@@ -56,6 +86,7 @@ try {
     New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
     Invoke-WebRequest "https://raw.githubusercontent.com/$Repo/main/$f" -OutFile $out -UseBasicParsing
   }
+}
 }
 Ok 'Fichiers à jour (vos comptes et schémas sont conservés)'
 
