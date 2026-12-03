@@ -21,6 +21,20 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 }
 Ok ("Node.js " + (node -v))
 
+# Mise à jour : copie de sécurité des comptes et schémas avant de toucher aux fichiers (5 dernières gardées)
+$data = Join-Path $Dir 'server\data'
+if ((Test-Path $data) -and (Get-ChildItem $data -Filter *.json -Recurse -ErrorAction SilentlyContinue)) {
+  Step 'Sauvegarde de vos données'
+  $saves = Join-Path $Dir 'sauvegardes'
+  $dest  = Join-Path $saves ('avant-maj-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+  try {
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    Copy-Item (Join-Path $data '*') $dest -Recurse -Force -Exclude '*.log','*.pid','*.tmp'
+    Get-ChildItem $saves -Directory | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force
+    Ok "Copie de sécurité : $dest"
+  } catch { Write-Host "  Copie de sécurité impossible ($($_.Exception.Message)), vos données restent en place." -ForegroundColor Yellow }
+}
+
 Step "Téléchargement dans $Dir"
 $Files = 'app/index.html','app/404.html','server/server.js','package.json','installation/Isomesh.bat','installation/isomesh-windows.ps1', 'installation/icones/isomesh.ico', 'installation/icones/isomesh-stop.ico','LICENSE','README.md'
 $zip = Join-Path $env:TEMP 'isomesh.zip'; $tmp = Join-Path $env:TEMP 'isomesh-src'
@@ -60,7 +74,13 @@ New-Item -ItemType Directory -Force $menu | Out-Null
 New-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 'isomesh.ico'
 New-Shortcut (Join-Path $menu 'Isomesh.lnk') 'start' 'Ouvrir Isomesh (le démarre en arrière-plan si besoin)' 'isomesh.ico'
 New-Shortcut (Join-Path $menu 'Arrêter Isomesh.lnk') 'stop' 'Arrêter le serveur Isomesh' 'isomesh-stop.ico'
-Ok 'Raccourci « Isomesh » sur le Bureau, « Arrêter Isomesh » dans le menu Démarrer'
+$u = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu 'Mettre à jour Isomesh.lnk'))
+$u.TargetPath = $ps
+# -NoExit : la fenêtre reste ouverte pour lire le résultat (ou une éventuelle erreur)
+$u.Arguments = "-NoExit -NoProfile -ExecutionPolicy Bypass -Command `"`$env:ISOMESH_REPO='$Repo'; irm https://raw.githubusercontent.com/$Repo/main/installation/install.ps1 | iex`""
+$u.WorkingDirectory = $Dir; $u.Description = 'Télécharger la dernière version (comptes et schémas conservés)'
+$u.IconLocation = "$(Join-Path $icons 'isomesh.ico'),0"; $u.Save()
+Ok 'Raccourci « Isomesh » sur le Bureau ; « Arrêter » et « Mettre à jour » dans le menu Démarrer › Isomesh'
 
 Step 'Lancement'
 # Serveur Isomesh déjà lancé depuis ce dossier : on l'arrête pour repartir sur les fichiers à jour

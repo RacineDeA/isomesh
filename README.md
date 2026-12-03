@@ -89,6 +89,18 @@ Isomesh tourne ensuite **en arrière-plan** : vous pouvez fermer le terminal. Le
 - **Double-clic** : `installation/Isomesh.command` (macOS, tourne en arrière-plan) ou `installation/Isomesh.bat` (Windows, tourne tant que sa fenêtre reste ouverte ; préférez la commande PowerShell ci-dessus pour l'arrière-plan).
 - **npx** : `npx github:RacineDeA/isomesh`
 
+### 🔄 Mettre à jour
+
+Vos comptes et schémas sont **toujours conservés** : seul le code de l'app est remplacé, et une copie de sécurité des données est faite juste avant (dossier `sauvegardes`, les 5 dernières sont gardées).
+
+| Installation | Pour mettre à jour |
+|---|---|
+| 🪟 Windows | menu Démarrer › Isomesh › **Mettre à jour Isomesh** (ou relancer la commande PowerShell) |
+| 🍎 🐧 macOS · Linux | `isomesh update` |
+| 🐳 Docker | `docker pull ghcr.io/racinedea/isomesh`, puis `docker rm -f isomesh` et relancer la commande `docker run` ci-dessus : les données sont dans le volume `isomesh-data`.<br>Avec Compose (depuis ce dépôt) : `git pull && docker compose up -d --build` |
+| 🌍 Serveur en ligne | relancer le script `serveur-linux.sh` (voir ci-dessous) |
+| 📦 Sans rien installer | remplacer les fichiers **au même endroit** : les schémas sont dans le navigateur, liés à l'emplacement de `app/index.html`. Par précaution, exportez-les avant (Fichier › Exporter). |
+
 <details>
 <summary><b>🌍 Mettre Isomesh en ligne pour votre équipe (HTTPS, nom de domaine)</b></summary>
 

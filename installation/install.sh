@@ -33,6 +33,16 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.spli
 fi
 ok "Node.js $(node -v)"
 
+# Mise à jour : copie de sécurité des comptes et schémas avant de toucher aux fichiers (5 dernières gardées)
+if [ -d "$DIR/server/data" ] && ls "$DIR/server/data"/*.json >/dev/null 2>&1; then
+  step "Sauvegarde de vos données"
+  mkdir -p "$DIR/sauvegardes"; B="$DIR/sauvegardes/avant-maj-$(date +%Y%m%d-%H%M%S).tar.gz"
+  if tar -czf "$B" -C "$DIR/server" --exclude='*.log' --exclude='*.pid' --exclude='*.tmp' data 2>/dev/null; then
+    ok "Copie de sécurité : $B"
+    ls -1t "$DIR/sauvegardes"/avant-maj-*.tar.gz 2>/dev/null | tail -n +6 | while read -r old; do rm -f "$old"; done
+  else echo "  Copie de sécurité impossible, vos données restent en place."; fi
+fi
+
 step "Téléchargement dans $DIR"
 mkdir -p "$DIR"
 if ! curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$DIR" --strip-components=1 --exclude='server/data' 2>/dev/null; then

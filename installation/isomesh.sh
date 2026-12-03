@@ -4,6 +4,7 @@
 #   isomesh stop      arrête le serveur
 #   isomesh status    indique s'il tourne
 #   isomesh logs      affiche le journal en direct
+#   isomesh update    installe la dernière version (comptes et schémas conservés, copie de sécurité avant)
 #   isomesh raccourcis  crée les icônes Isomesh (apps macOS, menu des applications Linux)
 #   isomesh adduser <login> [--admin|--viewer] | passwd <login> | users   gestion des comptes
 set -u
@@ -40,6 +41,9 @@ case "${1:-start}" in
     touch "$LOG"; exec tail -n 50 -f "$LOG" ;;
   adduser|passwd|users)
     exec node "$SERVER" "$@" ;;
+  update|mise-a-jour)
+    REPO="${ISOMESH_REPO:-RacineDeA/isomesh}"
+    curl -fsSL "https://raw.githubusercontent.com/$REPO/main/installation/install.sh" | ISOMESH_DIR="$DIR" ISOMESH_REPO="$REPO" bash ;;
   raccourcis)
     ICONS="$DIR/installation/icones"; ME="$DIR/installation/isomesh.sh"
     NODE_DIR="$(dirname "$(command -v node 2>/dev/null || echo /usr/local/bin/node)")"
@@ -119,5 +123,5 @@ DESK
       echo "Isomesh n'a pas pu démarrer. Dernières lignes du journal ($LOG) :"; tail -n 20 "$LOG"; exit 1
     fi ;;
   *)
-    sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+    sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
