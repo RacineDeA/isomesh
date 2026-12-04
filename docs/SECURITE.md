@@ -22,10 +22,12 @@ Audit du serveur (`server/server.js`) et de l'app (`index.html`). Toutes les cor
 | 14 | Nouveau | **Traçabilité.** | Journal d'audit (`audit.log`, droits 600, rotation à 5 Mo) : connexions et échecs, comptes, rôles, droits, liens créés/consultés/révoqués, suppressions. Consultable et exportable par les admins. | ✓ |
 | 15 | Moyenne | **Identifiants et champs numériques non contrôlés** : un collaborateur malveillant pouvait placer du texte dans l'identifiant ou la position d'un élément, inséré tel quel dans le SVG des autres (la CSP empêchait l'exécution, mais pas l'injection de balises). | Identifiants limités à lettres, chiffres et `_ . : -` ; positions, tailles et épaisseurs converties en nombres, sinon supprimées. Contrôle côté serveur et côté navigateur. | Test automatisé ✓ |
 | 16 | Basse | **Balayage des liens de consultation** : chaque essai parcourt tous les schémas. | 10 liens inconnus par IP toutes les 10 min, puis 429. | 11e essai → 429 ✓ |
+| 17 | Nouveau | **Dossiers d'équipe** : un dossier est visible de tous, mais pas forcément les schémas qu'il contient. | La liste ne renvoie que les placements des schémas que la personne peut lire. Seul le créateur ou un admin renomme ou supprime un dossier ; ranger un schéma demande le droit de modification. Noms nettoyés (caractères de contrôle, 60 caractères), couleurs validées, 200 dossiers maximum. Les dossiers personnels ne sont jamais renvoyés aux autres comptes. | 15 tests ✓ |
+| 18 | Nouveau | **Suppression accidentelle ou malveillante** d'un schéma. | Corbeille : le schéma, son historique et son aperçu sont déplacés et restent restaurables 30 jours, puis purgés automatiquement. Seuls ceux qui pouvaient gérer le schéma le voient dans la corbeille ; liens de consultation suspendus pendant ce temps. Restauration et suppression définitive journalisées. | 16 tests ✓ |
 
 ## Déjà en place (vérifié)
 
-Dernière vérification : décembre 2026, 35 tests d'attaque automatisés sur un serveur de test (en-têtes, CSRF, droits, traversée de chemin, SSRF, WebSocket, injections, limites de tentatives) : tous passent.
+Dernière vérification : décembre 2026, 35 tests d'attaque automatisés sur un serveur de test, plus 31 sur les dossiers et la corbeille (en-têtes, CSRF, droits, traversée de chemin, SSRF, WebSocket, injections, limites de tentatives) : tous passent.
 
 - Mots de passe **scrypt** salés, comparaison à temps constant.
 - Sessions : jeton aléatoire de 256 bits, seule son empreinte SHA-256 est stockée.

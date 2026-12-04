@@ -29,6 +29,8 @@
 | 🧊 **Isométrique et vivant** | Près de 70 icônes 3D (réseau, serveurs, cloud, sécurité, Kubernetes…), zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés. |
 | 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
 | 🗺 **Vue ISO ou 2D** | Chaque page s'affiche en isométrique ou à plat (plan réseau classique), d'un clic sur **ISO / 2D** ou avec la touche `D`. |
+| 📁 **Dossiers et corbeille** | Dossiers personnels ou d'équipe, rangement par glisser-déposer. Un schéma supprimé reste 30 jours dans la corbeille, restaurable en un clic. |
+| 🛰 **Plan généré automatiquement** | Importez un scan **Nmap** ou un inventaire **CSV** : zones par VLAN ou sous-réseau, switchs, passerelles et liaisons sont déduits. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
 | 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
 | 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |
@@ -214,7 +216,8 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 <details>
 <summary><b>Import / export</b></summary>
 
-- **Import** : JSON, CSV (inventaire), scan **Nmap**, texte « as code », modèles, icônes (fichier, lien, pack)
+- **Import** : JSON, CSV (inventaire), scan **Nmap**, texte « as code », modèles, icônes (fichier, lien, pack). Depuis l'accueil, un CSV ou un scan crée un schéma complet ; colonnes CSV en plus : `VLAN`, `Relié à`, `Liaison` (ethernet, fibre, wifi…)
+- **Organisation** : dossiers personnels (invisibles des collègues) et dossiers d'équipe (seul leur créateur ou un admin les modifie ; y ranger un schéma demande le droit de modification), corbeille de 30 jours
 - **Export** : PNG, SVG, PDF multipage, dossier technique HTML, Markdown, **Mermaid**, **draw.io**, CSV, JSON
 - Modèles prêts à l'emploi : home lab, lab Active Directory, 3-tiers, SOC, multi-sites VPN, cloud & Kubernetes
 - Tutoriel interactif intégré

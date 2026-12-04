@@ -87,6 +87,23 @@ const loaded = new Map(); // id -> room
 /* Historique des versions : data/versions/<schéma>/<horodatage>.json + index.json */
 const VER_DIR = path.join(DATA, 'versions'), SNAP_MS = 10 * 60e3, MAX_AUTO_VERSIONS = 60;
 const verDir = id => path.join(VER_DIR, id);
+/* Corbeille : un schéma supprimé y reste 30 jours (fichier, historique et aperçu), puis il est effacé pour de bon */
+const TRASH_DIR = path.join(DATA, 'corbeille'), TRASH_DAYS = 30; fs.mkdirSync(TRASH_DIR, { recursive: true });
+const trashPath = id => path.join(TRASH_DIR, id + '.json'), trashVer = id => path.join(TRASH_DIR, id + '.versions'), trashThumb = id => path.join(TRASH_DIR, id + '.jpg');
+const mvIf = (a, b) => { if (fs.existsSync(a)) fs.renameSync(a, b); };
+/* Dossiers d'équipe : data/dossiers-equipe.json */
+const TEAMF_F = path.join(DATA, 'dossiers-equipe.json');
+const TEAMF = (() => { const t = readJSON(TEAMF_F, {}); return { folders: Array.isArray(t.folders) ? t.folders : [], place: t.place && typeof t.place === 'object' ? t.place : {} }; })();
+const saveTeamF = () => writeJSON(TEAMF_F, TEAMF);
+const cleanName = v => String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
+function purgeForever(id) { if (TEAMF.place[id]) { delete TEAMF.place[id]; saveTeamF(); } fs.rmSync(trashPath(id), { force: true }); fs.rmSync(trashVer(id), { recursive: true, force: true }); fs.rmSync(trashThumb(id), { force: true }); }
+function purgeTrash() {
+  const lim = Date.now() - TRASH_DAYS * 864e5;
+  for (const f of fs.readdirSync(TRASH_DIR).filter(f => f.endsWith('.json'))) {
+    const id = f.slice(0, -5), d = readJSON(trashPath(id), null);
+    if (!d || !d.deleted || d.deleted.at < lim) purgeForever(id);
+  }
+}
 const verIndex = id => readJSON(path.join(verDir(id), 'index.json'), []);
 function snapshot(room, name, user) {
   const dir = verDir(room.id); fs.mkdirSync(dir, { recursive: true });
@@ -248,6 +265,7 @@ function userFromReq(req) {
 function cookie(token, maxAge) { return `isomesh_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${COOKIE_SECURE ? '; Secure' : ''}`; }
 const fails = new Map(); // ip -> { n, t }
 function tooMany(ip) { const f = fails.get(ip); if (!f) return false; if (Date.now() - f.t > 10 * 60e3) { fails.delete(ip); return false; } return f.n >= 10; }
+purgeTrash(); setInterval(purgeTrash, 6 * 3600e3).unref();
 setInterval(() => { const n = Date.now(); for (const [k, f] of fails) if (n - f.t > 10 * 60e3) fails.delete(k); for (const k in sessions) if (sessions[k].exp < n) delete sessions[k]; }, 10 * 60e3).unref();
 function failed(ip) { const f = fails.get(ip) || { n: 0, t: Date.now() }; f.n++; f.t = Date.now(); fails.set(ip, f); }
 const DUMMY_USER = hashPw('dummy-password-' + crypto.randomBytes(8).toString('hex'));
@@ -480,6 +498,81 @@ async function handle(req, res) {
       meta.access = { team, users: ul }; saveMeta(id, meta); refreshRights(); audit(req, me, 'acces.modification', `${titleOf(id)} — équipe : ${team}, ${Object.keys(ul).length} accès individuel(s)`); return send(res, 200, { ok: true });
     }
   }
+  /* dossiers personnels : chaque compte range les schémas à sa façon, sans rien changer pour les autres */
+  if (p === '/api/folders') {
+    if (m === 'GET') {
+      const tp = {}; for (const [d, f] of Object.entries(TEAMF.place)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 1) tp[d] = f; }
+      const tf = TEAMF.folders.map(f => ({ id: f.id, name: f.name, color: f.color, by: (users.find(u => u.id === f.by) || {}).name || '', canEdit: f.by === me.id || accRole(me) === 'admin' }));
+      return send(res, 200, { folders: me.folders || [], place: me.place || {}, team: { folders: tf, place: tp } });
+    }
+    if (m === 'PUT') {
+      if (!Array.isArray(body.folders) || body.folders.length > 200 || !body.place || typeof body.place !== 'object' || Array.isArray(body.place)) return send(res, 400, { error: 'Dossiers invalides' });
+      const COLORS = /^#[0-9a-f]{6}$/i, seen = new Set(), folders = [];
+      for (const f of body.folders) {
+        if (!f || !validId(f.id) || seen.has(f.id)) continue;
+        const name = cleanName(f.name); if (!name) continue;
+        seen.add(f.id); folders.push({ id: f.id, name, color: COLORS.test(f.color || '') ? f.color : '#4f7cf7' });
+      }
+      const place = {}, ents = Object.entries(body.place);
+      if (ents.length > 5000) return send(res, 400, { error: 'Trop de schémas rangés' });
+      for (const [d, f] of ents) if (validId(d) && seen.has(f) && (fs.existsSync(diagPath(d)) || fs.existsSync(trashPath(d)))) place[d] = f;
+      me.folders = folders; me.place = place; saveUsers(); return send(res, 200, { folders, place });
+    }
+  }
+  /* dossiers d'équipe : visibles de tous ; seul leur créateur (ou un admin) les renomme ou les supprime,
+     et ranger un schéma dedans demande le droit de modification sur ce schéma */
+  if (p === '/api/team-folders' && m === 'POST') {
+    if (accRole(me) === 'viewer') return send(res, 403, { error: 'Compte en lecture seule' });
+    if (TEAMF.folders.length >= 200) return send(res, 400, { error: '200 dossiers d\'équipe au maximum' });
+    const name = cleanName(body.name); if (!name) return send(res, 400, { error: 'Nom de dossier vide' });
+    const f = { id: 't' + uid(9), name, color: /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#4f7cf7', by: me.id, created: Date.now() };
+    TEAMF.folders.push(f); saveTeamF(); audit(req, me, 'dossier.creation', name); return send(res, 201, { id: f.id });
+  }
+  if (p === '/api/team-folders/place' && m === 'PUT') {
+    const d = body.diagram, f = body.folder; if (!validId(d)) return send(res, 400, { error: 'Schéma invalide' });
+    const mt = getMeta(d); if (!mt || rank(rightOn(me, mt)) < 1) return send(res, 404, { error: 'Schéma introuvable' });
+    if (rank(rightOn(me, mt)) < 2) return send(res, 403, { error: 'Droit de modification requis pour ranger ce schéma dans un dossier d\'équipe' });
+    if (f === null || f === '') delete TEAMF.place[d];
+    else { const tf = TEAMF.folders.find(x => x.id === f); if (!tf) return send(res, 404, { error: 'Dossier introuvable' }); TEAMF.place[d] = f; }
+    saveTeamF(); return send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/api\/team-folders\/([\w-]+)$/);
+  if (mm && validId(mm[1])) {
+    const f = TEAMF.folders.find(x => x.id === mm[1]); if (!f) return send(res, 404, { error: 'Dossier introuvable' });
+    if (f.by !== me.id && accRole(me) !== 'admin') return send(res, 403, { error: 'Seul le créateur du dossier ou un administrateur peut le modifier' });
+    if (m === 'PATCH') {
+      if (body.name !== undefined) { const n = cleanName(body.name); if (!n) return send(res, 400, { error: 'Nom de dossier vide' }); audit(req, me, 'dossier.renommage', `${f.name} → ${n}`); f.name = n; }
+      if (/^#[0-9a-f]{6}$/i.test(body.color || '')) f.color = body.color;
+      saveTeamF(); return send(res, 200, { ok: true });
+    }
+    if (m === 'DELETE') {
+      TEAMF.folders = TEAMF.folders.filter(x => x !== f); for (const d in TEAMF.place) if (TEAMF.place[d] === f.id) delete TEAMF.place[d];
+      saveTeamF(); audit(req, me, 'dossier.suppression', f.name); return send(res, 200, { ok: true });
+    }
+  }
+  /* corbeille : visible par ceux qui pouvaient gérer le schéma */
+  if (p === '/api/trash' && m === 'GET') {
+    purgeTrash();
+    return send(res, 200, fs.readdirSync(TRASH_DIR).filter(f => f.endsWith('.json')).map(f => {
+      const id = f.slice(0, -5), d = readJSON(trashPath(id), null); if (!d || !d.deleted || rightOn(me, d) !== 'manage') return null;
+      const by = users.find(u => u.id === d.deleted.by), pgs = (d.doc && d.doc.pages) || [];
+      return { id, title: (d.doc && d.doc.title) || 'Schéma', deletedAt: d.deleted.at, deletedBy: by ? by.name : '—', purgeAt: d.deleted.at + TRASH_DAYS * 864e5, pages: pgs.length,
+        elements: pgs.reduce((a, pg) => a + (pg.items || []).filter(i => i.kind === 'node').length, 0), thumb: fs.existsSync(trashThumb(id)) ? 1 : 0 };
+    }).filter(Boolean).sort((a, b) => b.deletedAt - a.deletedAt));
+  }
+  mm = p.match(/^\/api\/trash\/([\w-]+)(\/restore|\/thumb)?$/);
+  if (mm && validId(mm[1])) {
+    const id = mm[1], d = readJSON(trashPath(id), null);
+    if (!d || !d.deleted || rightOn(me, d) !== 'manage') return send(res, 404, { error: 'Introuvable dans la corbeille' });
+    if (mm[2] === '/thumb' && m === 'GET') return fs.readFile(trashThumb(id), (e, buf) => e ? send(res, 404, 'Pas d\'aperçu') : send(res, 200, buf, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }));
+    const t = (d.doc && d.doc.title) || id;
+    if (mm[2] === '/restore' && m === 'POST') {
+      if (fs.existsSync(diagPath(id))) return send(res, 409, { error: 'Un schéma avec cet identifiant existe déjà' });
+      delete d.deleted; writeJSON(diagPath(id), d); fs.unlinkSync(trashPath(id)); mvIf(trashVer(id), verDir(id)); mvIf(trashThumb(id), thumbPath(id));
+      audit(req, me, 'schema.restauration', t); return send(res, 200, { ok: true, id });
+    }
+    if (!mm[2] && m === 'DELETE') { purgeForever(id); audit(req, me, 'schema.suppression', t + ' (définitive)'); return send(res, 200, { ok: true }); }
+  }
   if (p === '/api/notifications' && m === 'GET') { const l = (NOTIFS[me.id] || []); return send(res, 200, { list: l.slice(0, 60), unread: l.filter(n => !n.read).length }); }
   if (p === '/api/notifications/read' && m === 'POST') {
     const ids = new Set(Array.isArray(body.ids) ? body.ids : []);
@@ -567,9 +660,11 @@ async function handle(req, res) {
     if (m === 'DELETE') {
       const room = loaded.get(id), meta = room ? room.meta : readJSON(diagPath(id), {});
       if (right !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de supprimer ce schéma' });
-      audit(req, me, 'schema.suppression', titleOf(id));
-      if (room) { clearTimeout(room.timer); for (const c of room.clients.values()) { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } loaded.delete(id); }
-      fs.unlinkSync(diagPath(id)); fs.rmSync(verDir(id), { recursive: true, force: true }); fs.rmSync(thumbPath(id), { force: true }); return send(res, 200, { ok: true });
+      audit(req, me, 'schema.corbeille', titleOf(id));
+      if (room) { persist(room, true); for (const c of room.clients.values()) { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } loaded.delete(id); }
+      const d = readJSON(diagPath(id), null); if (!d) return send(res, 404, { error: 'Schéma introuvable' });
+      d.deleted = { at: Date.now(), by: me.id }; writeJSON(trashPath(id), d); fs.unlinkSync(diagPath(id));
+      mvIf(verDir(id), trashVer(id)); mvIf(thumbPath(id), trashThumb(id)); return send(res, 200, { ok: true, trash: true });
     }
   }
   return send(res, 404, { error: 'Introuvable' });

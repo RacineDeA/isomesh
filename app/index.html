@@ -315,6 +315,19 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
 .hm-new .hm-plus{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:300;color:#fff;background:linear-gradient(135deg,#4F6EF7,#22D3EE);box-shadow:0 10px 26px rgba(79,110,247,.4);margin-bottom:6px}
 .hm-new small{color:var(--muted)}
 .hm-empty{grid-column:1/-1;padding:40px;text-align:center;color:var(--muted)}
+.hm-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:22px}.hm-folders:empty{display:none}
+.hm-fold{display:flex;align-items:center;gap:11px;padding:11px 10px 11px 13px;border:1px solid var(--line);border-radius:13px;background:var(--panel);cursor:pointer;transition:border-color .15s,transform .15s,background .15s;outline:none;min-width:0}
+.hm-fold:hover,.hm-fold:focus-visible{border-color:var(--fc,var(--acc));transform:translateY(-2px)}
+.hm-fold.drop{border-color:var(--fc,var(--acc));background:color-mix(in srgb,var(--fc,var(--acc)) 16%,var(--panel));transform:scale(1.03)}
+.hm-fold svg{width:30px;height:30px;flex:none;fill:var(--fc,var(--acc));opacity:.9}
+.hm-fold div{display:flex;flex-direction:column;min-width:0;flex:1}.hm-fold b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-fold small{color:var(--muted);font-size:11.5px}
+.hm-fold.team svg{filter:drop-shadow(0 0 0 transparent)}.hm-fold.team div b::after{content:'';display:inline-block;width:14px;height:10px;margin-left:6px;vertical-align:middle;opacity:.6;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Ccircle cx='8' cy='5' r='4'/%3E%3Ccircle cx='17' cy='6' r='3'/%3E%3Cpath d='M0 17c0-4 4-7 8-7s8 3 8 7zM14 17c0-2-1-4-2-5 4-1 9 1 10 5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Ccircle cx='8' cy='5' r='4'/%3E%3Ccircle cx='17' cy='6' r='3'/%3E%3Cpath d='M0 17c0-4 4-7 8-7s8 3 8 7zM14 17c0-2-1-4-2-5 4-1 9 1 10 5z'/%3E%3C/svg%3E") center/contain no-repeat}
+.hm-fold.add{border-style:dashed;background:transparent;color:var(--muted)}.hm-fold.add svg{fill:none;stroke:currentColor;stroke-width:1.8;opacity:.7}
+.hm-crumb{display:flex;align-items:center;gap:8px;margin:-4px 0 18px;font-size:14px;flex-wrap:wrap}.hm-crumb button.lnk{border:1px dashed transparent;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:4px 8px;border-radius:8px}.hm-crumb button.lnk:hover,.hm-crumb button.lnk.drop{color:var(--text);border-color:var(--acc)}
+.hm-crumb b{display:flex;align-items:center;gap:7px}.hm-crumb b i{width:11px;height:11px;border-radius:4px;background:var(--fc)}
+.hm-fchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-fchip i{width:8px;height:8px;border-radius:3px;background:var(--fc);flex:none}
+.hm-card.dragging{opacity:.45}.hm-trash{cursor:default}.hm-trash:hover{transform:none}.hm-trash .hm-th img{filter:grayscale(.7);opacity:.75}.hm-trash .hm-foot .btn{padding:6px 11px;font-size:12px}
+#hmMenu .sep{height:1px;background:var(--line);margin:5px 4px}#hmMenu .hd{padding:6px 10px 4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}#hmMenu .hm-sw{display:flex;flex-wrap:wrap;gap:5px;padding:6px 8px}#hmMenu .hm-sw button{flex:none;width:20px;height:20px;padding:0;border-radius:6px;background:var(--c)!important;border:2px solid transparent}#hmMenu .hm-sw button.on{border-color:var(--text)}
 #hmMenu{position:fixed;z-index:95;display:none;width:200px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.4)}
 #hmMenu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--text);padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}#hmMenu button:hover{background:var(--panel2)}#hmMenu button.danger{color:#ef4444}
 @media (max-width:760px){.hm-search{display:none}.hm-top{padding:10px 14px}.hm-body{padding:20px 14px}}
@@ -1050,7 +1063,7 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       <div class="dlist">${list.length?list.map(d=>`<div class="ditem" data-open="${d.id}"><div class="grow"><b>${esc(d.title)}</b><small>${d.mine?'Vous en êtes propriétaire':'Propriétaire : '+esc(d.owner)} · modifié ${ago(d.updated)}${d.updatedBy?' par '+esc(d.updatedBy):''}</small></div>${d.online?`<span class="badge">● ${d.online} en ligne</span>`:''}<span class="badge" title="Vos droits">${RIGHT_LBL[d.right]}</span>${d.right==='manage'?`<button class="mini" data-access="${d.id}">Accès</button> <button class="mini danger" data-delete="${d.id}" title="Supprimer">Supprimer</button>`:''}</div>`).join(''):'<p class="tips">Aucun schéma pour l\'instant. Créez le premier !</p>'}</div>
       <div class="btns" style="justify-content:space-between">${this.me.role==='viewer'?'<span></span>':'<button class="btn" data-import>Importer un .json</button>'}<span>${this.diag?'<button class="btn" data-close>Fermer</button> ':''}${this.me.role==='viewer'?'':'<button class="btn pri" data-new>+ Nouveau schéma</button>'}</span></div>`,!!this.diag,true);
     const c=$('#netCard');c.onclick=async e=>{const t=e.target;
-      if(t.dataset.delete){e.stopPropagation();const d=list.find(x=>x.id===t.dataset.delete);if(!await uiConfirm('Supprimer « '+d.title+' » ?','Le schéma et son historique de versions seront supprimés définitivement, pour toute l\'équipe.',{danger:true,ok:'Supprimer définitivement'}))return;try{await this.api('/api/diagrams/'+d.id,'DELETE');if(d.id===this.diag){this.diag=null;this.leave()}this.openPicker()}catch(er){toast('⚠️ '+er.message)}return}
+      if(t.dataset.delete){e.stopPropagation();const d=list.find(x=>x.id===t.dataset.delete);if(!await uiConfirm('Supprimer « '+d.title+' » ?','Le schéma part dans la corbeille pour toute l\'équipe. Il reste restaurable pendant 30 jours depuis l\'onglet « Corbeille » de l\'accueil ; ses liens de consultation sont suspendus d\'ici là.',{danger:true,ok:'Mettre à la corbeille'}))return;try{await this.api('/api/diagrams/'+d.id,'DELETE');if(d.id===this.diag){this.diag=null;this.leave()}this.openPicker()}catch(er){toast('⚠️ '+er.message)}return}
       if(t.dataset.access){e.stopPropagation();return this.openAccess(t.dataset.access,true)}
       if(t.closest('[data-new]'))return this.newDiagram();if(t.closest('[data-import]'))return $('#fOpen').click();
       const o=t.closest('[data-open]');if(o){closeModals(true);this.join(o.dataset.open)}}},
@@ -1417,11 +1430,19 @@ function parseCSV(text){text=String(text).replace(/^\ufeff/,'');const first=text
     if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
     else if(ch==='"')q=true;else if(ch===d){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=ch}
   if(cell||row.length){row.push(cell);rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
-const CSV_MAP={nom:'label',name:'label',label:'label',libelle:'label','sous-titre':'sub',soustitre:'sub',type:'type',icone:'type',icon:'type',hostname:'info.hostname',"nom d'hote":'info.hostname',hote:'info.hostname',host:'info.hostname',ip:'info.ip','adresse ip':'info.ip',adresse:'info.ip',vlan:'info.vlan',os:'info.os',systeme:'info.os','systeme / version':'info.os',role:'info.role',responsable:'info.owner',owner:'info.owner',modele:'info.model','modele / n° de serie':'info.model',statut:'info.status',status:'info.status',etat:'info.status',notes:'desc',description:'desc',page:'page'};
+const CSV_MAP={nom:'label',name:'label',label:'label',libelle:'label','sous-titre':'sub',soustitre:'sub',type:'type',icone:'type',icon:'type',hostname:'info.hostname',"nom d'hote":'info.hostname',hote:'info.hostname',host:'info.hostname',ip:'info.ip','adresse ip':'info.ip',adresse:'info.ip',vlan:'info.vlan',os:'info.os',systeme:'info.os','systeme / version':'info.os',role:'info.role',responsable:'info.owner',owner:'info.owner',modele:'info.model','modele / n° de serie':'info.model',statut:'info.status',status:'info.status',etat:'info.status',notes:'desc',description:'desc',page:'page','relie a':'link','connecte a':'link',uplink:'link',lien:'link',parent:'link',media:'media',liaison:'media','type de liaison':'media',cable:'media'};
 function iconFromType(t){const s=norm(t).trim();if(!s)return null;const ex=ICONS.find(i=>i.id===s||norm(i.name)===s);if(ex)return ex.id;const part=ICONS.find(i=>norm(i.name).split(/[\s/()]+/).some(w=>w.length>2&&(w===s||s.startsWith(w)||w.startsWith(s))));return part?part.id:null}
 function statusFrom(v){const s=norm(v).trim();if(!s)return'';if(STATUS[s])return s;const e=Object.entries(STATUS).find(([k,x])=>norm(x.name).startsWith(s)||s.startsWith(norm(x.name).split(' ')[0]));return e?e[0]:''}
 function freeSpot(p){const ns=p.items.filter(i=>i.kind!=='conn'&&i.kind!=='comment');if(!ns.length)return{x:0,y:0};return{x:Math.max(...ns.map(i=>i.x+(i.w||1)-1))+3,y:Math.min(...ns.map(i=>i.y))}}
-function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return toast('⚠️ CSV vide ou illisible');const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
+function importCSV(text,name){const rows=parseCSV(text);if(rows.length<2)return toast('⚠️ CSV vide ou illisible');const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
+  // schéma neuf (depuis l'accueil) ou page vide : on génère le plan complet, zones et liaisons comprises
+  if((NET.on&&(HOME.isOpen()||!NET.diag))||!page().items.some(i=>i.kind==='node')){const hosts=[];
+    for(const r of rows.slice(1)){const rec={};head.forEach((h,i)=>{rec[h]=(r[i]||'').trim()});if(!rec.label&&!rec['info.hostname']&&!rec['info.ip'])continue;
+      const info={},cf=[];for(const[h,v]of Object.entries(rec)){if(!v)continue;if(h.startsWith('info.'))info[h.slice(5)]=h==='info.status'?statusFrom(v):v;else if(h.startsWith('custom:'))cf.push([h.slice(7),v])}
+      const o={label:rec.label||rec['info.hostname']||rec['info.ip'],sub:info.ip?'{ip}':'',info,...(rec.sub?{sub:rec.sub}:{}),...(rec.desc?{desc:rec.desc}:{}),...(cf.length?{custom:cf}:{})};
+      hosts.push({icon:iconFromType(rec.type)||'server',info,o,link:rec.link,media:MEDIA_ALIAS[norm(rec.media||'').trim()]||''})}
+    if(!hosts.length)return toast('⚠️ Aucune ligne exploitable (colonnes Nom, Hostname ou IP attendues)');
+    const t=(name||'Inventaire').replace(/\.[^.]+$/,'');placeGenerated(autoNetPage(hosts,t),t);return toast(`Import CSV : ${hosts.length} équipement(s), plan réseau généré`)}
   const p=page(),start=freeSpot(p);let created=0,updated=0,k=0;
   for(const r of rows.slice(1)){const rec={};head.forEach((h,i)=>{rec[h]=(r[i]||'').trim()});if(!rec.label&&!rec['info.hostname']&&!rec['info.ip'])continue;
     const m=allNodes().find(({n,p:pp})=>(rec.label&&n.label===rec.label&&(!rec.page||pp.name===rec.page))||(rec['info.hostname']&&(n.info||{}).hostname===rec['info.hostname'])||(rec['info.ip']&&(n.info||{}).ip===rec['info.ip']));
@@ -1798,21 +1819,49 @@ function importNmap(xml){let doc=null;try{doc=new DOMParser().parseFromString(xm
     return{ip:a?a.getAttribute('addr'):'',mac:mac?mac.getAttribute('addr'):'',vendor:mac?mac.getAttribute('vendor')||'':'',host:hn?hn.getAttribute('name'):'',os:om?om.getAttribute('name'):'',ports}}).filter(h=>h.ip);
   if(!list.length)return toast('Aucun hôte actif dans ce scan');
   list.sort((a,b)=>(ip2n(a.ip)??0)-(ip2n(b.ip)??0));
-  const cols=Math.max(2,Math.ceil(Math.sqrt(list.length))),rows=Math.ceil(list.length/cols),n0=ip2n(list[0].ip),subnet=n0!=null?n2ip((n0&0xFFFFFF00)>>>0)+'/24':'',items=[];
-  items.push(mkZone(-1,-1,(cols-1)*3+3,(rows-1)*3+3,{label:'Réseau scanné'+(subnet?' '+subnet:''),color:'#06b6d4',cidr:subnet}));
-  const sw=mkNode('switch',-5,Math.floor((rows-1)*3/2),{label:'Réseau scanné',sub:subnet});items.push(sw);
-  list.forEach((h,i)=>{const n=mkNode(guessIcon(h),(i%cols)*3,Math.floor(i/cols)*3,{label:h.host?h.host.split('.')[0]:h.ip,sub:'{ip}',info:{ip:h.ip,hostname:h.host,os:h.os,role:h.ports.slice(0,3).map(p=>p.name).filter(Boolean).join(', ')},
-      desc:h.ports.length?'Ports ouverts :\n'+h.ports.map(p=>`${p.port}/${p.proto} ${p.name}${p.product?' — '+p.product:''}`).join('\n'):'Aucun port ouvert détecté'});
-    const cf=[];if(h.mac)cf.push(['MAC',h.mac]);if(h.vendor)cf.push(['Constructeur',h.vendor]);if(cf.length)n.custom=cf;items.push(n);
-    items.push(mkConn({id:sw.id},{id:n.id},{media:'ethernet',color:'#94a3b8',width:1.5,style:'solid',arrow:'none',route:'direct'}))});
-  S.doc.pages.push({id:uid(),name:'Scan Nmap — '+new Date().toLocaleDateString('fr-FR'),items});commit();goPage(S.doc.pages.length-1);requestAnimationFrame(fit);
+  const hosts=list.map(h=>{const cf=[];if(h.mac)cf.push(['MAC',h.mac]);if(h.vendor)cf.push(['Constructeur',h.vendor]);
+    return{icon:guessIcon(h),info:{ip:h.ip,hostname:h.host,os:h.os},o:{label:h.host?h.host.split('.')[0]:h.ip,sub:'{ip}',info:{ip:h.ip,hostname:h.host,os:h.os,role:h.ports.slice(0,3).map(p=>p.name).filter(Boolean).join(', ')},
+      desc:h.ports.length?'Ports ouverts :\n'+h.ports.map(p=>`${p.port}/${p.proto} ${p.name}${p.product?' — '+p.product:''}`).join('\n'):'Aucun port ouvert détecté',...(cf.length?{custom:cf}:{})}}});
+  const d=new Date().toLocaleDateString('fr-FR');placeGenerated(autoNetPage(hosts,'Scan Nmap — '+d),'Scan réseau du '+d);
   toast(`${list.length} hôte(s) importé(s) · icônes devinées d'après l'OS et les ports ouverts`)}
 
+/* ---------- génération automatique d'un plan réseau (imports Nmap et CSV) ----------
+   Une zone par VLAN (ou par sous-réseau /24), un switch d'accès par zone, la passerelle détectée (.1, .254, routeur ou pare-feu),
+   et un cœur de réseau qui relie les zones quand il y en a plusieurs. Une colonne « Relié à » (CSV) remplace le lien par défaut. */
+const ZONE_COLORS=['#4f7cf7','#22c55e','#f59e0b','#a855f7','#06b6d4','#ef4444','#ec4899','#14b8a6'];
+function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);return n==null?'':n2ip((n&0xFFFFFF00)>>>0)+'/24'};
+  const useVlan=hosts.filter(h=>h.info&&h.info.vlan).length>=hosts.length/2,groups=new Map();
+  for(const h of hosts){const ip=(h.info||{}).ip||'',v=String((h.info||{}).vlan||'').trim(),k=useVlan&&v?'v:'+v:ip&&sub24(ip)?'n:'+sub24(ip):'x';
+    if(!groups.has(k))groups.set(k,{key:k,vlan:useVlan?v:'',cidr:'',hosts:[]});const g=groups.get(k);g.hosts.push(h);if(!g.cidr&&ip)g.cidr=sub24(ip)}
+  const gl=[...groups.values()].sort((a,b)=>a.key==='x'?1:b.key==='x'?-1:(+a.vlan||0)-(+b.vlan||0)||(ip2n((a.cidr||'').split('/')[0])??0)-(ip2n((b.cidr||'').split('/')[0])??0));
+  const isGw=h=>['router','firewall'].includes(h.icon)||/\.(1|254)$/.test((h.info||{}).ip||''),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
+  const byKey=new Map(),multi=gl.length>1,PER_ROW=4;let cx=0,cy=0,rowH=0,col=0;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
+  const switches=[];
+  gl.forEach((g,gi)=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0)),gw=gws[0]||null,rest=g.hosts.filter(h=>h!==gw);
+    const cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(rest.length||1)))),rows=Math.max(1,Math.ceil(rest.length/cols)),w=cols*3+1,h=rows*3+4;
+    if(col===PER_ROW){col=0;cx=0;cy+=rowH+3;rowH=0}
+    const zx=cx,zy=cy,c=ZONE_COLORS[gi%ZONE_COLORS.length];
+    if(g.key!=='x')items.push(mkZone(zx,zy,w,h,{label:g.vlan?'VLAN '+g.vlan:'Réseau',cidr:g.cidr,color:c}));
+    else items.push(mkZone(zx,zy,w,h,{label:'Sans adresse IP',color:'#64748b',dashed:true}));
+    const sw=mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);switches.push(sw);
+    rest.forEach((hh,i)=>{const n=mkNode(hh.icon,zx+1+(i%cols)*3,zy+4+Math.floor(i/cols)*3,hh.o);items.push(n);byKey.set(hh,n)});
+    if(gw){const n=mkNode(gw.icon==='firewall'?'firewall':'router',zx-2,zy+1,gw.o);n.x=multi?zx+1:zx+Math.max(1,Math.floor(w/2)-3);n.y=zy+1;items.push(n);byKey.set(gw,n);link(sw,n);if(core)link(n,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'})}
+    else if(core)link(sw,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'});
+    g.sw=sw;g.gw=gw;cx+=w+3;rowH=Math.max(rowH,h);col++});
+  if(core){const xs=switches.map(n=>n.x);core.x=Math.round((Math.min(...xs)+Math.max(...xs))/2);core.y=Math.min(...switches.map(n=>n.y))-6;items.push(core)}
+  // liens : colonne « Relié à » si elle désigne un équipement connu, sinon le switch de la zone
+  const find=t=>{t=norm(String(t||'')).trim();if(!t)return null;for(const[h,n]of byKey)if(norm(n.label)===t||norm((n.info||{}).hostname||'')===t||(n.info||{}).ip===t)return n;return null};
+  for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
+  return{id:uid(),name,items}}
+/* depuis l'accueil (ou un schéma déjà rempli), un import crée un schéma neuf ; sinon il remplit la page vide en cours */
+function placeGenerated(pg,title){
+  if(NET.on&&(HOME.isOpen()||!NET.diag))return NET.importDoc({v:1,title,pages:[pg],customIcons:[]},title);
+  S.doc.pages.push(pg);commit();goPage(S.doc.pages.length-1);requestAnimationFrame(fit)}
 /* ---------- import : routage des fichiers ---------- */
 CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['json','Fichier Isomesh','Un schéma enregistré (.json).','files'],
-  ['csv','Inventaire CSV','Crée ou met à jour des équipements depuis un tableur (Excel → CSV). Colonnes reconnues : Nom, Type, Hostname, IP, VLAN, OS, Rôle, Responsable, Statut, Notes, + colonnes libres.','database'],
-  ['nmap','Scan réseau Nmap','Cartographie un réseau existant : nmap -sV -O -oX scan.xml 192.168.1.0/24. Les icônes sont devinées d\'après l\'OS et les ports ouverts.','globe'],
+  ['csv','Inventaire CSV','Crée ou met à jour des équipements depuis un tableur (Excel → CSV). Colonnes reconnues : Nom, Type, Hostname, IP, VLAN, OS, Rôle, Responsable, Statut, Notes, Relié à, Liaison, + colonnes libres. Sur une page vide, le plan (zones, switchs, liaisons) est généré.','database'],
+  ['nmap','Scan réseau Nmap','Cartographie un réseau existant : nmap -sV -O -oX scan.xml 192.168.1.0/24. Une zone par sous-réseau, switchs et passerelles déduits, icônes devinées d\'après l\'OS et les ports ouverts.','globe'],
   ['dsl','Texte → schéma','Décrivez l\'architecture en quelques lignes, le placement est automatique.','block'],
   ['tpl','Modèles','LAN d\'entreprise, lab Active Directory, home lab, Kubernetes, SOC, multi-sites…','cloud'],
   ['icons','Icônes (PNG / SVG)','Ajoutez vos propres icônes, par exemple des packs isométriques sous licence libre.','server'],
@@ -1823,8 +1872,8 @@ CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
     const f=$('#fAny');f.accept={json:'.json',csv:'.csv,.txt',nmap:'.xml'}[k];f.click()}};
 $('#fAny').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!$('#invTable'))closeModals();openAny(f)});
 function openAny(f){const ext=(f.name.split('.').pop()||'').toLowerCase();if(ext==='json')return openFile(f);
-  const r=new FileReader();r.onload=()=>{const t=String(r.result);if(S.ro&&ext!=='txt')return toast('🔒 Lecture seule');
-    if(ext==='xml'||/<nmaprun/.test(t.slice(0,3000)))return importNmap(t);if(ext==='csv')return importCSV(t);openDSL(t)};r.readAsText(f)}
+  const r=new FileReader();r.onload=()=>{const t=String(r.result);if(S.ro&&ext!=='txt'&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
+    if(ext==='xml'||/<nmaprun/.test(t.slice(0,3000)))return importNmap(t);if(ext==='csv')return importCSV(t,f.name);openDSL(t)};r.readAsText(f)}
 Object.assign(CMDX,{palette:()=>openPalette('all'),inventory:()=>openInventory('eq'),checks:()=>openInventory('chk'),scenes:openScenes,versions:openVersions});
 const KEYX={a:()=>setTool('analyze'),m:()=>setTool('comment'),i:()=>openInventory('eq'),l:()=>toggleLayers()};
 
@@ -2078,57 +2127,138 @@ EXPORTX.drawio=async()=>{const x=`<mxfile host="Isomesh" modified="${new Date().
 
 
 /* ---------- page d'accueil : tous mes projets ---------- */
-const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,
+const FOLD_COLORS=['#4f7cf7','#22c55e','#f59e0b','#ef4444','#a855f7','#06b6d4','#ec4899'],FOLD_SVG='<svg viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.2l2 2.2h6.8A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
+const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place:{},tfolders:[],tplace:{},folder:null,trash:[],
   async show(){if(!NET.on||!NET.me)return;try{this.list=await NET.api('/api/diagrams')}catch(e){return NET.authFail(e)}
+    await this.loadFolders();
+    try{this.trash=await NET.api('/api/trash')}catch(e){this.trash=[]}
+    if(this.folder&&!this.fold(this.folder))this.folder=null;
     this.render();$('#home').classList.add('open');if(!/accueil/.test(location.hash))history[/d=/.test(location.hash)?'pushState':'replaceState'](null,'',location.pathname+'#accueil');document.body.classList.add('home-open');clearInterval(this.timer);this.timer=setInterval(()=>this.refresh(),20e3);setTimeout(()=>{const q=$('#homeQ');if(q&&!('ontouchstart'in window))q.focus()},60)},
   async refresh(){if(!this.isOpen())return clearInterval(this.timer);try{this.list=await NET.api('/api/diagrams');this.renderGrid()}catch(e){}},
   isOpen(){return $('#home').classList.contains('open')},
   hide(){if(NET.diag&&/accueil/.test(location.hash))history.replaceState(null,'','#d='+NET.diag);$('#home').classList.remove('open');document.body.classList.remove('home-open');clearInterval(this.timer);$('#hmMenu').style.display='none'},
-  items(){const q=norm(this.q),f=this.filter;let l=this.list.filter(d=>(!q||norm([d.title,d.owner,d.updatedBy].join(' ')).includes(q))&&(f==='all'||(f==='mine'&&d.mine)||(f==='shared'&&!d.mine)||(f==='follow'&&d.following)||(f==='live'&&d.online)));
+  fold(id){return id?this.folders.find(f=>f.id===id)||this.tfolders.find(f=>f.id===id):undefined},
+  async loadFolders(){try{const f=await NET.api('/api/folders');this.folders=f.folders||[];this.place=f.place||{};this.tfolders=((f.team||{}).folders||[]).map(x=>({...x,team:true}));this.tplace=(f.team||{}).place||{}}catch(e){}},
+  async trashAct(b){const id=b.dataset.trest||b.dataset.tdel,d=this.trash.find(x=>x.id===id);if(!d)return;try{
+    if(b.dataset.trest){await NET.api(`/api/trash/${id}/restore`,'POST',{});toast('« '+d.title+' » restauré'+(this.fid({id})?' dans son dossier':''))}
+    else{if(!await uiConfirm('Supprimer définitivement « '+d.title+' » ?','Le schéma, son historique de versions et son aperçu seront effacés. Cette action est irréversible.',{danger:true,ok:'Supprimer définitivement'}))return;
+      await NET.api('/api/trash/'+id,'DELETE');toast('Schéma supprimé définitivement')}
+    this.list=await NET.api('/api/diagrams');this.trash=await NET.api('/api/trash');this.render()}catch(er){toast('⚠️ '+er.message)}},
+  fid(d){const f=this.place[d.id];if(f&&this.fold(f))return f;const t=this.tplace[d.id];return t&&this.fold(t)?t:null},
+  tree(){return this.filter==='all'&&!this.q},
+  async saveFolders(){try{const r=await NET.api('/api/folders','PUT',{folders:this.folders,place:this.place});this.folders=r.folders;this.place=r.place}catch(e){toast('⚠️ '+e.message)}this.renderGrid()},
+  async newFolder(thenMove,team){const n=await uiPrompt(team?'Nouveau dossier d\'équipe':'Nouveau dossier','',{message:team?'Visible par toute l\'équipe. Chacun y voit les schémas auxquels il a accès.':'Visible par vous seul : vos collègues ne voient pas ce rangement.',placeholder:'Ex. Clients, Sites, Archives…',ok:'Créer'});if(!n||!n.trim())return null;
+    if(team){try{const r=await NET.api('/api/team-folders','POST',{name:n.trim(),color:FOLD_COLORS[(this.tfolders.length+3)%FOLD_COLORS.length]});await this.loadFolders();
+      if(thenMove)return this.moveTo(thenMove,r.id);toast('Dossier d\'équipe « '+n.trim()+' » créé');this.renderGrid();return this.fold(r.id)}catch(e){toast('⚠️ '+e.message);return null}}
+    if(this.folders.length>=200){toast('⚠️ 200 dossiers au maximum');return null}
+    const f={id:'f'+uid()+uid(),name:n.trim().slice(0,60),color:FOLD_COLORS[this.folders.length%FOLD_COLORS.length]};this.folders.push(f);
+    if(thenMove)this.place[thenMove]=f.id;await this.saveFolders();toast(thenMove?'Schéma rangé dans « '+f.name+' »':'Dossier « '+f.name+' » créé');return f},
+  async moveTo(id,fid){const d=this.list.find(x=>x.id===id);if(!d)return;const f=this.fold(fid);
+    try{if(f&&f.team){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:fid});this.tplace[id]=fid;delete this.place[id]}
+      else if(f)this.place[id]=fid;
+      else if(this.place[id]&&this.fold(this.place[id]))delete this.place[id];
+      else if(this.tplace[id]){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:null});delete this.tplace[id]}}catch(e){return toast('⚠️ '+e.message)}
+    await this.saveFolders();
+    toast(fid?'« '+d.title+' » rangé dans « '+this.fold(fid).name+' »':'« '+d.title+' » retiré du dossier')},
+  folderMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),r=btn.getBoundingClientRect();
+    if(f.team&&!f.canEdit){m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button><div class="hd" style="text-transform:none;letter-spacing:0">Dossier d'équipe créé par ${esc(f.by||'—')}. Seul son créateur ou un administrateur peut le modifier.</div>`;return this.place_(m,r)}
+    m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button><button data-fa="rename" data-id="${fid}">Renommer</button><div class="hd">Couleur</div><div class="hm-sw">${FOLD_COLORS.map(c=>`<button data-fa="color" data-id="${fid}" data-c="${c}" style="--c:${c}"${c===f.color?' class="on"':''} title="${c}"></button>`).join('')}</div><div class="sep"></div><button data-fa="del" data-id="${fid}" class="danger">Supprimer le dossier</button>`;
+    this.place_(m,r)},
+  place_(m,r){m.style.display='block';m.style.left=Math.min(innerWidth-210,Math.max(8,r.right-200))+'px';const mh=m.offsetHeight;m.style.top=Math.max(8,Math.min(innerHeight-mh-8,r.bottom+6+mh>innerHeight-8?r.top-mh-6:r.bottom+6))+'px'},
+  async folderAct(a,fid,el){const f=this.fold(fid);if(!f)return;if(a!=='color')$('#hmMenu').style.display='none';
+    if(a==='open'){this.folder=fid;return this.renderGrid()}
+    const tapi=async(m_,b_)=>{try{await NET.api('/api/team-folders/'+fid,m_,b_)}catch(e){toast('⚠️ '+e.message)}await this.loadFolders();this.renderGrid()};
+    if(a==='rename'){const n=await uiPrompt('Renommer le dossier',f.name,{ok:'Renommer'});if(!n||!n.trim())return;if(f.team)return tapi('PATCH',{name:n.trim()});f.name=n.trim().slice(0,60);return this.saveFolders()}
+    if(a==='color'){$('#hmMenu').style.display='none';if(f.team)return tapi('PATCH',{color:el.dataset.c});f.color=el.dataset.c;return this.saveFolders()}
+    if(a==='del'){const k=Object.values(f.team?this.tplace:this.place).filter(x=>x===fid).length;
+      if(!await uiConfirm('Supprimer le dossier « '+f.name+' » ?',(k?`Les ${k} schéma(s) qu'il contient ne sont pas supprimés : ils reviennent à l'accueil, hors dossier.`:'Le dossier est vide.')+(f.team?' Le dossier disparaît pour toute l\'équipe.':''),{ok:'Supprimer le dossier'}))return;
+      if(f.team){if(this.folder===fid)this.folder=null;return tapi('DELETE')}
+      this.folders=this.folders.filter(x=>x.id!==fid);for(const d in this.place)if(this.place[d]===fid)delete this.place[d];if(this.folder===fid)this.folder=null;return this.saveFolders()}},
+  moveMenu(id,btn){const m=$('#hmMenu'),cur=this.fid({id}),d=this.list.find(x=>x.id===id),ed=d&&(d.right==='edit'||d.right==='manage');
+    const row=f=>`<button data-mv="${f.id}" data-id="${id}"${f.id===cur?' disabled style="opacity:.5"':''}><span class="hm-fchip" style="--fc:${f.color};color:var(--text);font-size:13px"><i></i>${esc(f.name)}</span></button>`;
+    m.innerHTML=(this.tfolders.length&&ed?`<div class="hd">Dossiers d'équipe</div>${this.tfolders.map(row).join('')}`:'')+(this.folders.length?`<div class="hd">Mes dossiers</div>${this.folders.map(row).join('')}`:'')
+      +(cur&&(!this.fold(cur).team||ed)?`<button data-mv="" data-id="${id}">Retirer du dossier</button>`:'')+`<div class="sep"></div><button data-mv="+" data-id="${id}">+ Nouveau dossier…</button>${ed&&NET.me.role!=='viewer'?`<button data-mv="+t" data-id="${id}">+ Nouveau dossier d'équipe…</button>`:''}`;
+    this.place_(m,btn.getBoundingClientRect())},
+  items(){const q=norm(this.q),f=this.filter,tr=this.tree();let l=this.list.filter(d=>(!q||norm([d.title,d.owner,d.updatedBy,(this.fold(this.fid(d))||{}).name||''].join(' ')).includes(q))&&(f==='all'||(f==='mine'&&d.mine)||(f==='shared'&&!d.mine)||(f==='follow'&&d.following)||(f==='live'&&d.online))&&(!tr||this.fid(d)===this.folder));
     const s=this.sort;return l.sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'fr',{numeric:true}):s==='created'?(b.created||0)-(a.created||0):(b.updated||0)-(a.updated||0))},
   render(){const me=NET.me,h=new Date().getHours(),hello=h<5?'Bonsoir':h<18?'Bonjour':'Bonsoir',first=String(me.name||'').split(' ')[0];
-    const cnt=k=>this.list.filter(d=>k==='mine'?d.mine:k==='shared'?!d.mine:k==='follow'?d.following:k==='live'?d.online:true).length;
+    const cnt=k=>k==='trash'?this.trash.length:this.list.filter(d=>k==='mine'?d.mine:k==='shared'?!d.mine:k==='follow'?d.following:k==='live'?d.online:true).length;
     $('#home').innerHTML=`<header class="hm-top">${BRAND_MARK}<div class="hm-wm"><span>Iso</span><b>mesh</b></div><div class="hm-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="homeQ" type="search" placeholder="Rechercher un schéma, un auteur…" value="${esc(this.q)}" autocomplete="off"><kbd>/</kbd></div>
       <span style="flex:1"></span>${NET.diag?'<button class="btn" data-hm="back">← Revenir au schéma</button>':''}${me.role==='viewer'?'':'<button class="btn" data-hm="import">Importer</button><button class="btn pri" data-hm="new">+ Nouveau schéma</button>'}
       <button class="ib" data-cmd="notifs" title="Notifications" style="position:relative"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${NOTIF.unread?`<i class="hm-dot">${NOTIF.unread}</i>`:''}</button>
       <span class="av" style="--c:${me.color};margin:0;width:34px;height:34px;font-size:12px" data-cmd="account" title="${esc(me.name)} — mon compte">${esc(initials(me.name))}</span></header>
       <main class="hm-body"><div class="hm-hello"><h1>${hello} ${esc(first)} 👋</h1><p>${this.list.length} schéma(s) accessible(s) · ${cnt('live')} en cours d'édition par l'équipe</p></div>
-      <div class="hm-bar"><div class="tabs" style="margin:0">${[['all','Tous'],['mine','Mes schémas'],['shared','Partagés avec moi'],['follow','Suivis'],['live','En ligne']].map(([k,l])=>`<button class="tab${this.filter===k?' on':''}" data-hf="${k}">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
-        <span style="flex:1"></span><label class="hm-sort">Trier par <select id="homeSort"><option value="updated"${this.sort==='updated'?' selected':''}>Modifiés récemment</option><option value="created"${this.sort==='created'?' selected':''}>Créés récemment</option><option value="title"${this.sort==='title'?' selected':''}>Nom</option></select></label></div>
-      <div class="hm-grid" id="homeGrid"></div></main>`;
+      <div class="hm-bar"><div class="tabs" style="margin:0">${[['all','Tous'],['mine','Mes schémas'],['shared','Partagés avec moi'],['follow','Suivis'],['live','En ligne'],...(me.role==='viewer'&&!this.trash.length?[]:[['trash','🗑 Corbeille']])].map(([k,l])=>`<button class="tab${this.filter===k?' on':''}" data-hf="${k}">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
+        <span style="flex:1"></span><label class="hm-sort"${this.filter==='trash'?' style="display:none"':''}>Trier par <select id="homeSort"><option value="updated"${this.sort==='updated'?' selected':''}>Modifiés récemment</option><option value="created"${this.sort==='created'?' selected':''}>Créés récemment</option><option value="title"${this.sort==='title'?' selected':''}>Nom</option></select></label></div>
+      <div id="homeFolders"></div><div class="hm-grid" id="homeGrid"></div></main>`;
     this.renderGrid();
     $('#homeQ').oninput=e=>{this.q=e.target.value;this.renderGrid()};$('#homeQ').onkeydown=e=>{if(e.key==='Enter'){const f=this.items()[0];if(f)this.open(f.id)}else if(e.key==='Escape'){if(this.q){this.q='';e.target.value='';this.renderGrid()}else if(NET.diag)this.hide()}};
     $('#homeSort').onchange=e=>{this.sort=e.target.value;this.renderGrid()}},
   card(d){const EQ={none:'Privé',read:'Équipe : lecture',edit:'Équipe : modification'};
-    return`<article class="hm-card${d.id===NET.diag?' cur':''}" data-open="${d.id}" tabindex="0"><div class="hm-th">${d.thumb?`<img src="/api/diagrams/${d.id}/thumb?v=${d.thumb}" alt="" loading="lazy">`:`<div class="hm-ph">${BRAND_MARK}</div>`}
+    const fo=this.tree()?null:this.fold(this.fid(d));
+    return`<article class="hm-card${d.id===NET.diag?' cur':''}" data-open="${d.id}" data-drag="${d.id}" draggable="true" tabindex="0"><div class="hm-th">${d.thumb?`<img src="/api/diagrams/${d.id}/thumb?v=${d.thumb}" alt="" loading="lazy">`:`<div class="hm-ph">${BRAND_MARK}</div>`}
       ${d.online?`<span class="hm-live" title="${esc((d.onlineUsers||[]).join(', '))}"><i></i>${(d.onlineUsers||[]).slice(0,2).map(esc).join(', ')||d.online+' en ligne'}${(d.onlineUsers||[]).length>2?' +'+((d.onlineUsers||[]).length-2):''}</span>`:''}${d.following?'<span class="hm-star" title="Suivi">★</span>':''}${d.id===NET.diag?'<span class="hm-curb">Ouvert</span>':''}</div>
       <div class="hm-info"><b title="${esc(d.title)}">${esc(d.title)}</b><small>${d.pages} page(s) · ${d.elements} élément(s)${d.scenes?' · '+d.scenes+' scène(s)':''}</small>
       <div class="hm-meta"><span class="av" style="--c:${d.ownerColor};margin:0;width:22px;height:22px;font-size:9px;border:0">${esc(initials(d.owner))}</span><span>${d.mine?'Vous':esc(d.owner)} · modifié ${ago(d.updated)}${d.updatedBy&&d.updatedBy!==d.owner?' par '+esc(d.updatedBy):''}</span></div></div>
-      <footer class="hm-foot"><span class="badge">${RIGHT_LBL[d.right]}</span><small>${EQ[d.team]||''}</small><span style="flex:1"></span><button class="lb hm-more" data-more="${d.id}" title="Actions">⋯</button></footer></article>`},
-  renderGrid(){const g=$('#homeGrid');if(!g)return;const l=this.items();
-    g.innerHTML=(NET.me.role==='viewer'||this.filter!=='all'||this.q?'':`<article class="hm-card hm-new" data-hm="new" tabindex="0"><div class="hm-plus">+</div><b>Nouveau schéma</b><small>Vierge, modèle ou tutoriel</small></article>`)+l.map(d=>this.card(d)).join('')
-      +(l.length?'':`<div class="hm-empty">${this.q?'Aucun schéma ne correspond à « '+esc(this.q)+' ».':this.filter==='all'?'Aucun schéma pour l\'instant : créez le premier, ou commencez par le tutoriel.':'Aucun schéma dans cette catégorie.'}</div>`)},
+      <footer class="hm-foot"><span class="badge">${RIGHT_LBL[d.right]}</span>${fo?`<span class="hm-fchip" style="--fc:${fo.color}" title="Dossier ${esc(fo.name)}"><i></i>${esc(fo.name)}</span>`:`<small>${EQ[d.team]||''}</small>`}<span style="flex:1"></span><button class="lb hm-more" data-more="${d.id}" title="Actions">⋯</button></footer></article>`},
+  renderFolders(){const box=$('#homeFolders');if(!box)return;const tr=this.tree();
+    const mn=$('#hmMenu');if(mn.querySelector('[data-fa]'))mn.style.display='none';
+    if(!tr){box.className='';box.innerHTML='';return}
+    const cnt=fid=>this.list.filter(d=>this.fid(d)===fid).length;
+    if(this.folder){const f=this.fold(this.folder);box.className='hm-crumb';
+      box.innerHTML=`<button class="lnk" data-fold="" data-dropf="">← Tous les schémas</button><span style="color:var(--muted)">/</span><b style="--fc:${f.color}"><i></i>${esc(f.name)}</b><small style="color:var(--muted)">${f.team?'Dossier d\'équipe · ':''}${cnt(f.id)} schéma(s)</small><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button>`;return}
+    box.className='hm-folders';const srt=l=>l.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));
+    const tile=f=>`<div class="hm-fold${f.team?' team':''}" style="--fc:${f.color}" data-fold="${f.id}" data-dropf="${f.id}" tabindex="0">${FOLD_SVG}<div><b title="${esc(f.name)}">${esc(f.name)}</b><small>${f.team?'Équipe · ':''}${cnt(f.id)} schéma(s)</small></div><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button></div>`;
+    box.innerHTML=srt(this.tfolders).map(tile).join('')+srt(this.folders).map(tile).join('')
+      +(this.list.length?`<div class="hm-fold add" data-hm="newfold" tabindex="0">${FOLD_SVG}<div><b>Nouveau dossier</b><small>Rien que pour vous</small></div></div>`+(NET.me.role==='viewer'?'':`<div class="hm-fold add team" data-hm="newtfold" tabindex="0">${FOLD_SVG}<div><b>Dossier d'équipe</b><small>Partagé avec tous</small></div></div>`):'')},
+  trashCard(d){const days=Math.max(0,Math.ceil((d.purgeAt-Date.now())/864e5));
+    return`<article class="hm-card hm-trash"><div class="hm-th">${d.thumb?`<img src="/api/trash/${d.id}/thumb" alt="" loading="lazy">`:`<div class="hm-ph">${BRAND_MARK}</div>`}<span class="hm-curb" style="background:${days<=3?'#ef4444':'#64748b'}">${days?'Effacé dans '+days+' j':'Effacé aujourd\'hui'}</span></div>
+      <div class="hm-info"><b title="${esc(d.title)}">${esc(d.title)}</b><small>${d.pages} page(s) · ${d.elements} élément(s)</small><div class="hm-meta"><span>Supprimé ${ago(d.deletedAt)} par ${esc(d.deletedBy)}</span></div></div>
+      <footer class="hm-foot"><button class="btn pri" data-trest="${d.id}">Restaurer</button><span style="flex:1"></span><button class="btn" data-tdel="${d.id}" style="color:#ef4444">Supprimer définitivement</button></footer></article>`},
+  renderGrid(){const g=$('#homeGrid');if(!g)return;
+    if(this.filter==='trash'){this.renderFolders();const q=norm(this.q),l=this.trash.filter(d=>!q||norm(d.title+' '+d.deletedBy).includes(q));
+      g.innerHTML=`<div class="hm-empty" style="padding:0 0 4px;text-align:left">Les schémas supprimés restent ici ${30} jours, avec leur historique, puis sont effacés automatiquement. Seules les personnes qui pouvaient gérer un schéma le voient dans la corbeille.</div>`+l.map(d=>this.trashCard(d)).join('')+(l.length?'':`<div class="hm-empty">${this.q?'Rien ne correspond dans la corbeille.':'La corbeille est vide.'}</div>`);return}
+    const l=this.items();this.renderFolders();
+    g.innerHTML=(NET.me.role==='viewer'||this.filter!=='all'||this.q||this.folder?'':`<article class="hm-card hm-new" data-hm="new" tabindex="0"><div class="hm-plus">+</div><b>Nouveau schéma</b><small>Vierge, modèle ou tutoriel</small></article>`)+l.map(d=>this.card(d)).join('')
+      +(l.length?'':`<div class="hm-empty">${this.q?'Aucun schéma ne correspond à « '+esc(this.q)+' ».':this.folder?'Ce dossier est vide : glissez-y des schémas, ou utilisez « Ranger dans un dossier… » dans le menu ⋯ d\'un schéma.':this.filter==='all'?(this.list.length?'Tous vos schémas sont rangés dans des dossiers.':'Aucun schéma pour l\'instant : créez le premier, ou commencez par le tutoriel.'):'Aucun schéma dans cette catégorie.'}</div>`)},
   open(id){this.hide();if(id!==NET.diag)NET.join(id)},
   menu(id,btn){const d=this.list.find(x=>x.id===id),m=$('#hmMenu'),r=btn.getBoundingClientRect(),ed=d.right==='edit'||d.right==='manage',mg=d.right==='manage';
-    m.innerHTML=[['open','Ouvrir',1],['rename','Renommer',ed],['dup','Dupliquer',NET.me.role!=='viewer'],['follow',d.following?'Ne plus suivre':'Suivre',1],['access','Accès…',mg],['shares','Liens de consultation…',mg],['del','Supprimer',mg]].filter(x=>x[2]).map(([k,l])=>`<button data-ma="${k}" data-id="${id}"${k==='del'?' class="danger"':''}>${l}</button>`).join('');
+    m.innerHTML=[['open','Ouvrir',1],['rename','Renommer',ed],['dup','Dupliquer',NET.me.role!=='viewer'],['follow',d.following?'Ne plus suivre':'Suivre',1],['move','Ranger dans un dossier…',1],['access','Accès…',mg],['shares','Liens de consultation…',mg],['del','Mettre à la corbeille',mg]].filter(x=>x[2]).map(([k,l])=>`<button data-ma="${k}" data-id="${id}"${k==='del'?' class="danger"':''}>${l}</button>`).join('');
     m.style.display='block';m.style.left=Math.min(innerWidth-210,r.right-200)+'px';const mh=m.offsetHeight;m.style.top=(r.bottom+6+mh>innerHeight-8?Math.max(8,r.top-mh-6):r.bottom+6)+'px'},
   async act(a,id){$('#hmMenu').style.display='none';const d=this.list.find(x=>x.id===id);try{
     if(a==='open')return this.open(id);
+    if(a==='move')return setTimeout(()=>this.moveMenu(id,document.querySelector(`#homeGrid [data-more="${id}"]`)||$('#homeGrid')),0);
     if(a==='rename'){const t=await uiPrompt('Renommer le schéma',d.title,{ok:'Renommer'});if(!t)return;await NET.api(`/api/diagrams/${id}/rename`,'POST',{title:t});toast('Schéma renommé')}
     if(a==='dup'){const r=await NET.api(`/api/diagrams/${id}/duplicate`,'POST',{});toast('Copie créée : « '+d.title+' (copie) »')}
     if(a==='follow'){await NET.api(`/api/diagrams/${id}/follow`,'POST',{on:!d.following});if(id===NET.diag){NET.following=!d.following;updFollow()}}
     if(a==='access')return NET.openAccess(id);
     if(a==='shares')return openShares(id);
-    if(a==='del'){if(!await uiConfirm('Supprimer « '+d.title+' » ?','Le schéma, son historique et ses liens de consultation seront supprimés définitivement, pour toute l\'équipe.',{danger:true,ok:'Supprimer définitivement'}))return;await NET.api('/api/diagrams/'+id,'DELETE');if(id===NET.diag){NET.diag=null;NET.leave()}toast('Schéma supprimé')}
-    this.list=await NET.api('/api/diagrams');this.render()}catch(er){toast('⚠️ '+er.message)}}};
+    if(a==='del'){if(!await uiConfirm('Supprimer « '+d.title+' » ?','Le schéma part dans la corbeille pour toute l\'équipe. Il reste restaurable pendant 30 jours depuis l\'onglet « Corbeille » de l\'accueil ; ses liens de consultation sont suspendus d\'ici là.',{danger:true,ok:'Mettre à la corbeille'}))return;await NET.api('/api/diagrams/'+id,'DELETE');if(id===NET.diag){NET.diag=null;NET.leave()}toast('Schéma placé dans la corbeille (30 jours pour le restaurer)')}
+    this.list=await NET.api('/api/diagrams');if(a==='del')try{this.trash=await NET.api('/api/trash')}catch(e){}this.render()}catch(er){toast('⚠️ '+er.message)}}};
 $('#home').addEventListener('click',e=>{const t=e.target;
   const mo=t.closest('[data-more]');if(mo){e.stopPropagation();return HOME.menu(mo.dataset.more,mo)}
+  const tr=t.closest('[data-trest],[data-tdel]');if(tr)return HOME.trashAct(tr);
+  const fm=t.closest('[data-fmore]');if(fm){e.stopPropagation();return HOME.folderMenu(fm.dataset.fmore,fm)}
+  const fo=t.closest('[data-fold]');if(fo){HOME.folder=fo.dataset.fold||null;return HOME.renderGrid()}
   const hf=t.closest('[data-hf]');if(hf){HOME.filter=hf.dataset.hf;return HOME.render()}
-  const hm=t.closest('[data-hm]');if(hm){const k=hm.dataset.hm;if(k==='new')return openTemplates();if(k==='import')return CMDX.import();if(k==='back')return HOME.hide()}
+  const hm=t.closest('[data-hm]');if(hm){const k=hm.dataset.hm;if(k==='new')return openTemplates();if(k==='import')return CMDX.import();if(k==='back')return HOME.hide();if(k==='newfold')return HOME.newFolder();if(k==='newtfold')return HOME.newFolder(null,true)}
   const op=t.closest('[data-open]');if(op&&!t.closest('[data-cmd]'))HOME.open(op.dataset.open)});
-$('#home').addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('[data-open]');if(c&&e.key==='Enter')HOME.open(c.dataset.open)});
-$('#hmMenu').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(b)HOME.act(b.dataset.ma,b.dataset.id)});
-document.addEventListener('pointerdown',e=>{const m=$('#hmMenu');if(m.style.display==='block'&&!m.contains(e.target)&&!e.target.closest('[data-more]'))m.style.display='none'});
+$('#home').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.closest)return;const c=e.target.closest('[data-open]');if(c)return HOME.open(c.dataset.open);const f=e.target.closest('.hm-fold');if(f){if(f.dataset.hm)return HOME.newFolder(null,f.dataset.hm==='newtfold');HOME.folder=f.dataset.fold;HOME.renderGrid()}});
+$('#hmMenu').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(b)return HOME.act(b.dataset.ma,b.dataset.id);
+  const f=e.target.closest('[data-fa]');if(f)return HOME.folderAct(f.dataset.fa,f.dataset.id,f);
+  const v=e.target.closest('[data-mv]');if(v&&!v.disabled){$('#hmMenu').style.display='none';return v.dataset.mv==='+'||v.dataset.mv==='+t'?HOME.newFolder(v.dataset.id,v.dataset.mv==='+t'):HOME.moveTo(v.dataset.id,v.dataset.mv||null)}});
+/* un schéma créé depuis un dossier y est rangé ; une copie rejoint le dossier de l'original */
+{const api=NET.api;NET.api=async function(u,m,b){const r=await api.call(this,u,m,b);try{
+  const dup=m==='POST'&&String(u).match(/^\/api\/diagrams\/([\w-]+)\/duplicate$/),f=dup?HOME.fid({id:dup[1]}):(u==='/api/diagrams'&&m==='POST'&&HOME.isOpen()?HOME.folder:null),fo=HOME.fold(f);
+  if(r&&r.id&&fo){if(fo.team){await api.call(this,'/api/team-folders/place','PUT',{diagram:r.id,folder:f});HOME.tplace[r.id]=f}else{HOME.place[r.id]=f;await api.call(this,'/api/folders','PUT',{folders:HOME.folders,place:HOME.place})}}}catch(e){}return r}}
+/* glisser une carte sur un dossier pour l'y ranger (ou sur « Tous les schémas » pour l'en sortir) */
+{let dragId=null;const h=$('#home');
+  h.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;dragId=c.dataset.drag;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/iso-diag',dragId)});
+  h.addEventListener('dragend',()=>{dragId=null;h.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop'))});
+  h.addEventListener('dragover',e=>{const t=dragId&&e.target.closest('[data-dropf]');if(!t)return;e.preventDefault();e.dataTransfer.dropEffect='move';h.querySelectorAll('.drop').forEach(x=>x!==t&&x.classList.remove('drop'));t.classList.add('drop')});
+  h.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-dropf]');if(t&&!t.contains(e.relatedTarget))t.classList.remove('drop')});
+  h.addEventListener('drop',e=>{const t=dragId&&e.target.closest('[data-dropf]');if(!t)return;e.preventDefault();const id=dragId,f=t.dataset.dropf||null;dragId=null;if(HOME.fid({id})!==f)HOME.moveTo(id,f);else HOME.renderGrid()})}
+document.addEventListener('pointerdown',e=>{const m=$('#hmMenu');if(m.style.display==='block'&&!m.contains(e.target)&&!e.target.closest('[data-more],[data-fmore]'))m.style.display='none'});
 NET.openPicker=function(){HOME.show()};
 window.addEventListener('popstate',()=>{if(!NET.on||!NET.me||document.body.classList.contains('guest'))return;const m=location.hash.match(/d=([\w-]+)/);if(/accueil/.test(location.hash)){if(!HOME.isOpen())HOME.show()}else if(m){if(m[1]!==NET.diag)NET.join(m[1]);else if(HOME.isOpen())HOME.hide()}});
 document.querySelector('header>.logo').addEventListener('click',()=>{if(NET.on&&NET.me&&!document.body.classList.contains('guest'))HOME.show()});
