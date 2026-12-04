@@ -138,6 +138,11 @@ En ligne de commande : `node server/server.js adduser <login> [--admin|--viewer]
 
 ## 🎞 Les fonctionnalités en images
 
+### 🗺 Vue ISO ou 2D
+Le même schéma en isométrique pour présenter, ou **à plat** pour un plan réseau d'entreprise classique : un clic sur **ISO / 2D** (ou la touche `D`). Le choix est enregistré par page et partagé avec l'équipe ; on édite normalement dans les deux vues.
+
+<p align="center"><img src="docs/gifs/vue-2d.gif" alt="Bascule d'un réseau d'entreprise de la vue isométrique à la vue 2D, déplacement d'un switch puis retour en ISO" width="88%"></p>
+
 ### 👥 Collaboration en temps réel
 Chaque collègue a son curseur nommé et coloré, ses sélections apparaissent en pointillés, les modifications arrivent instantanément. Cliquez un avatar pour **suivre** sa vue.
 
