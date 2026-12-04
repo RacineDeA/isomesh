@@ -24,6 +24,7 @@ header{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 12px;back
 .ib.mi{display:flex;width:100%;text-align:left;padding:8px 10px;white-space:nowrap}.ib.mi span{flex:1;font-size:13px}.ib.mi small{color:var(--muted);font-size:11px;margin-left:4px}
 .ib.mi kbd{font:600 10.5px ui-monospace,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 5px}.ib.mi[hidden]{display:none}.ib.mi.on{background:transparent;color:var(--text)}.ib.mi.on span::after{content:" ✓";color:var(--acc);font-weight:700}#bFollow.on span::after{content:""}
 .ib.mi.hbadge i{position:static;margin-left:6px}.hm-b.hbadge i{top:-2px;right:-4px}
+.vt{display:inline-flex;border:1px solid var(--line,#d3dae5);border-radius:9px;padding:2px;margin:0 4px;gap:2px}.vt button{border:0;background:none;color:inherit;font:700 11.5px/1 inherit;letter-spacing:.4px;padding:6px 9px;border-radius:7px;cursor:pointer;opacity:.65}.vt button:hover{opacity:1}.vt button.on{background:var(--acc);color:#fff;opacity:1}
 .pres-b{background:var(--acc)!important;color:#fff!important;margin:0 2px}.pres-b:hover{filter:brightness(1.1)}
 .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
 .sp{flex:1}
@@ -361,6 +362,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
       <button class="ib mi" data-cmd="docs"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h6M8 11h6"/></svg><span>Documentation et runbook</span></button>
       <button class="ib mi" data-cmd="scenes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M10 8.5l4 2-4 2z"/></svg><span>Scènes de présentation</span></button>
     </div></div>
+  <div class="vt" id="viewToggle" role="group" aria-label="Vue"><button data-cmd="viewiso" title="Vue isométrique (D pour basculer)">ISO</button><button data-cmd="view2d" title="Vue 2D à plat : plan réseau (D pour basculer)">2D</button></div>
   <button class="ib" data-cmd="palette" title="Rechercher : actions, équipements, icônes (⌘K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
   <button class="ib pres-b" data-cmd="present" title="Mode présentation (P)"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg><span>Présenter</span></button>
   <div class="hm" id="mMore"><button class="ib hm-b" data-menu title="Affichage et aide"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
@@ -446,7 +448,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     <kbd>T</kbd><span>Texte</span><kbd>Espace</kbd><span>+ glisser : déplacer la vue</span>
     <kbd>⌘ + molette</kbd><span>Zoom (pincer sur trackpad)</span><kbd>Molette</kbd><span>Déplacer la vue</span>
     <kbd>F</kbd><span>Ajuster à l'écran</span><kbd>0</kbd><span>Zoom 100 %</span>
-    <kbd>G</kbd><span>Afficher/masquer la grille</span><kbd>P</kbd><span>Mode présentation</span>
+    <kbd>D</kbd><span>Basculer vue ISO / 2D</span><kbd>G</kbd><span>Afficher/masquer la grille</span><kbd>P</kbd><span>Mode présentation</span>
     <kbd>⇧ clic</kbd><span>Ajouter à la sélection</span><kbd>⌥ glisser</kbd><span>Sélection rectangulaire (même sur une zone)</span>
     <kbd>← → ↑ ↓</kbd><span>Déplacer la sélection d'une case</span><kbd>Suppr</kbd><span>Supprimer</span>
     <kbd>⌘C / ⌘V</kbd><span>Copier / coller</span><kbd>⌘D</kbd><span>Dupliquer</span>
@@ -475,6 +477,10 @@ const HW=50,HH=25,K=0.8944,Q=0.4472,U=55.9;
 const FF="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const r2=n=>Math.round(n*100)/100;
 const P=(a,b,c=0)=>[r2((a-b)*HW),r2((a+b)*HH-c)];
+/* Vue 2D : chaque page peut être affichée à plat (plan réseau) ; P reste la projection des icônes, W place les éléments */
+const FX=104,FY=104;
+const FLAT=()=>!!(S.doc&&S.doc.pages[S.cur]&&S.doc.pages[S.cur].flat);
+const W=(a,b,c=0)=>FLAT()?[r2(a*FX),r2(b*FY)]:P(a,b,c);
 const PS=a=>a.map(p=>p[0]+','+p[1]).join(' ');
 const uid=()=>Math.random().toString(36).slice(2,10);
 function hex2rgb(h){h=String(h).replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16)||0;return[(n>>16)&255,(n>>8)&255,n&255]}
@@ -628,17 +634,17 @@ function connGeom(c){
   const s=endOf(c.from),t=endOf(c.to);if(!s||!t)return null;
   let pts=[[s.x,s.y]];if(c.route!=='direct'&&s.x!==t.x&&s.y!==t.y)pts.push(c.route==='yx'?[s.x,t.y]:[t.x,s.y]);pts.push([t.x,t.y]);
   if(pts.length===2&&pts[0][0]===pts[1][0]&&pts[0][1]===pts[1][1])return null;
-  const aS=c.arrow==='start'||c.arrow==='both',aE=c.arrow==='end'||c.arrow==='both',heads=[],hs=.7+(c.width||2)*.12;
+  const aS=c.arrow==='start'||c.arrow==='both',aE=c.arrow==='end'||c.arrow==='both',heads=[],fl=FLAT(),hs=(.7+(c.width||2)*.12)*(fl?.5:1),ed=fl?.37:.42;
   const trim=(atEnd,d)=>{const n=pts.length,i=atEnd?n-1:0,j=atEnd?n-2:1,p=pts[i],q=pts[j],dx=p[0]-q[0],dy=p[1]-q[1],Ln=Math.hypot(dx,dy);if(Ln<1e-6)return;const k=Math.min(d,Ln*.45)/Ln;pts[i]=[p[0]-dx*k,p[1]-dy*k]};
   const head=atEnd=>{const n=pts.length,p=pts[atEnd?n-1:0],q=pts[atEnd?n-2:1],dx=p[0]-q[0],dy=p[1]-q[1],Ln=Math.hypot(dx,dy)||1,ux=dx/Ln,uy=dy/Ln,bx=p[0]-ux*.24*hs,by=p[1]-uy*.24*hs,w=.13*hs;
-    heads.push([P(p[0],p[1]),P(bx-uy*w,by+ux*w),P(bx+uy*w,by-ux*w)]);trim(atEnd,.18*hs)};
-  if(aE){if(t.node)trim(true,.42*(t.node.scale||1));head(true)}
-  if(aS){if(s.node)trim(false,.42*(s.node.scale||1));head(false)}
+    heads.push([W(p[0],p[1]),W(bx-uy*w,by+ux*w),W(bx+uy*w,by-ux*w)]);trim(atEnd,.18*hs)};
+  if(aE){if(t.node)trim(true,ed*(t.node.scale||1));head(true)}
+  if(aS){if(s.node)trim(false,ed*(s.node.scale||1));head(false)}
   return{pts,heads}}
 function pill(text,x,y){const w=measure(text,'600 11px')+14;return`<rect x="${r2(x-w/2)}" y="${y-10}" width="${r2(w)}" height="20" rx="10" fill="#fff" stroke="#d3dae5" filter="url(#ds)"/>`+txt(text,x,y,11,'#334155',600)}
 function polyMid(sp){let tot=0;const seg=[];for(let i=1;i<sp.length;i++){const d=Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]);seg.push(d);tot+=d}
   let half=tot/2,i=0;while(i<seg.length-1&&half>seg[i]){half-=seg[i];i++}const f=seg[i]?half/seg[i]:0;return{len:tot,x:r2(sp[i][0]+(sp[i+1][0]-sp[i][0])*f),y:r2(sp[i][1]+(sp[i+1][1]-sp[i][1])*f)}}
-function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>P(p[0],p[1])),pts=PS(sp),col=c.color||'#64748b',w=c.width||2,md=MEDIA[c.media],anim=S.anim!==false;
+function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>W(p[0],p[1])),pts=PS(sp),col=c.color||'#64748b',w=c.width||2,md=MEDIA[c.media],anim=S.anim!==false;
   const dash=c.style==='dashed'?'10 6':c.style==='dotted'?'2 6':c.anim?'10 6':'',mid=polyMid(sp);
   let s=`<g data-id="${c.id}" data-kind="conn"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="16" stroke-linejoin="round"/>`;
   if(md&&md.tube)s+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity=".16" stroke-width="${w+12}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -655,19 +661,25 @@ function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>P(p
     if(text)s+=txt(text,r2(x0+bw+7+tw/2),mid.y,11,'#334155',600)}
   return s+'</g>'}
 function zoneSVG(z){const a0=z.x-.5,a1=z.x+z.w-.5,b0=z.y-.5,b1=z.y+z.h-.5,c=z.color||'#4f7cf7';
-  let s=`<g data-id="${z.id}" data-kind="zone"><polygon points="${PS([P(a0,b0),P(a1,b0),P(a1,b1),P(a0,b1)])}" fill="${rgba(c,z.opacity??.14)}" stroke="${c}" stroke-width="2" stroke-linejoin="round"${z.dashed?' stroke-dasharray="8 6"':''}/>`;
-  if(z.label){const[x,y]=P(a0+.2,b1-.22);s+=`<g transform="matrix(${K},${Q},${-K},${Q},${x},${y})"><text font-size="15" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".5">${esc(z.label)}</text></g>`}
+  const zf=`fill="${rgba(c,z.opacity??.14)}" stroke="${c}" stroke-width="2" stroke-linejoin="round"${z.dashed?' stroke-dasharray="8 6"':''}`;
+  let s=`<g data-id="${z.id}" data-kind="zone">`;if(FLAT()){const[x0,y0]=W(a0,b0),[x1,y1]=W(a1,b1);s+=`<rect x="${x0}" y="${y0}" width="${r2(x1-x0)}" height="${r2(y1-y0)}" rx="14" ${zf}/>`}else s+=`<polygon points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" ${zf}/>`;
+  if(z.label&&FLAT()){const[x,y]=W(a0,b0);s+=`<text x="${r2(x+12)}" y="${r2(y+22)}" font-size="14" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".4">${esc(z.label)}${z.cidr?`<tspan font-weight="500" fill-opacity=".75"> · ${esc(z.cidr)}</tspan>`:''}</text>`}
+  else if(z.label){const[x,y]=W(a0+.2,b1-.22);s+=`<g transform="matrix(${K},${Q},${-K},${Q},${x},${y})"><text font-size="15" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".5">${esc(z.label)}</text></g>`}
   return s+'</g>'}
-function textSVG(t){const[x,y]=P(t.x,t.y),fs=t.size||16,col=t.color||T().text,lines=String(t.text||'').split('\n'),lh=fs*1.25,y0=-(lines.length-1)*lh/2,fw=t.bold?700:400;
+function textSVG(t){const[x,y]=W(t.x,t.y),fs=t.size||16,col=t.color||T().text,lines=String(t.text||'').split('\n'),lh=fs*1.25,y0=-(lines.length-1)*lh/2,fw=t.bold?700:400;
   const w=Math.max(...lines.map(l=>measure(l,fw+' '+fs+'px')),10);
-  const tr=t.orient==='flat'?`translate(${x},${y})`:t.orient==='b'?`matrix(${K},${-Q},${K},${Q},${x},${y})`:`matrix(${K},${Q},${-K},${Q},${x},${y})`;
+  const tr=t.orient==='flat'||FLAT()?`translate(${x},${y})`:t.orient==='b'?`matrix(${K},${-Q},${K},${Q},${x},${y})`:`matrix(${K},${Q},${-K},${Q},${x},${y})`;
   return`<g data-id="${t.id}" data-kind="text"><g transform="${tr}"><rect x="${r2(-w/2-4)}" y="${r2(y0-lh/2)}" width="${r2(w+8)}" height="${r2(lines.length*lh)}" fill="transparent"/><text font-size="${fs}" font-weight="${fw}" fill="${col}" font-family="${FF}" text-anchor="middle">${lines.map((l,i)=>`<tspan x="0" y="${r2(y0+i*lh)}" dominant-baseline="central">${esc(l)||' '}</tspan>`).join('')}</text></g></g>`}
-function nodeSVG(n,ghost){const ic=iconOf(n.icon),c=n.color||ic.col,s=n.scale||1,[X,Y]=P(n.x,n.y),st=(n.info||{}).status;
+function nodeFlat(n,ghost){const ic=iconOf(n.icon),c=n.color||ic.col,s=n.scale||1,[X,Y]=W(n.x,n.y),st=(n.info||{}).status,dk=S.theme==='dark',R=34*s,
+    k=r2(Math.min(.62,58/(ic.h+42))*s),oy=r2(k*(ic.h-22)/2);
+  const ring=st==='down'?`<rect x="${-R-6}" y="${-R-6}" width="${2*R+12}" height="${2*R+12}" rx="18" fill="rgba(239,68,68,.15)" stroke="#ef4444" stroke-width="2.5" class="pulse"/>`:st==='maint'?`<rect x="${-R-6}" y="${-R-6}" width="${2*R+12}" height="${2*R+12}" rx="18" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="5 4"/>`:'';
+  return`<g data-id="${n.id}" data-kind="node"${ghost?' opacity=".55"':st==='plan'?' opacity=".45"':''}><g transform="translate(${X},${Y})">${ring}<rect x="${-R}" y="${-R}" width="${2*R}" height="${2*R}" rx="14" fill="${dk?'#1b2435':'#ffffff'}" stroke="${c}" stroke-width="2" filter="url(#ds)"/><rect x="${-R}" y="${-R}" width="${2*R}" height="${2*R}" rx="14" fill="${rgba(c,dk?.16:.08)}"/><g transform="translate(0,${oy}) scale(${n.flip?-k:k},${k})">${ic.draw(c,n)}</g></g></g>`}
+function nodeSVG(n,ghost){if(FLAT())return nodeFlat(n,ghost);const ic=iconOf(n.icon),c=n.color||ic.col,s=n.scale||1,[X,Y]=W(n.x,n.y),st=(n.info||{}).status;
   const ring=st==='down'?'<ellipse rx="40" ry="20" fill="rgba(239,68,68,.18)" stroke="#ef4444" stroke-width="2.5" class="pulse"/>':st==='maint'?'<ellipse rx="40" ry="20" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="5 4"/>':'';
-  return`<g data-id="${n.id}" data-kind="node"${ghost?' opacity=".55"':st==='plan'?' opacity=".45"':''}><polygon points="${PS([P(n.x-.5,n.y-.5),P(n.x+.5,n.y-.5),P(n.x+.5,n.y+.5),P(n.x-.5,n.y+.5)])}" fill="transparent"/><g transform="translate(${X},${Y}) scale(${n.flip?-s:s},${s})"><ellipse cx="0" cy="0" rx="34" ry="17" fill="rgba(0,0,0,.10)"/>${ring}${ic.draw(c,n)}</g></g>`}
+  return`<g data-id="${n.id}" data-kind="node"${ghost?' opacity=".55"':st==='plan'?' opacity=".45"':''}><polygon points="${PS([W(n.x-.5,n.y-.5),W(n.x+.5,n.y-.5),W(n.x+.5,n.y+.5),W(n.x-.5,n.y+.5)])}" fill="transparent"/><g transform="translate(${X},${Y}) scale(${n.flip?-s:s},${s})"><ellipse cx="0" cy="0" rx="34" ry="17" fill="rgba(0,0,0,.10)"/>${ring}${ic.draw(c,n)}</g></g>`}
 function labelSVG(n){if(n.showLabel===false)return'';const l1=fmt(n,n.label),l2=fmt(n,n.sub);if(!l1&&!l2)return'';
-  const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=P(n.x,n.y),top=r2(Y-ic.h*s-4),lh=n.labelH??16,by=r2(top-lh),st=STATUS[(n.info||{}).status],ds=st?12:0,dl=n.link?14:0;
-  const w=Math.max(l1?measure(l1,'600 12px'):0,l2?measure(l2,'400 10.5px'):0)+18+ds+dl,h=l1&&l2?36:22,x0=r2(X-w/2),cx=r2(X+(ds-dl)/2);
+  const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=W(n.x,n.y),fl=FLAT(),top=r2(Y-ic.h*s-4),lh=fl?0:n.labelH??16,by0=r2(top-lh),st=STATUS[(n.info||{}).status],ds=st?12:0,dl=n.link?14:0;
+  const w=Math.max(l1?measure(l1,'600 12px'):0,l2?measure(l2,'400 10.5px'):0)+18+ds+dl,h=l1&&l2?36:22,x0=r2(X-w/2),cx=r2(X+(ds-dl)/2),by=fl?r2(Y+34*s+8+h):by0;
   let o=lh>4?`<line x1="${X}" y1="${top}" x2="${X}" y2="${by}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>`:'';
   o+=`<rect x="${x0}" y="${r2(by-h)}" width="${r2(w)}" height="${h}" rx="6" fill="#ffffff" stroke="${st?st.color:'#d3dae5'}" stroke-width="${st?1.5:1}" filter="url(#ds)"/>`;
   if(st)o+=`<circle cx="${r2(x0+11)}" cy="${r2(by-h/2)}" r="4" fill="${st.color}"/>`;
@@ -676,7 +688,7 @@ function labelSVG(n){if(n.showLabel===false)return'';const l1=fmt(n,n.label),l2=
   o+=l1&&l2?txt(l1,cx,r2(by-h+12),12,'#0f172a',600)+txt(l2,cx,r2(by-h+26),10.5,'#64748b',400):txt(l1||l2,cx,r2(by-11),l1?12:10.5,l1?'#0f172a':'#64748b',l1?600:400);
   return`<g data-id="${n.id}" data-kind="node">${o}</g>`}
 const depth=(a,b)=>(a.x+a.y)-(b.x+b.y)||a.x-b.x;
-function render(){const its=items().filter(i=>i.kind!=='comment'&&visibleIt(i)),nodes=its.filter(i=>i.kind==='node').sort(depth);
+function render(){updFlat();const its=items().filter(i=>i.kind!=='comment'&&visibleIt(i)),nodes=its.filter(i=>i.kind==='node').sort(depth);
   L.zones.innerHTML=its.filter(i=>i.kind==='zone').map(zoneSVG).join('');
   L.texts.innerHTML=its.filter(i=>i.kind==='text').map(textSVG).join('');
   const vis=new Set(its.map(i=>i.id));L.conns.innerHTML=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))).map(connSVG).join('');
@@ -691,18 +703,18 @@ function renderLegend(){const el=$('#legend'),used={};for(const c of items())if(
   el.style.display='block'}
 function renderSel(){const acc=T().acc;let u='',o='';
   for(const it of selItems()){
-    if(it.kind==='node')u+=`<polygon points="${PS([P(it.x-.5,it.y-.5),P(it.x+.5,it.y-.5),P(it.x+.5,it.y+.5),P(it.x-.5,it.y+.5)])}" fill="${rgba(acc,.18)}" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>`;
-    else if(it.kind==='conn'){const g=connGeom(it);if(g)u+=`<polyline points="${PS(g.pts.map(p=>P(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="${(it.width||2)+9}" stroke-linecap="round" stroke-linejoin="round"/>`}
-    else if(it.kind==='zone'){const a0=it.x-.5,a1=it.x+it.w-.5,b0=it.y-.5,b1=it.y+it.h-.5,[hx,hy]=P(a1,b1);
-      o+=`<polygon class="noev" points="${PS([P(a0,b0),P(a1,b0),P(a1,b1),P(a0,b1)])}" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/><circle data-handle="resize" data-id="${it.id}" cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:nwse-resize"/>`}
+    if(it.kind==='node')u+=`<polygon points="${PS([W(it.x-.5,it.y-.5),W(it.x+.5,it.y-.5),W(it.x+.5,it.y+.5),W(it.x-.5,it.y+.5)])}" fill="${rgba(acc,.18)}" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>`;
+    else if(it.kind==='conn'){const g=connGeom(it);if(g)u+=`<polyline points="${PS(g.pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="${(it.width||2)+9}" stroke-linecap="round" stroke-linejoin="round"/>`}
+    else if(it.kind==='zone'){const a0=it.x-.5,a1=it.x+it.w-.5,b0=it.y-.5,b1=it.y+it.h-.5,[hx,hy]=W(a1,b1);
+      o+=`<polygon class="noev" points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/><circle data-handle="resize" data-id="${it.id}" cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:nwse-resize"/>`}
     else if(it.kind==='text'){const el=L.texts.querySelector(`[data-id="${it.id}"]`);if(el){const b=el.getBBox();o+=`<rect class="noev" x="${r2(b.x-4)}" y="${r2(b.y-4)}" width="${r2(b.width+8)}" height="${r2(b.height+8)}" rx="4" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/>`}}}
   L.under.innerHTML=u;L.over.innerHTML=o;$('#gPeers').innerHTML=NET.peersSel();NET.presence()}
-function diamond(x,y,fill,st){return`<polygon points="${PS([P(x-.5,y-.5),P(x+.5,y-.5),P(x+.5,y+.5),P(x-.5,y+.5)])}" fill="${fill}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>`}
+function diamond(x,y,fill,st){return`<polygon points="${PS([W(x-.5,y-.5),W(x+.5,y-.5),W(x+.5,y+.5),W(x-.5,y+.5)])}" fill="${fill}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>`}
 function renderGhost(){const acc=T().acc,h=S.hover,d=S.drag;let g='';
-  if(d&&d.type==='connect'&&h){const s=endOf(d.from);if(s){const pts=[[s.x,s.y]];if(s.x!==h[0]&&s.y!==h[1])pts.push([h[0],s.y]);pts.push(h);g+=`<polyline points="${PS(pts.map(p=>P(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-width="2.5" stroke-dasharray="6 5"/>`}
+  if(d&&d.type==='connect'&&h){const s=endOf(d.from);if(s){const pts=[[s.x,s.y]];if(s.x!==h[0]&&s.y!==h[1])pts.push([h[0],s.y]);pts.push(h);g+=`<polyline points="${PS(pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-width="2.5" stroke-dasharray="6 5"/>`}
     const n=nodeAt(h);g+=diamond(h[0],h[1],rgba(acc,n?.3:.12),acc)}
   else if(d&&d.type==='zone'){const x=Math.min(d.start[0],d.cur[0]),y=Math.min(d.start[1],d.cur[1]),w=Math.abs(d.cur[0]-d.start[0])+1,hh=Math.abs(d.cur[1]-d.start[1])+1;
-    g+=`<polygon points="${PS([P(x-.5,y-.5),P(x+w-.5,y-.5),P(x+w-.5,y+hh-.5),P(x-.5,y+hh-.5)])}" fill="${rgba(acc,.15)}" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/>`}
+    g+=`<polygon points="${PS([W(x-.5,y-.5),W(x+w-.5,y-.5),W(x+w-.5,y+hh-.5),W(x-.5,y+hh-.5)])}" fill="${rgba(acc,.15)}" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/>`}
   else if(h&&!S.present&&(S.placing||S.dragIcon||['connect','zone','text'].includes(S.tool))){const n=S.tool==='connect'&&nodeAt(h);g+=diamond(h[0],h[1],rgba(acc,n?.3:.1),rgba(acc,.7))}
   const gi=S.placing||S.dragIcon;if(gi&&h)g+=nodeSVG({id:'ghost',icon:gi,x:h[0],y:h[1],scale:1,tag:'APP'},true);
   L.ghost.innerHTML=g}
@@ -718,7 +730,8 @@ function fit(){const bb=$('#gContent').getBBox(),r=svg.getBoundingClientRect(),v
   if(!bb.width){v.k=1;v.x=r.width/2;v.y=r.height/2;return applyView()}
   v.k=Math.max(.15,Math.min(1.6,r.width/(bb.width+160),r.height/(bb.height+160)));v.x=r.width/2-(bb.x+bb.width/2)*v.k;v.y=r.height/2-(bb.y+bb.height/2)*v.k;applyView()}
 function toWorld(e){const r=svg.getBoundingClientRect();return[(e.clientX-r.left-S.view.x)/S.view.k,(e.clientY-r.top-S.view.y)/S.view.k]}
-function toTile(e){const[wx,wy]=toWorld(e);return[Math.round((wx/HW+wy/HH)/2),Math.round((wy/HH-wx/HW)/2)]}
+function unW(wx,wy){return FLAT()?[wx/FX,wy/FY]:[(wx/HW+wy/HH)/2,(wy/HH-wx/HW)/2]}
+function toTile(e){const[a,b]=unW(...toWorld(e));return[Math.round(a),Math.round(b)]}
 
 /* ---------- historique & sauvegarde ---------- */
 /* Historique par opérations : diff(base → doc) ; utilisé aussi pour la synchro temps réel */
@@ -727,7 +740,7 @@ function diffDoc(a,b){const ops=[],js=JSON.stringify;
   if(a.title!==b.title)ops.push({o:'meta',title:b.title});
   if(js(a.customIcons||[])!==js(b.customIcons||[]))ops.push({o:'icons',list:b.customIcons||[]});
   for(const k of DOC_KEYS)if(js(a[k]??null)!==js(b[k]??null))ops.push({o:'set',k,v:b[k]??null});
-  const pl=d=>d.pages.map(p=>p.id+'\u0001'+p.name+'\u0001'+js(p.layers||null)).join('\u0002');if(pl(a)!==pl(b))ops.push({o:'pages',list:b.pages.map(p=>({id:p.id,name:p.name,layers:p.layers||null}))});
+  const pl=d=>d.pages.map(p=>p.id+'\u0001'+p.name+'\u0001'+js(p.layers||null)+'\u0001'+(p.flat?1:0)).join('\u0002');if(pl(a)!==pl(b))ops.push({o:'pages',list:b.pages.map(p=>({id:p.id,name:p.name,layers:p.layers||null,flat:!!p.flat}))});
   for(const pb of b.pages){const pa=a.pages.find(p=>p.id===pb.id),ia=pa?pa.items:[],ma=new Map(ia.map(i=>[i.id,i])),mb=new Set(pb.items.map(i=>i.id));
     for(const i of ia)if(!mb.has(i.id))ops.push({o:'del',p:pb.id,id:i.id});
     pb.items.forEach((it,idx)=>{const old=ma.get(it.id);if(!old||js(old)!==js(it))ops.push({o:'put',p:pb.id,i:idx,item:it})});
@@ -738,9 +751,9 @@ function applyOps(d,ops){for(const op of ops){secDeep(op);
   if(op.o==='meta')d.title=String(op.title??'');
   else if(op.o==='set'){if(op.k==='wiki'&&op.v!=null&&(typeof op.v!=='string'||op.v.length>2e5))continue;if(DOC_KEYS.includes(op.k)){if(op.v==null)delete d[op.k];else d[op.k]=op.v}}
   else if(op.o==='icons')d.customIcons=Array.isArray(op.list)?op.list:[];
-  else if(op.o==='pages'){if(!op.list.length)continue;const old=new Map(d.pages.map(p=>[p.id,p]));d.pages=op.list.map(x=>{const p=old.get(x.id)||{id:x.id,items:[]};p.name=x.name;if(x.layers)p.layers=x.layers;else delete p.layers;return p})}
+  else if(op.o==='pages'){if(!op.list.length)continue;const old=new Map(d.pages.map(p=>[p.id,p]));d.pages=op.list.map(x=>{const p=old.get(x.id)||{id:x.id,items:[]};p.name=x.name;if(x.layers)p.layers=x.layers;else delete p.layers;if(x.flat)p.flat=true;else delete p.flat;return p})}
   else{const p=d.pages.find(p=>p.id===op.p);if(!p)continue;
-    if(op.o==='put'){const k=p.items.findIndex(i=>i.id===op.item.id);if(k>=0)p.items[k]=op.item;else p.items.splice(Math.max(0,Math.min(op.i||0,p.items.length)),0,op.item)}
+    if(op.o==='put'){if(!op.item||typeof op.item.id!=='string')continue;const k=p.items.findIndex(i=>i.id===op.item.id);if(k>=0)p.items[k]=op.item;else p.items.splice(Math.max(0,Math.min(op.i||0,p.items.length)),0,op.item)}
     else if(op.o==='del')p.items=p.items.filter(i=>i.id!==op.id);
     else if(op.o==='order'){const ix=new Map(op.ids.map((id,i)=>[id,i])),r=i=>ix.has(i.id)?ix.get(i.id):1e9;p.items.sort((x,y)=>r(x)-r(y))}}}return d}
 function commit(){if(S.preview||GUEST.on){if(GUEST.on)S.doc=clone(S.base);return}assignLayers();const ops=diffDoc(S.base,S.doc);if(!ops.length)return;if(S.ro&&!commentOnly(ops)){S.doc=clone(S.base);toast('🔒 Lecture seule : vous ne pouvez pas modifier ce schéma');return render()}S.hist.push({fwd:ops,inv:diffDoc(S.doc,S.base)});if(S.hist.length>200)S.hist.shift();S.fut=[];S.base=clone(S.doc);publish(ops)}
@@ -756,9 +769,11 @@ function saveLocal(){if(NET.on)return;try{localStorage.setItem(KEY,JSON.stringif
 function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({theme:S.theme,grid:S.grid,anim:S.anim,legend:S.legend,minimap:S.minimap,comments:S.showComments,cur:S.cur,views:S.views}))}catch(e){}}
 /* Sécurité : couleurs et images d'un document sont limitées à des formats sûrs (anti-injection HTML/SVG) */
 const SAFE_COLOR=/^(#[0-9a-f]{3,8}|[a-z]{3,24}|(rgb|hsl)a?\([\d.,%\s]+\)|none|transparent|currentColor)$/i,SAFE_SRC=/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i;
+const SAFE_ID=/^[\w.:-]{1,80}$/,NUM_KEYS=new Set(['x','y','w','h','scale','size','width','labelH','opacity','i']);
 function secDeep(o,dp=0){if(!o||typeof o!=='object'||dp>14)return o;for(const k of Object.keys(o)){if(k==='__proto__'||k==='constructor'||k==='prototype'){delete o[k];continue}const v=o[k];
-  if(typeof v==='string'){if(/colou?r|fill|stroke|^col$|^bg$/i.test(k)&&!SAFE_COLOR.test(v.trim()))delete o[k];else if((k==='src'||k==='href')&&!SAFE_SRC.test(v))delete o[k]}else if(v&&typeof v==='object')secDeep(v,dp+1)}return o}
-function normDoc(d){if(!d||!Array.isArray(d.pages)||!d.pages.length)throw new Error('format');secDeep(d);d.customIcons=d.customIcons||[];d.pages.forEach(p=>{p.items=p.items||[];p.id=p.id||uid()});return d}
+  if(typeof v==='string'){if(/colou?r|fill|stroke|^col$|^bg$/i.test(k)&&!SAFE_COLOR.test(v.trim()))delete o[k];else if((k==='src'||k==='href')&&!SAFE_SRC.test(v))delete o[k];
+    else if(k==='id'&&!SAFE_ID.test(v))delete o[k];else if(NUM_KEYS.has(k)){const n=Number(v);if(v.trim()!==''&&Number.isFinite(n))o[k]=n;else delete o[k]}}else if(v&&typeof v==='object')secDeep(v,dp+1)}return o}
+function normDoc(d){if(!d||!Array.isArray(d.pages)||!d.pages.length)throw new Error('format');secDeep(d);d.customIcons=d.customIcons||[];d.pages.forEach(p=>{p.items=(p.items||[]).filter(i=>i&&typeof i.id==='string');p.id=p.id||uid()});return d}
 function loadDoc(d){normDoc(d);S.doc=d;S.base=clone(d);S.cur=0;S.sel.clear();S.hist=[];S.fut=[];saveLocal();refreshAll();requestAnimationFrame(fit)}
 function refreshAll(){$('#title').value=S.doc.title||'';document.title=(S.doc.title||'Schéma')+' — Isomesh';buildLib();buildPages();S.panelKey=null;render();applyView()}
 
@@ -827,7 +842,7 @@ svg.addEventListener('pointermove',e=>{if(NET.on)NET.pointer(toWorld(e));const t
   else if(d.type==='marquee'){const m=$('#marquee'),x=Math.min(d.sx,e.clientX),y=Math.min(d.sy,e.clientY),w=Math.abs(e.clientX-d.sx),h=Math.abs(e.clientY-d.sy);
     Object.assign(m.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
     const r=svg.getBoundingClientRect(),v=S.view,inR=(a,b)=>{const px=a*v.k+v.x+r.left,py=b*v.k+v.y+r.top;return px>=x&&px<=x+w&&py>=y&&py<=y+h};
-    const s=new Set(d.base);for(const it of items()){if(it.kind==='comment'||!visibleIt(it)||layerLocked(it))continue;let a;if(it.kind==='node'){const p=P(it.x,it.y,iconOf(it.icon).h/2);a=inR(p[0],p[1])}else if(it.kind==='zone'){const p=P(it.x+(it.w-1)/2,it.y+(it.h-1)/2);a=inR(p[0],p[1])}else if(it.kind==='text'){const p=P(it.x,it.y);a=inR(p[0],p[1])}else{const g=connGeom(it);if(g){const p1=P(...g.pts[0]),p2=P(...g.pts[g.pts.length-1]);a=inR(p1[0],p1[1])&&inR(p2[0],p2[1])}}if(a)s.add(it.id)}
+    const s=new Set(d.base);for(const it of items()){if(it.kind==='comment'||!visibleIt(it)||layerLocked(it))continue;let a;if(it.kind==='node'){const p=W(it.x,it.y,iconOf(it.icon).h/2);a=inR(p[0],p[1])}else if(it.kind==='zone'){const p=W(it.x+(it.w-1)/2,it.y+(it.h-1)/2);a=inR(p[0],p[1])}else if(it.kind==='text'){const p=W(it.x,it.y);a=inR(p[0],p[1])}else{const g=connGeom(it);if(g){const p1=W(...g.pts[0]),p2=W(...g.pts[g.pts.length-1]);a=inR(p1[0],p1[1])&&inR(p2[0],p2[1])}}if(a)s.add(it.id)}
     S.sel=s;renderSel()}
   else if(ch)renderGhost()});
 svg.addEventListener('pointerup',e=>{const d=S.drag;S.drag=null;if(!d)return;
@@ -877,11 +892,18 @@ window.addEventListener('keydown',e=>{
   if(mv&&S.sel.size){e.preventDefault();return moveSel(...mv)}
   if(k==='delete'||k==='backspace'){e.preventDefault();return delSel()}
   if(k==='escape'){if($('#layersPop').style.display==='block')return toggleLayers(false);if(S.focus){S.focus=null;return render()}if(S.draft){S.draft=null;S.panelKey=null;return render()}if(S.tool==='analyze')return setTool('select');if(S.drag){S.drag=null;$('#marquee').style.display='none';render();return}if(S.placing){S.placing=null;hint();setTool(S.tool);return}S.sel.clear();setTool('select');render();return}
-  const act={v:()=>setTool('select'),h:()=>setTool('pan'),c:()=>setTool('connect'),z:()=>setTool('zone'),t:()=>setTool('text'),g:toggleGrid,f:fit,p:togglePresent,'?':()=>openModal('mHelp'),'+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(1/1.2),'0':()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/S.view.k)}}[e.key==='?'?'?':k]||KEYX[k];
+  const act={v:()=>setTool('select'),h:()=>setTool('pan'),c:()=>setTool('connect'),z:()=>setTool('zone'),t:()=>setTool('text'),g:toggleGrid,d:()=>setFlat(!FLAT()),f:fit,p:togglePresent,'?':()=>openModal('mHelp'),'+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(1/1.2),'0':()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/S.view.k)}}[e.key==='?'?'?':k]||KEYX[k];
   if(act){e.preventDefault();act()}});
 window.addEventListener('keyup',e=>{if(e.code==='Space'){S.space=false;svg.classList.toggle('panning',S.tool==='pan')}});
 window.addEventListener('resize',applyView);
 function zoomBy(f){const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,f)}
+function setFlat(on){const p=page();if(!!p.flat===!!on)return updFlat();if(on)p.flat=true;else delete p.flat;
+  if(!S.ro)commit();render();fit();updFlat();toast(on?'Vue 2D : plan à plat, idéal pour les schémas réseau (D pour revenir en ISO)':'Vue isométrique')}
+function updFlat(){const f=FLAT();document.querySelectorAll('#viewToggle button').forEach(b=>b.classList.toggle('on',(b.dataset.cmd==='view2d')===f));
+  const gp=$('#gridpat'),pa=$('#gridpath');if(!gp)return;
+  if(f){gp.setAttribute('width',FX);gp.setAttribute('height',FY);gp.setAttribute('x',-FX/2);gp.setAttribute('y',-FY/2);pa.setAttribute('d',`M0,0H${FX}M0,0V${FY}`)}
+  else{gp.setAttribute('width',100);gp.setAttribute('height',50);gp.setAttribute('x',-50);gp.setAttribute('y',-25);pa.setAttribute('d','M0,25L50,0L100,25L50,50Z')}
+  const gl=$('#bGrid span');if(gl)gl.textContent=f?'Grille':'Grille isométrique'}
 function toggleGrid(){S.grid=!S.grid;$('#bGrid').classList.toggle('on',S.grid);applyView();savePrefs()}
 function togglePresent(){S.present=!S.present;document.body.classList.toggle('present',S.present);S.sel.clear();S.draft=null;if(S.present&&S.tool==='analyze')setTool('select');
   if(!S.present){S.focus=null;S.sceneIdx=null;presentStop()}updSceneBar();render();setTimeout(()=>{applyView();if(S.present)presentStart();else fit()},30)}
@@ -1065,8 +1087,8 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
     `<div class="rc" style="--c:${p.color};transform:translate(${r2(p.cur[0]*v.k+v.x)}px,${r2(p.cur[1]*v.k+v.y)}px)"><svg viewBox="0 0 18 18"><path d="M1 1l6 16 2.5-6.5L16 8z" fill="${p.color}" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg><span>${esc(p.name)}</span></div>`).join('')},
   peersSel(){if(!this.on)return'';const pid=page().id;let o='';for(const p of this.peers.values()){if(p.page!==pid)continue;for(const id of p.sel||[]){const it=byId(id);if(!it)continue;
     if(it.kind==='node')o+=diamond(it.x,it.y,rgba(p.color,.12),p.color).replace('stroke-width="2"','stroke-width="2.5" stroke-dasharray="5 3"');
-    else if(it.kind==='zone')o+=`<polygon points="${PS([P(it.x-.5,it.y-.5),P(it.x+it.w-.5,it.y-.5),P(it.x+it.w-.5,it.y+it.h-.5),P(it.x-.5,it.y+it.h-.5)])}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
-    else if(it.kind==='conn'){const g=connGeom(it);if(g)o+=`<polyline points="${PS(g.pts.map(q=>P(q[0],q[1])))}" fill="none" stroke="${p.color}" stroke-opacity=".45" stroke-width="${(it.width||2)+8}" stroke-linecap="round" stroke-linejoin="round"/>`}}}return o},
+    else if(it.kind==='zone')o+=`<polygon points="${PS([W(it.x-.5,it.y-.5),W(it.x+it.w-.5,it.y-.5),W(it.x+it.w-.5,it.y+it.h-.5),W(it.x-.5,it.y+it.h-.5)])}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+    else if(it.kind==='conn'){const g=connGeom(it);if(g)o+=`<polyline points="${PS(g.pts.map(q=>W(q[0],q[1])))}" fill="none" stroke="${p.color}" stroke-opacity=".45" stroke-width="${(it.width||2)+8}" stroke-linecap="round" stroke-linejoin="round"/>`}}}return o},
   renderAvatars(){if(!this.on)return;const seen=new Set(),ps=[...this.peers.values()].filter(p=>p.uid!==(this.me&&this.me.id)&&!seen.has(p.uid)&&seen.add(p.uid));
     $('#avatars').innerHTML=ps.map(p=>`<span class="av" style="--c:${p.color}" data-follow="${p.cid}" title="${esc(p.name)} — cliquer pour le rejoindre">${esc(initials(p.name))}</span>`).join('')
       +(this.me?`<span class="av me" style="--c:${this.me.color}" data-cmd="account" title="${esc(this.me.name)} (vous) — compte">${esc(initials(this.me.name))}</span>`:'')},
@@ -1107,7 +1129,7 @@ $('#avatars').addEventListener('click',e=>{const f=e.target.closest('[data-follo
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if(t)return setTool(t.dataset.tool);const b=e.target.closest('[data-cmd]');if(!b)return;
   const fn=({new:()=>openTemplates(),
     open:()=>$('#fOpen').click(),save:()=>NET.on?(saveFile(false),toast('Le schéma est enregistré automatiquement sur le serveur — copie locale téléchargée')):saveFile(false),
-    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),export:openExport,undo,redo,grid:toggleGrid,
+    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),export:openExport,undo,redo,grid:toggleGrid,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
     theme:()=>{S.theme=S.theme==='light'?'dark':'light';document.body.classList.toggle('dark',S.theme==='dark');savePrefs();render();applyView()},
     anim:()=>{S.anim=!S.anim;savePrefs();render()},legend:()=>{S.legend=!S.legend;savePrefs();renderLegend()},
     present:togglePresent,help:()=>openModal('mHelp'),zoomin:()=>zoomBy(1.2),zoomout:()=>zoomBy(1/1.2),fit})[b.dataset.cmd]||CMDX[b.dataset.cmd];if(fn)fn()});
@@ -1145,9 +1167,9 @@ function fmodal(html,cls='xwide'){fCard.className='card '+cls;fCard.innerHTML=ht
 function nodeName(n){return n.label||(n.info&&n.info.hostname)||iconOf(n.icon).name}
 function allNodes(){return S.doc.pages.flatMap((p,pi)=>p.items.filter(i=>i.kind==='node').map(n=>({n,p,pi})))}
 function findItem(id){for(let i=0;i<S.doc.pages.length;i++){const it=S.doc.pages[i].items.find(x=>x.id===id);if(it)return{it,pi:i}}return null}
-function itemCenter(it){if(it.kind==='zone')return P(it.x+(it.w-1)/2,it.y+(it.h-1)/2);
-  if(it.kind==='conn'){const g=connGeom(it);if(!g)return[0,0];const m=polyMid(g.pts.map(p=>P(p[0],p[1])));return[m.x,m.y]}
-  return P(it.x,it.y,it.kind==='node'?iconOf(it.icon).h*(it.scale||1)/2:0)}
+function itemCenter(it){if(it.kind==='zone')return W(it.x+(it.w-1)/2,it.y+(it.h-1)/2);
+  if(it.kind==='conn'){const g=connGeom(it);if(!g)return[0,0];const m=polyMid(g.pts.map(p=>W(p[0],p[1])));return[m.x,m.y]}
+  return W(it.x,it.y,it.kind==='node'?iconOf(it.icon).h*(it.scale||1)/2:0)}
 function animView(cx,cy,k,ms=450){const r=svg.getBoundingClientRect(),k0=S.view.k,c0=[(r.width/2-S.view.x)/k0,(r.height/2-S.view.y)/k0],t0=performance.now();cancelAnimationFrame(S._anim);
   const step=t=>{let u=Math.min(1,(t-t0)/ms);u=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const kk=k0+(k-k0)*u,x=c0[0]+(cx-c0[0])*u,y=c0[1]+(cy-c0[1])*u;
     S.view.k=kk;S.view.x=r.width/2-x*kk;S.view.y=r.height/2-y*kk;applyView();if(u<1)S._anim=requestAnimationFrame(step)};S._anim=requestAnimationFrame(step)}
@@ -1215,7 +1237,7 @@ $('#layersPop').addEventListener('dblclick',async e=>{const t=e.target.closest('
 /* ---------- commentaires ---------- */
 function myAuthor(){return NET.on&&NET.me?{id:NET.me.id,name:NET.me.name,color:NET.me.color}:{id:'local',name:'Moi',color:'#4f6ef7'}}
 function commentOnly(ops){return ops.every(op=>{if(op.o==='put')return!!op.item&&op.item.kind==='comment';if(op.o==='del'){const p=S.base.pages.find(x=>x.id===op.p),it=p&&p.items.find(i=>i.id===op.id);return!!it&&it.kind==='comment'}return false})}
-function pinSVG(c,sel,draft){const[x,y]=P(c.x,c.y),col=c.resolved?'#94a3b8':(c.author&&c.author.color)||'#f59e0b',n=1+(c.replies||[]).length;
+function pinSVG(c,sel,draft){const[x,y]=W(c.x,c.y),col=c.resolved?'#94a3b8':(c.author&&c.author.color)||'#f59e0b',n=1+(c.replies||[]).length;
   return`<g data-id="${c.id}" data-kind="comment" transform="translate(${x},${y})" style="cursor:pointer"${draft?' opacity=".75" pointer-events="none"':''}><line x1="0" y1="0" x2="0" y2="-23" stroke="${col}" stroke-width="2"/><circle r="3.5" fill="${col}"/><path d="M-13,-52h26a5,5 0 0 1 5,5v14a5,5 0 0 1-5,5h-9l-4,5-4-5h-9a5,5 0 0 1-5-5v-14a5,5 0 0 1 5-5z" fill="${col}" stroke="${sel?'#ffffff':'rgba(0,0,0,.3)'}" stroke-width="${sel?2.5:1}"/>${txt(draft?'+':c.resolved?'✓':String(n),0,-40,11,'#fff',800)}</g>`}
 function renderComments(){const g=$('#gComments');let o='';
   if(S.showComments!==false&&!S.present){for(const c of items())if(c.kind==='comment'&&(S.showResolved||!c.resolved||S.sel.has(c.id)))o+=pinSVG(c,S.sel.has(c.id));if(S.draft)o+=pinSVG({id:'draft',x:S.draft.x,y:S.draft.y,author:myAuthor()},true,true)}
@@ -1273,8 +1295,8 @@ function anClick(tgt){const id=tgt&&tgt.dataset.id,kind=tgt&&tgt.dataset.kind,an
 /* Analyse mémorisée dans une scène (présentation) : panne simulée et/ou chemin entre deux éléments */
 function sceneAnalysis(){if(!S.present)return null;const s=scenesOf()[S.sceneIdx];if(!s||!((s.fail&&s.fail.length)||s.path))return null;
   return s.path?{mode:'path',a:s.path[0],b:s.path[1],failed:new Set(s.fail||[]),ref:null}:{mode:'fail',a:null,b:null,failed:new Set(s.fail),ref:s.ref||null}}
-function tagN(n,t,col){const ic=iconOf(n.icon),s=n.scale||1,[x,y]=P(n.x,n.y,ic.h*s/2);return`<g transform="translate(${r2(x+30*s)},${r2(y-8)})"><circle r="11" fill="${col}" stroke="#fff" stroke-width="2"/>${txt(t,0,0,11,'#fff',800)}</g>`}
-function ringN(n,col,dash){const[x,y]=P(n.x,n.y),s=n.scale||1;return`<ellipse cx="${x}" cy="${y}" rx="${46*s}" ry="${23*s}" fill="none" stroke="${col}" stroke-width="3"${dash?' stroke-dasharray="6 4"':''}/>`}
+function tagN(n,t,col){const ic=iconOf(n.icon),s=n.scale||1,[x,y]=W(n.x,n.y,ic.h*s/2);return`<g transform="translate(${r2(x+30*s)},${r2(y-8)})"><circle r="11" fill="${col}" stroke="#fff" stroke-width="2"/>${txt(t,0,0,11,'#fff',800)}</g>`}
+function ringN(n,col,dash){const[x,y]=W(n.x,n.y),s=n.scale||1;return`<ellipse cx="${x}" cy="${y}" rx="${46*s}" ry="${(FLAT()?46:23)*s}" fill="none" stroke="${col}" stroke-width="3"${dash?' stroke-dasharray="6 4"':''}/>`}
 function renderOverlay(){const gC=$('#gContent'),gF=$('#gFocus'),gA=$('#gAn'),panel=$('#anPanel'),p=page(),acc=T().acc;let focus=null,extra='';
   const scA=sceneAnalysis(),savedAn=S.an;if(scA)S.an=scA;
   if((S.tool==='analyze'&&!S.present)||scA){const an=S.an,nm=id=>{const n=byId(id);return n?esc(nodeName(n)):'?'};let ph='';
@@ -1285,24 +1307,24 @@ function renderOverlay(){const gC=$('#gContent'),gF=$('#gFocus'),gA=$('#gAn'),pa
       if(A&&B){extra+=tagN(B,'B','#ef4444');const r=shortestPath(p,an.a,an.b);
         if(!r)ph+='<p class="err">Aucun chemin entre ces deux éléments.</p>';
         else{focus=new Set([...r.nodes,...r.conns.map(c=>c.id)]);let pts=[];r.conns.forEach((c,i)=>{let q=rawPts(c)||[];if(c.from.id!==r.nodes[i])q=q.slice().reverse();pts=pts.concat(i?q.slice(1):q)});
-          const sp=pts.map(q=>P(q[0],q[1])),d='M'+sp.map(q=>q.join(',')).join('L'),len=polyMid(sp).len;
+          const sp=pts.map(q=>W(q[0],q[1])),d='M'+sp.map(q=>q.join(',')).join('L'),len=polyMid(sp).len;
           extra+=`<path d="${d}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
           if(S.anim!==false&&len>0)extra+=`<circle r="7" fill="#fff" stroke="${acc}" stroke-width="3"><animateMotion dur="${r2(Math.max(1.2,len/160))}s" repeatCount="indefinite" path="${d}"/></circle>`;
           let bott=null;const hops=r.conns.map((c,i)=>{const b=bwBits(c.bw);if(b!=null&&(!bott||b<bott.b))bott={b,c};const m=MEDIA[c.media];return`<div class="hop"><small>${i+1}.</small><span>${nm(r.nodes[i])} → ${nm(r.nodes[i+1])}</span><small style="margin-left:auto;text-align:right">${m?esc(m.name):'Liaison'}${c.bw?'<br>'+esc(c.bw):''}</small></div>`}).join('');
           ph+=`<p><b>${r.conns.length}</b> saut(s) · ${r.nodes.length} équipements traversés</p>${bott?`<p>Goulot d'étranglement : <b>${fmtBits(bott.b)}</b>${bott.c.label?' — '+esc(bott.c.label):''}</p>`:'<p class="tips">Renseignez le « Débit » des liaisons pour connaître le goulot d\'étranglement.</p>'}${hops}`}}
       for(const id of an.failed){const it=byId(id);if(!it)continue;if(it.kind==='node'){const[x,y]=P(it.x,it.y);extra+=ringN(it,'#ef4444')+`<path d="M${x-14},${y-36}l28,28M${x+14},${y-36}l-28,28" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`}
-        else{const q=rawPts(it);if(q){const sp=q.map(v=>P(v[0],v[1])),m=polyMid(sp);extra+=`<polyline points="${PS(sp)}" fill="none" stroke="#ef4444" stroke-width="5" stroke-opacity=".75" stroke-dasharray="4 6"/><circle cx="${m.x}" cy="${m.y}" r="13" fill="#0e1420" stroke="#ef4444" stroke-width="2.5"/><path d="M${m.x-6},${m.y-6}l12,12M${m.x+6},${m.y-6}l-12,12" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>`}}}
+        else{const q=rawPts(it);if(q){const sp=q.map(v=>W(v[0],v[1])),m=polyMid(sp);extra+=`<polyline points="${PS(sp)}" fill="none" stroke="#ef4444" stroke-width="5" stroke-opacity=".75" stroke-dasharray="4 6"/><circle cx="${m.x}" cy="${m.y}" r="13" fill="#0e1420" stroke="#ef4444" stroke-width="2.5"/><path d="M${m.x-6},${m.y-6}l12,12M${m.x+6},${m.y-6}l-12,12" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>`}}}
       if(an.failed.size)ph+=`<p class="tips">${an.failed.size} élément(s) en panne évité(s) par le calcul (onglet Pannes).</p>`;
       ph+='<div class="acts"><button class="mini" data-anact="swap">Inverser A ↔ B</button><button class="mini" data-anact="clear">Effacer</button></div>'}
     else if(an.mode==='fail'){const ref=anRef(p),R=ref&&byId(ref),{adj}=graphOf(p),reach=R?bfsFrom(adj,ref,an.failed):new Map(),unreach=p.items.filter(n=>n.kind==='node'&&visibleIt(n)&&!an.failed.has(n.id)&&!reach.has(n.id));
       if(R)extra+=ringN(R,'#22c55e')+tagN(R,'R','#22c55e');
-      for(const id of an.failed){const it=byId(id);if(!it)continue;if(it.kind==='node'){const[x,y]=P(it.x,it.y);extra+=ringN(it,'#ef4444')+`<path d="M${x-14},${y-36}l28,28M${x+14},${y-36}l-28,28" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`}
-        else{const q=rawPts(it);if(q){const sp=q.map(v=>P(v[0],v[1])),m=polyMid(sp);extra+=`<polyline points="${PS(sp)}" fill="none" stroke="#ef4444" stroke-width="6" stroke-opacity=".7" stroke-dasharray="4 6"/><path d="M${m.x-9},${m.y-9}l18,18M${m.x+9},${m.y-9}l-18,18" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>`}}}
+      for(const id of an.failed){const it=byId(id);if(!it)continue;if(it.kind==='node'){const[x,y]=W(it.x,it.y);extra+=ringN(it,'#ef4444')+`<path d="M${x-14},${y-36}l28,28M${x+14},${y-36}l-28,28" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`}
+        else{const q=rawPts(it);if(q){const sp=q.map(v=>W(v[0],v[1])),m=polyMid(sp);extra+=`<polyline points="${PS(sp)}" fill="none" stroke="#ef4444" stroke-width="6" stroke-opacity=".7" stroke-dasharray="4 6"/><path d="M${m.x-9},${m.y-9}l18,18M${m.x+9},${m.y-9}l-18,18" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>`}}}
       for(const n of unreach)extra+=ringN(n,'#f59e0b',true)+tagN(n,'!','#f59e0b');
       ph=`<p class="tips">Cliquez sur des <b>éléments</b> ou des <b>liaisons</b> pour simuler leur panne. Les éléments qui ne peuvent plus joindre la référence sont signalés en orange.</p>${F('Référence (ex. Internet, cœur de réseau)',`<select id="anRefSel">${p.items.filter(n=>n.kind==='node'&&visibleIt(n)).map(n=>`<option value="${n.id}"${n.id===ref?' selected':''}>${esc(nodeName(n))}</option>`).join('')}</select>`)}
         <p><b style="color:#ef4444">${an.failed.size}</b> en panne · <b style="color:#f59e0b">${unreach.length}</b> élément(s) injoignable(s)</p>${unreach.map(n=>`<div class="hop" data-anloc="${n.id}" style="cursor:pointer"><span class="sev warn"></span>${esc(nodeName(n))}</div>`).join('')}<div class="acts"><button class="mini" data-anact="reset">Réinitialiser</button></div>`}
     else{const{ap,bridges}=articulation(p);for(const id of ap){const n=byId(id);if(n)extra+=ringN(n,'#f97316')+tagN(n,'!','#f97316')}
-      for(const c of bridges){const q=rawPts(c);if(q)extra+=`<polyline points="${PS(q.map(v=>P(v[0],v[1])))}" fill="none" stroke="#f97316" stroke-opacity=".55" stroke-width="${(c.width||2)+8}" stroke-linecap="round" stroke-linejoin="round"/>`}
+      for(const c of bridges){const q=rawPts(c);if(q)extra+=`<polyline points="${PS(q.map(v=>W(v[0],v[1])))}" fill="none" stroke="#f97316" stroke-opacity=".55" stroke-width="${(c.width||2)+8}" stroke-linecap="round" stroke-linejoin="round"/>`}
       ph=`<p class="tips">Un <b>point de défaillance unique</b> (SPOF) est un élément dont la panne coupe le réseau en deux. Une <b>liaison critique</b> n'a aucun chemin de secours. Ajoutez de la redondance (2ᵉ lien, 2ᵉ équipement) pour les supprimer.</p><p><b>${ap.size}</b> élément(s) critique(s) · <b>${bridges.length}</b> liaison(s) critique(s)</p>${[...ap].map(id=>`<div class="hop" data-anloc="${id}" style="cursor:pointer"><span class="sev warn"></span>${nm(id)}</div>`).join('')}${bridges.map(c=>`<div class="hop" data-anloc="${c.id}" style="cursor:pointer"><span class="sev info"></span>${nm(c.from.id)} — ${nm(c.to.id)}</div>`).join('')}`}
     panel.innerHTML=tabs+ph;panel.style.display=scA?'none':'block'}
   else{panel.style.display='none';if(S.focus&&S.focus.size)focus=S.focus}
@@ -1813,30 +1835,82 @@ async function withPages(fn){const st={cur:S.cur,view:{...S.view},sel:S.sel,them
 function svgToCanvas(s,w,h,scale,bg){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);res(c)};img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)})}
 async function pageCanvas(maxPx){const{w,h,svg:s}=exportSVG('white',false);return svgToCanvas(s,w,h,Math.min(2,maxPx/Math.max(w,h)),'#ffffff')}
 function usedMedia(){const u=new Set();for(const p of S.doc.pages)for(const c of p.items)if(c.kind==='conn'&&MEDIA[c.media])u.add(c.media);return[...u]}
-const REPORT_CSS=`*{box-sizing:border-box}body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1e293b;max-width:1100px;margin:0 auto;padding:40px 32px}
-h1{font-size:34px;margin:8px 0}h2{font-size:22px;margin:36px 0 12px;padding-bottom:6px;border-bottom:2px solid #e2e8f0}h3{font-size:15px;margin:22px 0 8px;color:#334155}
-.cover{padding:48px 0 32px;border-bottom:4px solid #4f6ef7}.logo{display:flex;align-items:center;gap:10px;font-size:20px;color:#0f172a;font-weight:300}.logo b{font-weight:800}.logo svg{width:44px;height:44px}.muted{color:#64748b}
-img{max-width:100%;border:1px solid #e2e8f0;border-radius:10px;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 10px}
-th{background:#f1f5f9;text-align:left;padding:7px 8px;border-bottom:2px solid #cbd5e1}td{padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top}
-nav ol{columns:2}ul.checks li{margin:4px 0}li.err{color:#b91c1c}li.warn{color:#b45309}li.info{color:#475569}.lg{display:flex;align-items:center;gap:10px;margin:6px 0}.lg i{display:inline-block;width:46px}
-footer{margin-top:50px;color:#94a3b8;font-size:12px;text-align:center}@media print{body{padding:0}section{break-inside:avoid-page}h2{break-after:avoid}img{break-inside:avoid}}`;
+const REPORT_CSS=`*{box-sizing:border-box}:root{--acc:#4f6ef7;--ink:#0f172a;--tx:#334155;--mut:#64748b;--line:#e2e8f0;--soft:#f6f8fb}
+html{background:#e9edf3}body{font:13.5px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--tx);margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{background:#fff;max-width:1060px;margin:28px auto;padding:56px 64px;box-shadow:0 10px 40px rgba(15,23,42,.10);border-radius:6px}
+.bar{position:sticky;top:0;z-index:5;display:flex;justify-content:center;gap:10px;padding:10px;background:rgba(233,237,243,.92);backdrop-filter:blur(6px)}
+.bar button{font:600 13px inherit;padding:9px 16px;border-radius:8px;border:0;background:var(--acc);color:#fff;cursor:pointer}.bar span{align-self:center;color:var(--mut);font-size:12.5px}
+h1,h2,h3{color:var(--ink);letter-spacing:-.01em}h2{font-size:21px;margin:0 0 4px}h3{font-size:14px;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.muted{color:var(--mut)}a{color:var(--acc);text-decoration:none}
+.cover{min-height:1180px;display:flex;flex-direction:column;padding:0!important;overflow:hidden}
+.cv-top{background:linear-gradient(135deg,#1e2a5a 0%,#2f45c9 55%,#4f6ef7 100%);color:#fff;padding:70px 64px 80px;position:relative}
+.cv-top:after{content:"";position:absolute;right:-60px;bottom:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%)}
+.logo{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:300}.logo b{font-weight:800}.logo svg{width:42px;height:42px}
+.kicker{margin:90px 0 10px;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.75}
+.cover h1{color:#fff;font-size:44px;line-height:1.1;margin:0;max-width:760px}.cv-sub{font-size:17px;opacity:.85;margin-top:14px}
+.cv-body{padding:44px 64px;flex:1;display:flex;flex-direction:column;gap:34px}
+.meta{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden}.meta div{padding:14px 16px;border-right:1px solid var(--line)}.meta div:last-child{border:0}
+.meta small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin-bottom:3px}.meta b{color:var(--ink);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpi{background:var(--soft);border-radius:12px;padding:16px}.kpi b{display:block;font-size:28px;color:var(--ink);line-height:1.1}.kpi span{font-size:12px;color:var(--mut)}
+.health{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.health i{width:12px;height:12px;border-radius:50%;flex:none}
+.cv-foot{margin-top:auto;display:flex;justify-content:space-between;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+.toc ol{list-style:none;padding:0;margin:18px 0 0;counter-reset:t}.toc li{counter-increment:t;display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.toc li:before{content:counter(t,decimal-leading-zero);font-weight:800;color:var(--acc);width:28px}.toc li a{color:var(--ink);flex:1}.toc li em{font-style:normal;color:var(--mut);font-size:12.5px}
+.sec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-bottom:14px;margin-bottom:18px;border-bottom:3px solid var(--ink)}
+.sec-h .n{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--acc);text-transform:uppercase}.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--tx)}
+figure{margin:0 0 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}figure img{display:block;width:100%;height:auto}
+figcaption{font-size:12px;color:var(--mut);padding:9px 14px;border-top:1px solid var(--line);background:var(--soft)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;margin:4px 0 8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{background:#f1f4f9;color:var(--ink);text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:9px 10px;border-bottom:1px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid #eef1f6;vertical-align:middle}tr:last-child td{border-bottom:0}tbody tr:nth-child(even) td{background:#fafbfd}
+td.ic{width:34px;padding:4px 6px}td.ic svg{width:26px;height:26px;display:block}td.mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap}.st i{width:8px;height:8px;border-radius:50%}
+.sev{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-right:8px}
+.sev.err{background:#fee2e2;color:#b91c1c}.sev.warn{background:#fef3c7;color:#b45309}.sev.info{background:#e2e8f0;color:#475569}
+ul.checks{list-style:none;padding:0;margin:0}ul.checks li{padding:9px 0;border-bottom:1px solid var(--line)}
+.lgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.lg{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:10px;padding:10px 12px}.lg i{display:inline-block;width:42px}
+.wiki{font-size:13.5px}.wiki h1{font-size:20px}.wiki h2{font-size:17px}.wiki h3{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)}.wiki pre{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:8px;overflow:auto}
+.wiki code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}.wiki blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--acc);background:var(--soft);color:var(--tx)}
+.ok{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:10px;background:#ecfdf5;color:#047857;font-weight:600}
+@page{size:A4;margin:14mm 12mm 16mm}@page{@bottom-right{content:counter(page) " / " counter(pages);font:10px -apple-system,Segoe UI,Arial,sans-serif;color:#94a3b8}}
+@media print{html{background:#fff}.bar{display:none}.sheet{box-shadow:none;margin:0;padding:0;max-width:none;border-radius:0;break-before:page}.sheet:first-of-type{break-before:auto}
+  .cover{min-height:0;height:265mm}.cv-top{padding:16mm 10mm 18mm}.kicker{margin-top:22mm}.cover h1{font-size:36px}.cv-body{padding:10mm 10mm 0;gap:20px}.toc li{padding:6px 0;font-size:13.5px}figure,.kpis,.meta,.health,.lgs,#legend{break-inside:avoid}figure img{max-height:205mm;object-fit:contain}tr{break-inside:avoid}h3{break-after:avoid}thead{display:table-header-group}}`;
 function htmlTable(head,rows){return rows.length?`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="muted">—</p>'}
 function pageTables(p){const ns=p.items.filter(x=>x.kind==='node'),cs=p.items.filter(x=>x.kind==='conn'&&x.from.id&&x.to.id),nm=id=>{const n=p.items.find(x=>x.id===id);return n?nodeName(n):'?'};
   return{ns,cs,eq:[['Nom','Type','Hostname','IP','VLAN','OS','Rôle','Statut'],ns.map(n=>{const I=n.info||{};return[nodeName(n),iconOf(n.icon).name,I.hostname||'',I.ip||'',I.vlan||'',I.os||'',I.role||'',(STATUS[I.status]||{}).name||'']})],
     li:[['De','Vers','Type','Débit','Protocole / libellé'],cs.map(c=>[nm(c.from.id),nm(c.to.id),(MEDIA[c.media]||{}).name||'—',c.bw||'',c.label||''])]}}
 function ipPlanRows(){return zoneRows().filter(r=>r.u).map(({z,p,u})=>[z.label||'Zone',z.cidr,z.vlan||'',z.gw||'',`${u.count} / ${u.cap}`,u.free!=null?n2ip(u.free):'—',p.name])}
 EXPORTX.report=async()=>{toast('Génération du dossier technique…');const imgs=await withPages(async()=>{try{return(await pageCanvas(3600)).toDataURL('image/png')}catch(e){return null}});
-  const checks=runChecks(),date=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),author=NET.on&&NET.me?NET.me.name:'';let body='',toc='';
-  S.doc.pages.forEach((p,i)=>{const t=pageTables(p);toc+=`<li><a href="#p${i}">${esc(p.name)}</a></li>`;
-    body+=`<section id="p${i}"><h2>${i+1}. ${esc(p.name)}</h2>${imgs[i]?`<img src="${imgs[i]}" alt="${esc(p.name)}">`:''}<h3>Équipements (${t.ns.length})</h3>${htmlTable(...t.eq)}<h3>Liaisons (${t.cs.length})</h3>${htmlTable(...t.li)}</section>`});
-  const lg=usedMedia().map(k=>{const m=MEDIA[k];return`<div class="lg"><i style="border-top:${m.width+1}px ${m.style==='solid'?'solid':m.style} ${m.color}"></i>${esc(m.name)}</div>`}).join('')||'<p class="muted">Aucun type de liaison renseigné.</p>';
-  const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(S.doc.title)} — Dossier technique</title><style>${REPORT_CSS}</style></head><body>
-<header class="cover"><div class="logo">${BRAND_MARK}<span>Iso<b>mesh</b></span></div><h1>${esc(S.doc.title)}</h1><p>Dossier d'architecture technique</p><p class="muted">${date}${author?' · '+esc(author):''} · ${S.doc.pages.length} page(s) · ${allNodes().length} équipement(s)</p></header>
-<nav><h2>Sommaire</h2><ol>${toc}<li><a href="#ipplan">Plan d'adressage IP</a></li><li><a href="#checks">Contrôles qualité</a></li><li><a href="#legend">Légende</a></li></ol></nav>${body}
-<section id="ipplan"><h2>Plan d'adressage IP</h2>${htmlTable(['Zone','Sous-réseau','VLAN','Passerelle','Adresses utilisées','Prochaine libre','Page'],ipPlanRows())}</section>
-<section id="checks"><h2>Contrôles qualité</h2>${checks.length?`<ul class="checks">${checks.map(c=>`<li class="${c.sev}">${esc(c.msg)}</li>`).join('')}</ul>`:'<p>Aucun problème détecté ✓</p>'}</section>
-<section id="legend"><h2>Légende des liaisons</h2>${lg}</section><footer>Document généré avec Isomesh · ${date}</footer></body></html>`;
-  download(fname(' - dossier technique.html'),new Blob([html],{type:'text/html;charset=utf-8'}));toast('Dossier technique téléchargé ✓ (ouvrez-le puis Imprimer → PDF si besoin)')};
+  const checks=runChecks(),now=new Date(),date=now.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),author=NET.on&&NET.me?NET.me.name:'',pages=S.doc.pages;
+  const nN=allNodes().length,nC=pages.reduce((a,p)=>a+p.items.filter(i=>i.kind==='conn').length,0),nZ=pages.reduce((a,p)=>a+p.items.filter(i=>i.kind==='zone').length,0),ipr=ipPlanRows();
+  const errs=checks.filter(c=>c.sev==='err').length,warns=checks.filter(c=>c.sev==='warn').length,
+    health=errs?['#ef4444',`${errs} erreur(s) et ${warns} avertissement(s) à traiter`,'Voir la section Contrôles qualité.']:warns?['#eab308',`${warns} avertissement(s)`,'Rien de bloquant, détails dans Contrôles qualité.']:['#22c55e','Aucun problème détecté','Tous les contrôles automatiques sont passés.'];
+  const icon=n=>`<td class="ic">${thumb(iconOf(n.icon))}</td>`,stat=I=>{const st=STATUS[I.status];return st?`<span class="st"><i style="background:${st.color}"></i>${esc(st.name)}</span>`:''};
+  const eqTable=ns=>ns.length?`<table><thead><tr><th></th><th>Nom</th><th>Type</th><th>Hostname</th><th>Adresse IP</th><th>VLAN</th><th>Système</th><th>Rôle</th><th>Statut</th></tr></thead><tbody>${ns.map(n=>{const I=n.info||{};
+    return`<tr>${icon(n)}<td><b>${esc(nodeName(n))}</b></td><td>${esc(iconOf(n.icon).name)}</td><td class="mono">${esc(I.hostname||'')}</td><td class="mono">${esc(I.ip||'')}</td><td>${esc(I.vlan||'')}</td><td>${esc(I.os||'')}</td><td>${esc(I.role||'')}</td><td>${stat(I)}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted">Aucun équipement sur cette page.</p>';
+  let toc='',body='';const sheet=(id,h)=>`<section class="sheet" id="${id}">${h}</section>`;
+  pages.forEach((p,i)=>{const t=pageTables(p),zs=p.items.filter(x=>x.kind==='zone');toc+=`<li><a href="#p${i}">${esc(p.name)}</a><em>${t.ns.length} équipement(s) · ${t.cs.length} liaison(s)</em></li>`;
+    body+=sheet('p'+i,`<div class="sec-h"><div><div class="n">Schéma ${i+1}</div><h2>${esc(p.name)}</h2></div><div class="chips"><span class="chip">${p.flat?'Vue 2D':'Vue isométrique'}</span><span class="chip">${t.ns.length} équipements</span><span class="chip">${t.cs.length} liaisons</span>${zs.length?`<span class="chip">${zs.length} zone(s)</span>`:''}</div></div>
+      ${imgs[i]?`<figure><img src="${imgs[i]}" alt="${esc(p.name)}"><figcaption>Figure ${i+1} — ${esc(p.name)}</figcaption></figure>`:''}
+      <h3>Équipements</h3>${eqTable(t.ns)}<h3>Liaisons</h3>${htmlTable(...t.li)}`)});
+  const wiki=(S.doc.wiki||'').trim();
+  const lg=usedMedia().map(k=>{const m=MEDIA[k];return`<div class="lg"><i style="border-top:${m.width+1}px ${m.style==='solid'?'solid':m.style} ${m.color}"></i>${esc(m.name)}</div>`}).join('');
+  const cover=`<section class="sheet cover"><div class="cv-top"><div class="logo">${BRAND_MARK}<span>Iso<b>mesh</b></span></div><div class="kicker">Dossier d'architecture technique</div><h1>${esc(S.doc.title)}</h1><div class="cv-sub">Schémas, inventaire des équipements, liaisons et plan d'adressage</div></div>
+    <div class="cv-body"><div class="meta"><div><small>Date</small><b>${date}</b></div><div><small>Auteur</small><b>${esc(author||'—')}</b></div><div><small>Schémas</small><b>${pages.length} page(s)</b></div><div><small>Diffusion</small><b>Document interne</b></div></div>
+      <div class="kpis"><div class="kpi"><b>${nN}</b><span>équipements</span></div><div class="kpi"><b>${nC}</b><span>liaisons</span></div><div class="kpi"><b>${nZ}</b><span>zones</span></div><div class="kpi"><b>${ipr.length}</b><span>sous-réseaux</span></div><div class="kpi"><b>${pages.length}</b><span>schémas</span></div></div>
+      <div class="health"><i style="background:${health[0]}"></i><div><b style="color:var(--ink)">${health[1]}</b><div class="muted">${health[2]}</div></div></div>
+      <div class="toc"><h3 style="margin:0">Sommaire</h3><ol>${toc}${wiki?'<li><a href="#doc">Documentation et procédures</a><em>runbook</em></li>':''}<li><a href="#ipplan">Plan d'adressage IP</a><em>${ipr.length} sous-réseau(x)</em></li><li><a href="#checks">Contrôles qualité</a><em>${checks.length} point(s)</em></li><li><a href="#legend">Légende des liaisons</a><em></em></li></ol></div>
+      <div class="cv-foot"><span>Généré avec Isomesh</span><span>${now.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</span></div></div></section>`;
+  const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(S.doc.title)} — Dossier technique</title><style>${REPORT_CSS}</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">${DIO_DEFS}</svg><div class="bar"><button onclick="print()">Imprimer ou enregistrer en PDF</button><span>Astuce : dans la fenêtre d'impression, choisissez « Enregistrer au format PDF ».</span></div>
+${cover}${body}
+${wiki?sheet('doc',`<div class="sec-h"><div><div class="n">Annexe</div><h2>Documentation et procédures</h2></div></div><div class="wiki">${DOCS.md(wiki)}</div>`):''}
+${sheet('ipplan',`<div class="sec-h"><div><div class="n">Réseau</div><h2>Plan d'adressage IP</h2></div></div>${htmlTable(['Zone','Sous-réseau','VLAN','Passerelle','Adresses utilisées','Prochaine libre','Page'],ipr)}
+<div id="checks" style="margin-top:34px"><div class="sec-h"><div><div class="n">Qualité</div><h2>Contrôles qualité</h2></div></div>${checks.length?`<ul class="checks">${checks.map(c=>`<li><span class="sev ${c.sev}">${{err:'Erreur',warn:'Attention',info:'Info'}[c.sev]||c.sev}</span>${esc(c.msg)}</li>`).join('')}</ul>`:'<div class="ok">✓ Aucun problème détecté</div>'}</div>
+<div id="legend" style="margin-top:34px"><div class="sec-h"><div><div class="n">Repères</div><h2>Légende des liaisons</h2></div></div>${lg?`<div class="lgs">${lg}</div>`:'<p class="muted">Aucun type de liaison renseigné.</p>'}</div>`)}
+</body></html>`;
+  download(fname(' - dossier technique.html'),new Blob([html],{type:'text/html;charset=utf-8'}));toast('Dossier technique téléchargé ✓ (ouvrez-le puis « Imprimer » pour un PDF)')};
 EXPORTX.md=async()=>{const date=new Date().toLocaleDateString('fr-FR'),cell=v=>String(v??'').replace(/\|/g,'\\|').replace(/\n/g,' '),tbl=(h,r)=>r.length?`| ${h.join(' | ')} |\n|${h.map(()=>'---').join('|')}|\n`+r.map(x=>`| ${x.map(cell).join(' | ')} |`).join('\n')+'\n':'_—_\n';
   let md=`# ${S.doc.title}\n\n_Dossier technique généré par Isomesh le ${date}._\n\n`;S.doc.pages.forEach((p,i)=>{const t=pageTables(p);md+=`## ${i+1}. ${p.name}\n\n### Équipements\n\n${tbl(...t.eq)}\n### Liaisons\n\n${tbl(...t.li)}\n`});
   md+=`## Plan d'adressage IP\n\n${tbl(['Zone','Sous-réseau','VLAN','Passerelle','Utilisées','Prochaine libre','Page'],ipPlanRows())}\n## Contrôles\n\n${runChecks().map(c=>`- **${{err:'Erreur',warn:'Attention',info:'Info'}[c.sev]}** — ${c.msg}`).join('\n')||'Aucun problème détecté.'}\n`;
@@ -1977,18 +2051,28 @@ EXPORTX.mermaid=async()=>{let md=`# ${S.doc.title}\n\n_Schémas exportés depuis
   for(const p of S.doc.pages)md+=`\n## ${p.name}\n\n\`\`\`mermaid\n${pageToMermaid(p)}\`\`\`\n`;
   download(fname(' - mermaid.md'),new Blob([md],{type:'text/markdown;charset=utf-8'}));toast('Export Mermaid téléchargé ✓ (s\'affiche dans un README GitHub)')};
 function xa(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'&#xa;')}
-function pageToDrawio(p,pi){const cells=[],nodes=p.items.filter(i=>i.kind==='node'),zones=p.items.filter(i=>i.kind==='zone'),pts=[];
-  for(const n of nodes)pts.push(P(n.x,n.y));for(const z of zones)for(const c of[[z.x-.5,z.y-.5],[z.x+z.w-.5,z.y-.5],[z.x+z.w-.5,z.y+z.h-.5],[z.x-.5,z.y+z.h-.5]])pts.push(P(c[0],c[1]));
-  const ox=pts.length?Math.min(...pts.map(q=>q[0]))-80:0,oy=pts.length?Math.min(...pts.map(q=>q[1]))-60:0,X=v=>Math.round(v-ox),Y=v=>Math.round(v-oy);
-  zones.forEach((z,k)=>{const cs=[[z.x-.5,z.y-.5],[z.x+z.w-.5,z.y-.5],[z.x+z.w-.5,z.y+z.h-.5],[z.x-.5,z.y+z.h-.5]].map(c=>P(c[0],c[1])),x0=Math.min(...cs.map(c=>c[0])),x1=Math.max(...cs.map(c=>c[0])),y0=Math.min(...cs.map(c=>c[1])),y1=Math.max(...cs.map(c=>c[1]));
-    cells.push(`<mxCell id="z${pi}_${k}" value="${xa((z.label||'Zone')+(z.cidr?'\n'+z.cidr:''))}" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=${z.dashed?1:0};fillColor=${z.color||'#4f7cf7'};opacity=18;strokeColor=${z.color||'#4f7cf7'};strokeOpacity=100;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontColor=${sh(z.color||'#4f7cf7',-.35)};" vertex="1" parent="1"><mxGeometry x="${X(x0)}" y="${Y(y0)}" width="${Math.round(x1-x0)}" height="${Math.round(y1-y0)}" as="geometry"/></mxCell>`)});
-  for(const n of nodes){const[cx,cy]=P(n.x,n.y),ic=iconOf(n.icon),col=n.color||ic.col,I=n.info||{},l=[fmt(n,n.label)||ic.name,fmt(n,n.sub)||I.ip].filter(Boolean).join('\n');
-    cells.push(`<mxCell id="${n.id}" value="${xa(l)}" tooltip="${xa([ic.name,I.os,I.role,n.desc].filter(Boolean).join(' · '))}" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=${col};strokeColor=${sh(col,-.35)};fontColor=${/^#(e|f|d)/i.test(col)?'#0f172a':'#ffffff'};fontSize=11;shadow=1;" vertex="1" parent="1"><mxGeometry x="${X(cx-65)}" y="${Y(cy-24)}" width="130" height="48" as="geometry"/></mxCell>`)}
-  for(const c of p.items){if(c.kind!=='conn'||!c.from.id||!c.to.id||!nodes.some(n=>n.id===c.from.id)||!nodes.some(n=>n.id===c.to.id))continue;
-    const st=`edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=${c.color||'#64748b'};strokeWidth=${c.width||2};dashed=${c.style==='solid'?0:1};${c.style==='dotted'?'dashPattern=1 4;':''}endArrow=${c.arrow==='end'||c.arrow==='both'?'classic':'none'};startArrow=${c.arrow==='start'||c.arrow==='both'?'classic':'none'};fontSize=10;labelBackgroundColor=#ffffff;`;
-    cells.push(`<mxCell id="${c.id}" value="${xa([MEDIA[c.media]?MEDIA[c.media].name:'',c.label,c.bw].filter(Boolean).join(' · '))}" style="${st}" edge="1" parent="1" source="${c.from.id}" target="${c.to.id}"><mxGeometry relative="1" as="geometry"/></mxCell>`)}
-  for(const t of p.items.filter(i=>i.kind==='text')){const[x,y]=P(t.x,t.y);cells.push(`<mxCell id="${t.id}" value="${xa(t.text)}" style="text;html=1;fontSize=${t.size||16};fontStyle=${t.bold?1:0};align=center;" vertex="1" parent="1"><mxGeometry x="${X(x-160)}" y="${Y(y-15)}" width="320" height="30" as="geometry"/></mxCell>`)}
-  return`<diagram id="${p.id}" name="${xa(p.name)}"><mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" page="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram>`}
+/* draw.io : plan à plat sur une grille régulière (pas de chevauchement), avec les vraies icônes Isomesh */
+const DIO_DEFS='<defs><radialGradient id="shine" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
+function dioIcon(n){const ic=iconOf(n.icon),H=Math.max(ic.h,50),col=n.color||ic.col;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-58 ${-(H+14)} 116 ${H+46}">${DIO_DEFS}<g${n.flip?' transform="scale(-1,1)"':''}>${ic.draw(col,n)}</g></svg>`;
+  return btoa(unescape(encodeURIComponent(svg)))}
+function pageToDrawio(p,pi){const cells=[],nodes=p.items.filter(i=>i.kind==='node'),zones=p.items.filter(i=>i.kind==='zone'),GX=180,GY=150,IW=80,edges=[],
+  xs=[...nodes.map(n=>n.x),...zones.flatMap(z=>[z.x,z.x+z.w-1]),...p.items.filter(i=>i.kind==='text').map(t=>t.x)],ys=[...nodes.map(n=>n.y),...zones.flatMap(z=>[z.y,z.y+z.h-1]),...p.items.filter(i=>i.kind==='text').map(t=>t.y)],
+  mx=xs.length?Math.min(...xs):0,my=ys.length?Math.min(...ys):0,X=a=>Math.round((a-mx+.75)*GX),Y=b=>Math.round((b-my+.75)*GY),nodeIds=new Set(nodes.map(n=>n.id));
+  // zones d'abord (au fond), du plus grand au plus petit pour que les zones imbriquées restent visibles
+  [...zones].sort((a,b)=>b.w*b.h-a.w*a.h).forEach((z,k)=>{const c=z.color||'#4f7cf7';
+    cells.push(`<mxCell id="z${pi}_${k}" value="${xa((z.label||'Zone')+(z.cidr?'  ·  '+z.cidr:''))}" style="rounded=1;arcSize=4;absoluteArcSize=1;whiteSpace=wrap;html=1;dashed=${z.dashed?1:0};fillColor=${c};opacity=14;strokeColor=${c};strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=13;fontColor=${sh(c,-.35)};textOpacity=100;" vertex="1" parent="1"><mxGeometry x="${X(z.x-.5)}" y="${Y(z.y-.5)}" width="${Math.round(z.w*GX)}" height="${Math.round(z.h*GY)}" as="geometry"/></mxCell>`)});
+  const zc=cells.length;
+  for(const n of nodes){const ic=iconOf(n.icon),I=n.info||{},l1=fmt(n,n.label)||ic.name,l2=fmt(n,n.sub)||I.ip||'',s=n.scale||1,w=Math.round(IW*s),h=Math.round(IW*s*(Math.max(ic.h,50)+46)/116);
+    const lab=`<b>${esc(l1)}</b>`+(l2?`<br><span style="color:#64748b;font-size:10px">${esc(l2)}</span>`:'');
+    cells.push(`<mxCell id="${xa(n.id)}" value="${xa(lab)}" tooltip="${xa([ic.name,I.hostname,I.os,I.role,n.desc].filter(Boolean).join(' · '))}" style="shape=image;html=1;verticalLabelPosition=bottom;verticalAlign=top;labelBackgroundColor=#ffffff;imageAspect=1;aspect=fixed;fontSize=11;fontColor=#0f172a;spacingTop=-4;image=data:image/svg+xml,${dioIcon(n)};" vertex="1" parent="1"><mxGeometry x="${X(n.x)-Math.round(w/2)}" y="${Y(n.y)-Math.round(h*.62)}" width="${w}" height="${h}" as="geometry"/></mxCell>`)}
+  for(const c of p.items){if(c.kind!=='conn'||!c.from.id||!c.to.id||!nodeIds.has(c.from.id)||!nodeIds.has(c.to.id))continue;
+    const okc=v=>/^#[0-9a-f]{3,8}$/i.test(v||'')?v:null;
+    const st=`edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=${okc(c.color)||'#64748b'};strokeWidth=${Math.min(20,Math.max(1,Math.round(+c.width)||2))};dashed=${c.style==='solid'||!c.style?0:1};${c.style==='dotted'?'dashPattern=1 4;':''}endArrow=${c.arrow==='end'||c.arrow==='both'?'block':'none'};endFill=1;startArrow=${c.arrow==='start'||c.arrow==='both'?'block':'none'};startFill=1;fontSize=10;labelBackgroundColor=#ffffff;`;
+    edges.push(`<mxCell id="${xa(c.id)}" value="${xa([c.label,c.bw].filter(Boolean).join(' · '))}" tooltip="${xa([MEDIA[c.media]?MEDIA[c.media].name:'',c.desc].filter(Boolean).join(' · '))}" style="${st}" edge="1" parent="1" source="${xa(c.from.id)}" target="${xa(c.to.id)}"><mxGeometry relative="1" as="geometry"/></mxCell>`)}
+  cells.splice(zc,0,...edges);
+  for(const t of p.items.filter(i=>i.kind==='text'))cells.push(`<mxCell id="${xa(t.id)}" value="${xa(t.text)}" style="text;html=0;whiteSpace=wrap;fontSize=${Math.min(120,Math.max(6,Math.round(+t.size)||16))};fontStyle=${t.bold?1:0};align=center;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="${X(t.x)-160}" y="${Y(t.y)-20}" width="320" height="40" as="geometry"/></mxCell>`);
+  return`<diagram id="${xa(p.id)}" name="${xa(p.name)}"><mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" page="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram>`}
 EXPORTX.drawio=async()=>{const x=`<mxfile host="Isomesh" modified="${new Date().toISOString()}">${S.doc.pages.map(pageToDrawio).join('')}</mxfile>`;
   download(fname('.drawio'),new Blob([x],{type:'application/xml'}));toast('Export draw.io téléchargé ✓ (à ouvrir sur app.diagrams.net)')};
 
@@ -2149,7 +2233,7 @@ const RACK={cur:null,drag:null,
   open(rid){const rs=this.racks();if(rid&&rs.some(x=>x.n.id===rid))this.cur=rid;else if(!rs.some(x=>x.n.id===this.cur))this.cur=rs[0]&&rs[0].n.id;this.draw()},
   draw(){const rs=this.racks();
     if(!rs.length){const c=fmodal(`<h3>Vue baies</h3><div class="rk-empty"><p>Ce schéma ne contient pas encore de baie.</p><p class="tips">Placez l'icône <b>Baie / Rack</b> (catégorie Calcul) sur la grille, puis rangez vos serveurs, switchs et onduleurs dedans, au U près.</p>${S.ro?'':'<button class="btn pri" data-rk="add">+ Ajouter une baie sur cette page</button>'}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`,'wide');
-      c.onclick=e=>{if(e.target.closest('[data-rk=add]')){const v=S.view,r=svg.getBoundingClientRect(),wx=(r.width/2-v.x)/v.k,wy=(r.height/2-v.y)/v.k,gx=(wx/HW+wy/HH)/2,gy=(wy/HH-wx/HW)/2;const n=mkNode('rack',Math.round(gx),Math.round(gy),{label:'Baie A',info:{rackU:42}});items().push(n);commit();render();this.open(n.id)}};return}
+      c.onclick=e=>{if(e.target.closest('[data-rk=add]')){const v=S.view,r=svg.getBoundingClientRect(),wx=(r.width/2-v.x)/v.k,wy=(r.height/2-v.y)/v.k,[gx,gy]=unW(wx,wy);const n=mkNode('rack',Math.round(gx),Math.round(gy),{label:'Baie A',info:{rackU:42}});items().push(n);commit();render();this.open(n.id)}};return}
     const f=findItem(this.cur),rk=f.it,sz=this.size(rk),_u=(this.UH=Math.max(11,Math.min(20,Math.floor((innerHeight-260)/sz)))),pl=this.placed(rk.id),used=pl.reduce((a,{n})=>a+this.hu(n),0),cand=this.candidates(rk.id),unplaced=this.inRack(rk.id).filter(x=>!(+(x.n.info||{}).ru>0));
     const c=fmodal(`<h3>Vue baies <small class="tips" style="font-weight:500">· élévation face avant</small></h3>
       <div class="rk-tabs">${rs.map(({n,p})=>`<button class="tab${n.id===this.cur?' on':''}" data-rkt="${n.id}">🗄 ${esc(nodeName(n))} <small>${esc(p.name)}</small></button>`).join('')}</div>

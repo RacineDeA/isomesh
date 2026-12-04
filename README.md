@@ -28,6 +28,7 @@
 |---|---|
 | 🧊 **Isométrique et vivant** | Près de 70 icônes 3D (réseau, serveurs, cloud, sécurité, Kubernetes…), zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés. |
 | 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
+| 🗺 **Vue ISO ou 2D** | Chaque page s'affiche en isométrique ou à plat (plan réseau classique), d'un clic sur **ISO / 2D** ou avec la touche `D`. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
 | 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
 | 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |

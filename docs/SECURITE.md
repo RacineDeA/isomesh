@@ -20,8 +20,12 @@ Audit du serveur (`server/server.js`) et de l'app (`index.html`). Toutes les cor
 | 12 | Nouveau | **Import d'icône depuis un lien** : risque de SSRF (le serveur contacte une adresse choisie par l'utilisateur). | http(s) uniquement ; adresses privées, locales et de métadonnées cloud refusées, vérifiées sur l'IP réellement contactée (y compris après redirection, 3 max.) ; 2 Mo, 10 s ; contenu vérifié par signature (PNG, JPEG, GIF, WebP, SVG) ; 10 imports / 10 min par compte. | `127.0.0.1`, `169.254.169.254`, `[::1]`, `localtest.me` → refusés ✓ |
 | 13 | Nouveau | **Intégration en iframe** (`/e/<jeton>`). | Seule cette page accepte d'être affichée dans un autre site. Le cookie de session (`SameSite=Strict`) n'y est jamais envoyé : la page n'affiche qu'un lien de consultation en lecture seule, sans commentaires. Toutes les autres pages gardent `frame-ancestors 'none'`. | En-têtes vérifiés ✓ |
 | 14 | Nouveau | **Traçabilité.** | Journal d'audit (`audit.log`, droits 600, rotation à 5 Mo) : connexions et échecs, comptes, rôles, droits, liens créés/consultés/révoqués, suppressions. Consultable et exportable par les admins. | ✓ |
+| 15 | Moyenne | **Identifiants et champs numériques non contrôlés** : un collaborateur malveillant pouvait placer du texte dans l'identifiant ou la position d'un élément, inséré tel quel dans le SVG des autres (la CSP empêchait l'exécution, mais pas l'injection de balises). | Identifiants limités à lettres, chiffres et `_ . : -` ; positions, tailles et épaisseurs converties en nombres, sinon supprimées. Contrôle côté serveur et côté navigateur. | Test automatisé ✓ |
+| 16 | Basse | **Balayage des liens de consultation** : chaque essai parcourt tous les schémas. | 10 liens inconnus par IP toutes les 10 min, puis 429. | 11e essai → 429 ✓ |
 
 ## Déjà en place (vérifié)
+
+Dernière vérification : décembre 2026, 35 tests d'attaque automatisés sur un serveur de test (en-têtes, CSRF, droits, traversée de chemin, SSRF, WebSocket, injections, limites de tentatives) : tous passent.
 
 - Mots de passe **scrypt** salés, comparaison à temps constant.
 - Sessions : jeton aléatoire de 256 bits, seule son empreinte SHA-256 est stockée.

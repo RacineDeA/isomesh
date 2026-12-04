@@ -101,6 +101,8 @@ function snapshot(room, name, user) {
    On n'accepte que des formats sûrs (anti-injection / XSS stockée entre collaborateurs). */
 const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,24}|(rgb|hsl)a?\([\d.,%\s]+\)|none|transparent|currentColor)$/i;
 const SAFE_SRC = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i;
+// Identifiants et champs numériques : jamais de texte libre (ils sont insérés tels quels dans le SVG des clients)
+const SAFE_ID = /^[\w.:-]{1,80}$/, NUM_KEYS = new Set(['x', 'y', 'w', 'h', 'scale', 'size', 'width', 'labelH', 'opacity', 'i']);
 function secDeep(o, depth = 0) {
   if (!o || typeof o !== 'object' || depth > 14) return o;
   for (const k of Object.keys(o)) {
@@ -109,6 +111,8 @@ function secDeep(o, depth = 0) {
     if (typeof v === 'string') {
       if (/colou?r|fill|stroke|^col$|^bg$/i.test(k) && !SAFE_COLOR.test(v.trim())) delete o[k];
       else if ((k === 'src' || k === 'href') && !SAFE_SRC.test(v)) delete o[k];
+      else if (k === 'id' && !SAFE_ID.test(v)) delete o[k];
+      else if (NUM_KEYS.has(k)) { const n = Number(v); if (v.trim() !== '' && Number.isFinite(n)) o[k] = n; else delete o[k]; }
     } else if (v && typeof v === 'object') secDeep(v, depth + 1);
   }
   return o;
@@ -119,7 +123,7 @@ function sanitizeDoc(d, title) {
   secDeep(d);
   return { v: 1, title: String(d.title || title || 'Schéma').slice(0, 120), customIcons: Array.isArray(d.customIcons) ? d.customIcons : [],
     scenes: Array.isArray(d.scenes) ? d.scenes : undefined, settings: d.settings && typeof d.settings === 'object' ? d.settings : undefined, wiki: typeof d.wiki === 'string' ? d.wiki.slice(0, 2e5) : undefined,
-    pages: d.pages.filter(p => p && typeof p === 'object').map(p => ({ id: String(p.id || uid(6)), name: String(p.name || 'Page').slice(0, 80), layers: Array.isArray(p.layers) ? p.layers : undefined, items: Array.isArray(p.items) ? p.items.filter(i => i && typeof i === 'object' && typeof i.id === 'string') : [] })) };
+    pages: d.pages.filter(p => p && typeof p === 'object').map(p => ({ id: String(p.id || uid(6)), name: String(p.name || 'Page').slice(0, 80), layers: Array.isArray(p.layers) ? p.layers : undefined, flat: p.flat === true ? true : undefined, items: Array.isArray(p.items) ? p.items.filter(i => i && typeof i === 'object' && typeof i.id === 'string') : [] })) };
 }
 function getMeta(id) { const room = loaded.get(id); if (room) return room.meta; const d = readJSON(diagPath(id), null); if (d) delete d.doc; return d; }
 function saveMeta(id, meta) { const room = loaded.get(id); if (room) { room.meta = meta; persist(room, true); } else { const d = readJSON(diagPath(id), null); if (d) writeJSON(diagPath(id), { ...d, ...meta, doc: d.doc }); } }
@@ -173,7 +177,7 @@ function applyOps(d, ops) {
     else if (op.o === 'pages') {
       if (!Array.isArray(op.list) || !op.list.length) continue;
       const old = new Map(d.pages.map(p => [p.id, p]));
-      d.pages = op.list.map(x => { const p = old.get(String(x.id)) || { id: String(x.id), items: [] }; p.name = String(x.name ?? '').slice(0, 80); if (Array.isArray(x.layers)) p.layers = x.layers; else delete p.layers; return p; });
+      d.pages = op.list.map(x => { const p = old.get(String(x.id)) || { id: String(x.id), items: [] }; p.name = String(x.name ?? '').slice(0, 80); if (Array.isArray(x.layers)) p.layers = x.layers; else delete p.layers; if (x.flat === true) p.flat = true; else delete p.flat; return p; });
     } else {
       const p = d.pages.find(p => p.id === op.p); if (!p) continue;
       if (op.o === 'put') {
@@ -368,6 +372,7 @@ async function handle(req, res) {
 
   mm0: { const sm = p.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})$/);
     if (sm && m === 'GET') {
+      if (tooMany('share:' + ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
       const h = sha(sm[1]);
       for (const f of fs.readdirSync(DIAG_DIR).filter(f => f.endsWith('.json'))) {
         const id = f.slice(0, -5), meta = getMeta(id), sh_ = meta && (meta.shares || []).find(x => x.h === h);
@@ -380,6 +385,7 @@ async function handle(req, res) {
         const own = users.find(u => u.id === meta.createdBy);
         return send(res, 200, { doc, exp: sh_.exp, label: sh_.label, owner: own ? own.name : '', updated: meta.updated });
       }
+      failed('share:' + ip(req)); // liens inconnus : limite anti-balayage
       return send(res, 404, { error: 'Lien de consultation introuvable ou révoqué.' });
     } }
   if (p === '/api/status') return send(res, 200, { server: true, setup: users.length === 0, user: me ? publicUser(me) : null });
