@@ -78,7 +78,7 @@ aside{background:var(--panel);overflow:auto}
 .err{color:#ef4444;font-size:12px;min-height:16px;margin:2px 0 6px}
 .card.wide{width:580px}
 .card h4{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.utable{width:100%;border-collapse:collapse;font-size:12.5px}.utable td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.utable td:last-child{text-align:right;white-space:nowrap}
+.utable{width:100%;border-collapse:collapse;font-size:12.5px}.utable td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.utable td:last-child{text-align:right;white-space:nowrap}.uchk{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .code{font:700 18px ui-monospace,Menlo,monospace;letter-spacing:.15em;text-transform:uppercase}
 body.ro #app{grid-template-columns:0 1fr 280px}body.ro #left,body.ro #tools [data-tool=connect],body.ro #tools [data-tool=zone],body.ro #tools [data-tool=text],body.ro [data-cmd=undo],body.ro [data-cmd=redo],body.ro [data-cmd=new]{display:none!important}
 [hidden]{display:none!important}body.ro #addPage,body.ro #dupPage,body.ro .ptab .x{display:none!important}
@@ -323,12 +323,21 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
 .hm-fold div{display:flex;flex-direction:column;min-width:0;flex:1}.hm-fold b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-fold small{color:var(--muted);font-size:11.5px}
 .hm-fold.team svg{filter:drop-shadow(0 0 0 transparent)}.hm-fold.team div b::after{content:'';display:inline-block;width:14px;height:10px;margin-left:6px;vertical-align:middle;opacity:.6;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Ccircle cx='8' cy='5' r='4'/%3E%3Ccircle cx='17' cy='6' r='3'/%3E%3Cpath d='M0 17c0-4 4-7 8-7s8 3 8 7zM14 17c0-2-1-4-2-5 4-1 9 1 10 5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Ccircle cx='8' cy='5' r='4'/%3E%3Ccircle cx='17' cy='6' r='3'/%3E%3Cpath d='M0 17c0-4 4-7 8-7s8 3 8 7zM14 17c0-2-1-4-2-5 4-1 9 1 10 5z'/%3E%3C/svg%3E") center/contain no-repeat}
 .hm-fold.add{border-style:dashed;background:transparent;color:var(--muted)}.hm-fold.add svg{fill:none;stroke:currentColor;stroke-width:1.8;opacity:.7}
+.hm-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}.hm-layout.notree{grid-template-columns:minmax(0,1fr)}.hm-layout.notree .hm-tree{display:none}
+.hm-tree{position:sticky;top:76px;max-height:calc(100vh - 100px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px 6px 10px}
+.tr-h{display:flex;align-items:center;justify-content:space-between;margin:12px 6px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}.tr-h .lb{font-size:15px;padding:0 6px}
+.tr-row{display:flex;align-items:center;gap:6px;padding:5px 8px 5px 6px;border-radius:8px;cursor:pointer;font-size:13px;border:1px dashed transparent;user-select:none}.tr-row:hover{background:var(--panel2)}.tr-row.on{background:var(--acc2);color:var(--text);font-weight:600}.tr-row.drop{border-color:var(--acc);background:var(--acc2)}.tr-row.dragging{opacity:.45}
+.tr-c{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:5px;color:var(--muted)}.tr-c:hover{background:var(--line);color:var(--text)}.tr-c svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;transition:transform .15s}.tr-c.op svg{transform:rotate(90deg)}.tr-c.none{visibility:hidden}.tr-i{display:flex;flex:none}.tr-i svg{width:16px;height:16px;fill:var(--fc)}
+.tr-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr-row small{color:var(--muted);font-size:11px}.tr-empty{padding:4px 12px 6px;font-size:12px;color:var(--muted)}
+.hm-treebtn{display:inline-flex;align-items:center;gap:6px}.hm-treebtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}.hm-treebtn.on{border-color:var(--acc);color:var(--acc)}
+.hm-fold.dragging{opacity:.45}
+@media (max-width:900px){.hm-layout{grid-template-columns:minmax(0,1fr)}.hm-tree{position:static;max-height:40vh}}
 .hm-crumb{display:flex;align-items:center;gap:8px;margin:-4px 0 18px;font-size:14px;flex-wrap:wrap}.hm-crumb button.lnk{border:1px dashed transparent;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:4px 8px;border-radius:8px}.hm-crumb button.lnk:hover,.hm-crumb button.lnk.drop{color:var(--text);border-color:var(--acc)}
 .hm-crumb b{display:flex;align-items:center;gap:7px}.hm-crumb b i{width:11px;height:11px;border-radius:4px;background:var(--fc)}
 .hm-fchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-fchip i{width:8px;height:8px;border-radius:3px;background:var(--fc);flex:none}
 .hm-card.dragging{opacity:.45}.hm-trash{cursor:default}.hm-trash:hover{transform:none}.hm-trash .hm-th img{filter:grayscale(.7);opacity:.75}.hm-trash .hm-foot .btn{padding:6px 11px;font-size:12px}
 #hmMenu .sep{height:1px;background:var(--line);margin:5px 4px}#hmMenu .hd{padding:6px 10px 4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}#hmMenu .hm-sw{display:flex;flex-wrap:wrap;gap:5px;padding:6px 8px}#hmMenu .hm-sw button{flex:none;width:20px;height:20px;padding:0;border-radius:6px;background:var(--c)!important;border:2px solid transparent}#hmMenu .hm-sw button.on{border-color:var(--text)}
-#hmMenu{position:fixed;z-index:95;display:none;width:200px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+#hmMenu{position:fixed;z-index:95;display:none;width:200px;max-height:70vh;overflow:auto;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.4)}
 #hmMenu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--text);padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}#hmMenu button:hover{background:var(--panel2)}#hmMenu button.danger{color:#ef4444}
 @media (max-width:760px){.hm-search{display:none}.hm-top{padding:10px 14px}.hm-body{padding:20px 14px}}
 </style>
@@ -1123,14 +1132,15 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
   async openAccount(){const me=this.me;let us=[];if(me.admin)try{us=await this.api('/api/users')}catch(e){}
     this.card(`<h3>Mon compte</h3><form id="fMe"><div class="row2">${F('Nom affiché',`<input type="text" name="name" value="${esc(me.name)}">`)}${F('Couleur',`<input type="color" name="color" value="${me.color}" style="width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:none">`)}</div><div class="btns" style="margin-top:0"><button class="btn">Enregistrer</button></div></form>
       <h4>Changer de mot de passe</h4><form id="fPw"><div class="row2">${F('Mot de passe actuel','<input type="password" name="old" autocomplete="current-password" required>')}${F('Nouveau (12 min.)','<input type="password" name="password" autocomplete="new-password" minlength="12" required>')}</div><div class="err" id="ePw"></div><div class="btns" style="margin-top:0"><button class="btn">Modifier</button></div></form>
-      <p class="tips">Rôle : <b>${ROLE_LBL[me.role]}</b></p>${me.admin?`<h4 style="display:flex;align-items:center;gap:8px">Comptes de l'équipe (administration)<button type="button" class="mini" data-audit style="margin-left:auto">🛡 Journal d'audit</button></h4><p class="tips"><b>Administrateur</b> : tous les droits, gère les comptes · <b>Membre</b> : crée des schémas et les partage · <b>Lecteur</b> : consulte et commente ce qui lui est partagé, sans rien modifier</p><table class="utable">${us.map(u=>`<tr><td><span class="av" style="--c:${u.color};margin:0 6px 0 0;width:22px;height:22px;font-size:9px">${esc(initials(u.name))}</span>${esc(u.name)}</td><td><small>${esc(u.username)}</small></td><td>${u.id===me.id?`<span class="badge">${ROLE_LBL[u.role]}</span>`:`<select class="rsel" data-role="${u.id}">${Object.entries(ROLE_LBL).map(([k,l])=>`<option value="${k}"${k===u.role?' selected':''}>${l}</option>`).join('')}</select>`}</td><td>${u.id===me.id?'<small>vous</small>':`<button class="mini" data-reset="${u.id}">Nouveau mdp</button> <button class="mini danger" data-deluser="${u.id}">Supprimer</button>`}</td></tr>`).join('')}</table>
+      <p class="tips">Rôle : <b>${ROLE_LBL[me.role]}</b></p>${me.admin?`<h4 style="display:flex;align-items:center;gap:8px">Comptes de l'équipe (administration)<button type="button" class="mini" data-audit style="margin-left:auto">🛡 Journal d'audit</button></h4><p class="tips"><b>Administrateur</b> : tous les droits, gère les comptes · <b>Membre</b> : crée des schémas et les partage · <b>Lecteur</b> : consulte et commente ce qui lui est partagé, sans rien modifier · <b>Partage des dossiers</b> : décider si un dossier est personnel ou d'équipe (toujours permis aux administrateurs, à cocher pour un membre)</p><table class="utable">${us.map(u=>`<tr><td><span class="av" style="--c:${u.color};margin:0 6px 0 0;width:22px;height:22px;font-size:9px">${esc(initials(u.name))}</span>${esc(u.name)}</td><td><small>${esc(u.username)}</small></td><td>${u.id===me.id?`<span class="badge">${ROLE_LBL[u.role]}</span>`:`<select class="rsel" data-role="${u.id}">${Object.entries(ROLE_LBL).map(([k,l])=>`<option value="${k}"${k===u.role?' selected':''}>${l}</option>`).join('')}</select>`}</td><td>${u.role==='member'?`<label class="uchk" title="Peut décider si un dossier est personnel ou partagé avec l'équipe"><input type="checkbox" data-sharef="${u.id}"${u.shareFolders?' checked':''}> Partage des dossiers</label>`:u.role==='admin'?'<small title="Toujours autorisé pour un administrateur">Partage des dossiers ✓</small>':''}</td><td>${u.id===me.id?'<small>vous</small>':`<button class="mini" data-reset="${u.id}">Nouveau mdp</button> <button class="mini danger" data-deluser="${u.id}">Supprimer</button>`}</td></tr>`).join('')}</table>
       <form id="fNew" style="margin-top:12px"><div class="row2">${F('Identifiant','<input type="text" name="username" required>')}${F('Nom affiché','<input type="text" name="name">')}</div><div class="row2">${F('Mot de passe provisoire','<input type="text" name="password" minlength="12" required>')}${F('Rôle','<select name="role"><option value="member">Membre</option><option value="viewer">Lecteur (lecture seule)</option><option value="admin">Administrateur</option></select>')}</div><div class="err" id="eNew"></div><div class="btns" style="margin-top:0"><button class="btn pri">+ Créer le compte</button></div></form>`:''}
       <div class="btns" style="justify-content:space-between;margin-top:20px"><button class="btn danger" data-logout>Se déconnecter</button><button class="btn" data-close>Fermer</button></div>`,true,true);
     const c=$('#netCard');
     $('#fMe').onsubmit=async e=>{e.preventDefault();try{this.me=await this.api('/api/me','PATCH',Object.fromEntries(new FormData(e.target)));this.renderAvatars();toast('Profil mis à jour (visible à la prochaine connexion des autres)')}catch(er){toast('⚠️ '+er.message)}};
     $('#fPw').onsubmit=async e=>{e.preventDefault();try{await this.api('/api/me/password','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();$('#ePw').textContent='';toast('Mot de passe modifié ✓')}catch(er){$('#ePw').textContent=er.message}};
     if($('#fNew'))$('#fNew').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{await this.api('/api/users','POST',d);toast('Compte créé : '+d.username+' — transmettez-lui son mot de passe provisoire');this.openAccount()}catch(er){$('#eNew').textContent=er.message}};
-    c.onchange=async e=>{const r=e.target.dataset.role;if(!r)return;try{await this.api('/api/users/'+r,'PATCH',{role:e.target.value});toast('Rôle mis à jour ✓')}catch(er){toast('⚠️ '+er.message);this.openAccount()}};
+    c.onchange=async e=>{const sf=e.target.dataset.sharef;if(sf){try{await this.api('/api/users/'+sf,'PATCH',{shareFolders:e.target.checked});toast(e.target.checked?'Partage des dossiers autorisé ✓':'Partage des dossiers retiré')}catch(er){toast('⚠️ '+er.message);this.openAccount()}return}
+      const r=e.target.dataset.role;if(!r)return;try{await this.api('/api/users/'+r,'PATCH',{role:e.target.value});toast('Rôle mis à jour ✓');this.openAccount()}catch(er){toast('⚠️ '+er.message);this.openAccount()}};
     c.onclick=async e=>{const t=e.target,ds=t.dataset;try{
       if(t.closest('[data-logout]')){await this.api('/api/logout','POST',{});this.diag=null;this.leave();history.replaceState(null,'',location.pathname);this.me=null;this.renderAvatars();return this.showLogin(false)}
       if(ds.reset){const u=us.find(x=>x.id===ds.reset),pw=await uiPrompt('Nouveau mot de passe pour '+u.name,'',{message:'Mot de passe provisoire à lui transmettre : il pourra le changer dans « Mon compte ».',placeholder:'12 caractères minimum',ok:'Réinitialiser',icon:'key',validate:v=>v.length<12?'12 caractères minimum.':''});if(!pw)return;await this.api('/api/users/'+ds.reset,'PATCH',{password:pw});toast('Mot de passe réinitialisé')}
@@ -2128,7 +2138,7 @@ EXPORTX.drawio=async()=>{const x=`<mxfile host="Isomesh" modified="${new Date().
 
 /* ---------- page d'accueil : tous mes projets ---------- */
 const FOLD_COLORS=['#4f7cf7','#22c55e','#f59e0b','#ef4444','#a855f7','#06b6d4','#ec4899'],FOLD_SVG='<svg viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.2l2 2.2h6.8A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
-const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place:{},tfolders:[],tplace:{},folder:null,trash:[],
+const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place:{},tfolders:[],tplace:{},folder:null,trash:[],treeOpen:localStorage.getItem('isomesh.tree')==='1',expanded:new Set(JSON.parse(localStorage.getItem('isomesh.tree.open')||'[]')),
   async show(){if(!NET.on||!NET.me)return;try{this.list=await NET.api('/api/diagrams')}catch(e){return NET.authFail(e)}
     await this.loadFolders();
     try{this.trash=await NET.api('/api/trash')}catch(e){this.trash=[]}
@@ -2147,11 +2157,22 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
   fid(d){const f=this.place[d.id];if(f&&this.fold(f))return f;const t=this.tplace[d.id];return t&&this.fold(t)?t:null},
   tree(){return this.filter==='all'&&!this.q},
   async saveFolders(){try{const r=await NET.api('/api/folders','PUT',{folders:this.folders,place:this.place});this.folders=r.folders;this.place=r.place}catch(e){toast('⚠️ '+e.message)}this.renderGrid()},
-  async newFolder(thenMove,team){const n=await uiPrompt(team?'Nouveau dossier d\'équipe':'Nouveau dossier','',{message:team?'Visible par toute l\'équipe. Chacun y voit les schémas auxquels il a accès.':'Visible par vous seul : vos collègues ne voient pas ce rangement.',placeholder:'Ex. Clients, Sites, Archives…',ok:'Créer'});if(!n||!n.trim())return null;
-    if(team){try{const r=await NET.api('/api/team-folders','POST',{name:n.trim(),color:FOLD_COLORS[(this.tfolders.length+3)%FOLD_COLORS.length]});await this.loadFolders();
+  /* ---- arbre : utilitaires ---- */
+  same(f){return f.team?this.tfolders:this.folders},
+  kids(pid,team){return(team?this.tfolders:this.folders).filter(f=>(f.parent||null)===(pid||null)).sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}))},
+  path(fid){const out=[];let f=this.fold(fid),n=0;while(f&&n++<12){out.unshift(f);f=f.parent?this.fold(f.parent):null}return out},
+  sub(fid){const f=this.fold(fid);if(!f)return new Set();const l=this.same(f),out=new Set([fid]);let g=true;while(g){g=false;for(const x of l)if(x.parent&&out.has(x.parent)&&!out.has(x.id)){out.add(x.id);g=true}}return out},
+  total(fid){const ids=this.sub(fid);return this.list.filter(d=>ids.has(this.fid(d))).length},
+  canEditF(f){return!f.team||f.canEdit},
+  saveExp(){localStorage.setItem('isomesh.tree.open',JSON.stringify([...this.expanded].slice(-300)))},
+  go(fid){this.folder=fid||null;if(this.filter!=='all'||this.q){this.filter='all';this.q='';this.render()}else this.renderGrid();for(const a of this.path(fid))if(a.id!==fid)this.expanded.add(a.id);this.saveExp()},
+  async newFolder(thenMove,team,parent){const pf=parent?this.fold(parent):null;if(pf)team=!!pf.team;
+    const n=await uiPrompt(pf?'Nouveau sous-dossier de « '+pf.name+' »':team?'Nouveau dossier d\'équipe':'Nouveau dossier','',{message:team?'Visible par toute l\'équipe. Chacun y voit les schémas auxquels il a accès.':'Visible par vous seul : vos collègues ne voient pas ce rangement.',placeholder:'Ex. Clients, Sites, Archives…',ok:'Créer'});if(!n||!n.trim())return null;
+    if(pf&&this.path(parent).length>=8){toast('⚠️ 8 niveaux de dossiers au maximum');return null}
+    if(team){try{const r=await NET.api('/api/team-folders','POST',{name:n.trim(),parent:parent||null,color:pf?pf.color:FOLD_COLORS[(this.tfolders.length+3)%FOLD_COLORS.length]});await this.loadFolders();if(parent){this.expanded.add(parent);this.saveExp()}
       if(thenMove)return this.moveTo(thenMove,r.id);toast('Dossier d\'équipe « '+n.trim()+' » créé');this.renderGrid();return this.fold(r.id)}catch(e){toast('⚠️ '+e.message);return null}}
     if(this.folders.length>=200){toast('⚠️ 200 dossiers au maximum');return null}
-    const f={id:'f'+uid()+uid(),name:n.trim().slice(0,60),color:FOLD_COLORS[this.folders.length%FOLD_COLORS.length]};this.folders.push(f);
+    const f={id:'f'+uid()+uid(),name:n.trim().slice(0,60),color:pf?pf.color:FOLD_COLORS[this.folders.length%FOLD_COLORS.length],parent:parent||null};this.folders.push(f);if(parent){this.expanded.add(parent);this.saveExp()}
     if(thenMove)this.place[thenMove]=f.id;await this.saveFolders();toast(thenMove?'Schéma rangé dans « '+f.name+' »':'Dossier « '+f.name+' » créé');return f},
   async moveTo(id,fid){const d=this.list.find(x=>x.id===id);if(!d)return;const f=this.fold(fid);
     try{if(f&&f.team){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:fid});this.tplace[id]=fid;delete this.place[id]}
@@ -2160,24 +2181,51 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
       else if(this.tplace[id]){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:null});delete this.tplace[id]}}catch(e){return toast('⚠️ '+e.message)}
     await this.saveFolders();
     toast(fid?'« '+d.title+' » rangé dans « '+this.fold(fid).name+' »':'« '+d.title+' » retiré du dossier')},
-  folderMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),r=btn.getBoundingClientRect();
-    if(f.team&&!f.canEdit){m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button><div class="hd" style="text-transform:none;letter-spacing:0">Dossier d'équipe créé par ${esc(f.by||'—')}. Seul son créateur ou un administrateur peut le modifier.</div>`;return this.place_(m,r)}
-    m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button><button data-fa="rename" data-id="${fid}">Renommer</button><div class="hd">Couleur</div><div class="hm-sw">${FOLD_COLORS.map(c=>`<button data-fa="color" data-id="${fid}" data-c="${c}" style="--c:${c}"${c===f.color?' class="on"':''} title="${c}"></button>`).join('')}</div><div class="sep"></div><button data-fa="del" data-id="${fid}" class="danger">Supprimer le dossier</button>`;
+  /* déplacer un dossier dans l'arbre (même arbre : équipe ou personnel) */
+  async setParent(fid,parent){const f=this.fold(fid);if(!f||(f.parent||null)===(parent||null))return;const pf=parent?this.fold(parent):null;
+    if(pf&&!!pf.team!==!!f.team)return toast(!NET.me.shareFolders?'⚠️ Seul un compte autorisé par un administrateur peut passer un dossier d\'équipe en personnel ou l\'inverse':f.team?'⚠️ Dossier d\'équipe : utilisez « Rendre personnel » dans son menu ⋯ pour le passer dans vos dossiers':'⚠️ Dossier personnel : utilisez « Partager avec l\'équipe » dans son menu ⋯ pour le mettre en équipe');
+    if(parent&&this.sub(fid).has(parent))return toast('⚠️ Impossible de placer un dossier dans un de ses sous-dossiers');
+    if(!this.canEditF(f))return toast('⚠️ Seul le créateur du dossier ou un administrateur peut le déplacer');
+    if(parent&&this.path(parent).length+Math.max(...[...this.sub(fid)].map(x=>this.path(x).length-this.path(fid).length+1))>8)return toast('⚠️ 8 niveaux de dossiers au maximum');
+    if(f.team){try{await NET.api('/api/team-folders/'+fid,'PATCH',{parent:parent||null})}catch(e){toast('⚠️ '+e.message)}await this.loadFolders();this.renderGrid()}
+    else{f.parent=parent||null;await this.saveFolders()}
+    if(parent){this.expanded.add(parent);this.saveExp()}toast('« '+f.name+' » déplacé '+(pf?'dans « '+pf.name+' »':'à la racine'))},
+  folderMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),r=btn.getBoundingClientRect(),vw=NET.me.role==='viewer';
+    if(f.team&&!f.canEdit){m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button>${vw?'':`<button data-fa="sub" data-id="${fid}">+ Nouveau sous-dossier</button>`}<div class="hd" style="text-transform:none;letter-spacing:0">Dossier d'équipe créé par ${esc(f.by||'—')}. Seul son créateur ou un administrateur peut le modifier.</div>`;return this.place_(m,r)}
+    m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button>${f.team&&vw?'':`<button data-fa="sub" data-id="${fid}">+ Nouveau sous-dossier</button>`}<button data-fa="rename" data-id="${fid}">Renommer</button><button data-fa="mvf" data-id="${fid}">Déplacer vers…</button>
+      ${!NET.me.shareFolders?'':f.team?`<button data-fa="topers" data-id="${fid}">👤 Rendre personnel</button>`:`<button data-fa="toteam" data-id="${fid}">👥 Partager avec l'équipe</button>`}
+      <div class="hd">Couleur</div><div class="hm-sw">${FOLD_COLORS.map(c=>`<button data-fa="color" data-id="${fid}" data-c="${c}" style="--c:${c}"${c===f.color?' class="on"':''} title="${c}"></button>`).join('')}</div><div class="sep"></div><button data-fa="del" data-id="${fid}" class="danger">Supprimer le dossier</button>`;
     this.place_(m,r)},
   place_(m,r){m.style.display='block';m.style.left=Math.min(innerWidth-210,Math.max(8,r.right-200))+'px';const mh=m.offsetHeight;m.style.top=Math.max(8,Math.min(innerHeight-mh-8,r.bottom+6+mh>innerHeight-8?r.top-mh-6:r.bottom+6))+'px'},
+  /* liste indentée d'un arbre, pour les menus « Ranger dans » et « Déplacer vers » */
+  treeRows(team,row,skip){const out=[],walk=(pid,dep)=>{for(const f of this.kids(pid,team)){if(skip&&skip.has(f.id))continue;out.push(row(f,dep));walk(f.id,dep+1)}};walk(null,0);return out.join('')},
+  folderMoveMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),skip=this.sub(fid);
+    const row=(x,dep)=>`<button data-fp="${x.id}" data-id="${fid}" style="padding-left:${10+dep*14}px"${x.id===f.parent?' disabled style="opacity:.5;padding-left:'+(10+dep*14)+'px"':''}><span class="hm-fchip" style="--fc:${x.color};color:var(--text);font-size:13px"><i></i>${esc(x.name)}</span></button>`;
+    m.innerHTML=`<div class="hd">Déplacer « ${esc(f.name)} » dans</div><button data-fp="" data-id="${fid}"${f.parent?'':' disabled style="opacity:.5"'}>⌂ Racine ${f.team?'de l\'équipe':'de mes dossiers'}</button>${this.treeRows(!!f.team,row,skip)}`;
+    this.place_(m,btn.getBoundingClientRect())},
   async folderAct(a,fid,el){const f=this.fold(fid);if(!f)return;if(a!=='color')$('#hmMenu').style.display='none';
-    if(a==='open'){this.folder=fid;return this.renderGrid()}
-    const tapi=async(m_,b_)=>{try{await NET.api('/api/team-folders/'+fid,m_,b_)}catch(e){toast('⚠️ '+e.message)}await this.loadFolders();this.renderGrid()};
+    if(a==='open')return this.go(fid);
+    if(a==='sub')return this.newFolder(null,f.team,fid);
+    if(a==='mvf')return setTimeout(()=>this.folderMoveMenu(fid,document.querySelector(`[data-fmore="${fid}"]`)||$('#homeGrid')),0);
+    const tapi=async(m_,b_,u_)=>{let r=null;try{r=await NET.api(u_||'/api/team-folders/'+fid,m_,b_)}catch(e){toast('⚠️ '+e.message)}await this.loadFolders();this.renderGrid();return r};
+    if(a==='toteam'){const n=this.sub(fid).size,k=this.total(fid);
+      if(!await uiConfirm('Partager « '+f.name+' » avec l\'équipe ?',`Le dossier${n>1?' et ses '+(n-1)+' sous-dossier(s)':''} deviennent visibles par toute l'équipe. Chacun n'y voit que les schémas auxquels il a accès.${k?` Les ${k} schéma(s) rangés dedans suivent si vous avez le droit de les modifier ; les autres reviennent à l'accueil.`:''} Vous pourrez le rendre personnel plus tard.`,{ok:'Partager avec l\'équipe'}))return;
+      const r=await tapi('POST',{parent:null},'/api/folders/'+fid+'/to-team');if(r)toast(`« ${f.name} » est maintenant un dossier d'équipe`+(r.kept?` · ${r.kept} schéma(s) non modifiable(s) laissé(s) hors dossier`:''));return}
+    if(a==='topers'){const n=this.sub(fid).size;
+      if(!await uiConfirm('Rendre « '+f.name+' » personnel ?',`Le dossier${n>1?' et ses '+(n-1)+' sous-dossier(s)':''} disparaissent pour le reste de l'équipe et rejoignent « Mes dossiers ». Les schémas eux-mêmes ne changent pas : vos collègues les retrouvent à l'accueil, hors dossier.`,{ok:'Rendre personnel'}))return;
+      const r=await tapi('POST',{},'/api/team-folders/'+fid+'/to-personal');if(r)toast(`« ${f.name} » est maintenant dans vos dossiers personnels`);return}
     if(a==='rename'){const n=await uiPrompt('Renommer le dossier',f.name,{ok:'Renommer'});if(!n||!n.trim())return;if(f.team)return tapi('PATCH',{name:n.trim()});f.name=n.trim().slice(0,60);return this.saveFolders()}
     if(a==='color'){$('#hmMenu').style.display='none';if(f.team)return tapi('PATCH',{color:el.dataset.c});f.color=el.dataset.c;return this.saveFolders()}
-    if(a==='del'){const k=Object.values(f.team?this.tplace:this.place).filter(x=>x===fid).length;
-      if(!await uiConfirm('Supprimer le dossier « '+f.name+' » ?',(k?`Les ${k} schéma(s) qu'il contient ne sont pas supprimés : ils reviennent à l'accueil, hors dossier.`:'Le dossier est vide.')+(f.team?' Le dossier disparaît pour toute l\'équipe.':''),{ok:'Supprimer le dossier'}))return;
-      if(f.team){if(this.folder===fid)this.folder=null;return tapi('DELETE')}
-      this.folders=this.folders.filter(x=>x.id!==fid);for(const d in this.place)if(this.place[d]===fid)delete this.place[d];if(this.folder===fid)this.folder=null;return this.saveFolders()}},
+    if(a==='del'){const k=Object.values(f.team?this.tplace:this.place).filter(x=>x===fid).length,ch=this.kids(fid,f.team).length,up=f.parent?'« '+this.fold(f.parent).name+' »':'l\'accueil';
+      if(!await uiConfirm('Supprimer le dossier « '+f.name+' » ?',(k||ch?`Rien n'est perdu : ${[k?k+' schéma(s)':'',ch?ch+' sous-dossier(s)':''].filter(Boolean).join(' et ')} remontent dans ${up}.`:'Le dossier est vide.')+(f.team?' Le dossier disparaît pour toute l\'équipe.':''),{ok:'Supprimer le dossier'}))return;
+      if(this.folder===fid)this.folder=f.parent||null;
+      if(f.team)return tapi('DELETE');
+      for(const x of this.folders)if(x.parent===fid)x.parent=f.parent||null;
+      this.folders=this.folders.filter(x=>x.id!==fid);for(const d in this.place)if(this.place[d]===fid){if(f.parent)this.place[d]=f.parent;else delete this.place[d]}return this.saveFolders()}},
   moveMenu(id,btn){const m=$('#hmMenu'),cur=this.fid({id}),d=this.list.find(x=>x.id===id),ed=d&&(d.right==='edit'||d.right==='manage');
-    const row=f=>`<button data-mv="${f.id}" data-id="${id}"${f.id===cur?' disabled style="opacity:.5"':''}><span class="hm-fchip" style="--fc:${f.color};color:var(--text);font-size:13px"><i></i>${esc(f.name)}</span></button>`;
-    m.innerHTML=(this.tfolders.length&&ed?`<div class="hd">Dossiers d'équipe</div>${this.tfolders.map(row).join('')}`:'')+(this.folders.length?`<div class="hd">Mes dossiers</div>${this.folders.map(row).join('')}`:'')
-      +(cur&&(!this.fold(cur).team||ed)?`<button data-mv="" data-id="${id}">Retirer du dossier</button>`:'')+`<div class="sep"></div><button data-mv="+" data-id="${id}">+ Nouveau dossier…</button>${ed&&NET.me.role!=='viewer'?`<button data-mv="+t" data-id="${id}">+ Nouveau dossier d'équipe…</button>`:''}`;
+    const row=(f,dep)=>`<button data-mv="${f.id}" data-id="${id}" style="padding-left:${10+dep*14}px${f.id===cur?';opacity:.5':''}"${f.id===cur?' disabled':''}><span class="hm-fchip" style="--fc:${f.color};color:var(--text);font-size:13px"><i></i>${esc(f.name)}</span></button>`;
+    m.innerHTML=(this.tfolders.length&&ed?`<div class="hd">Dossiers d'équipe</div>${this.treeRows(true,row)}`:'')+(this.folders.length?`<div class="hd">Mes dossiers</div>${this.treeRows(false,row)}`:'')
+      +(cur&&(!this.fold(cur).team||ed)?`<button data-mv="" data-id="${id}">Retirer du dossier</button>`:'')+`<div class="sep"></div><button data-mv="+" data-id="${id}">+ Nouveau dossier…</button>${ed&&NET.me.shareFolders?`<button data-mv="+t" data-id="${id}">+ Nouveau dossier d'équipe…</button>`:''}`;
     this.place_(m,btn.getBoundingClientRect())},
   items(){const q=norm(this.q),f=this.filter,tr=this.tree();let l=this.list.filter(d=>(!q||norm([d.title,d.owner,d.updatedBy,(this.fold(this.fid(d))||{}).name||''].join(' ')).includes(q))&&(f==='all'||(f==='mine'&&d.mine)||(f==='shared'&&!d.mine)||(f==='follow'&&d.following)||(f==='live'&&d.online))&&(!tr||this.fid(d)===this.folder));
     const s=this.sort;return l.sort((a,b)=>s==='title'?a.title.localeCompare(b.title,'fr',{numeric:true}):s==='created'?(b.created||0)-(a.created||0):(b.updated||0)-(a.updated||0))},
@@ -2188,9 +2236,9 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
       <button class="ib" data-cmd="notifs" title="Notifications" style="position:relative"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${NOTIF.unread?`<i class="hm-dot">${NOTIF.unread}</i>`:''}</button>
       <span class="av" style="--c:${me.color};margin:0;width:34px;height:34px;font-size:12px" data-cmd="account" title="${esc(me.name)} — mon compte">${esc(initials(me.name))}</span></header>
       <main class="hm-body"><div class="hm-hello"><h1>${hello} ${esc(first)} 👋</h1><p>${this.list.length} schéma(s) accessible(s) · ${cnt('live')} en cours d'édition par l'équipe</p></div>
-      <div class="hm-bar"><div class="tabs" style="margin:0">${[['all','Tous'],['mine','Mes schémas'],['shared','Partagés avec moi'],['follow','Suivis'],['live','En ligne'],...(me.role==='viewer'&&!this.trash.length?[]:[['trash','🗑 Corbeille']])].map(([k,l])=>`<button class="tab${this.filter===k?' on':''}" data-hf="${k}">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
+      <div class="hm-bar"><button class="btn hm-treebtn${this.treeOpen?' on':''}" data-hm="tree" title="Afficher ou masquer l'arborescence des dossiers"><svg viewBox="0 0 24 24"><path d="M4 4h6v5H4zM14 10h6v5h-6zM14 17h6v4h-6zM7 9v10h7M7 12.5h7"/></svg>Arborescence</button><div class="tabs" style="margin:0">${[['all','Tous'],['mine','Mes schémas'],['shared','Partagés avec moi'],['follow','Suivis'],['live','En ligne'],...(me.role==='viewer'&&!this.trash.length?[]:[['trash','🗑 Corbeille']])].map(([k,l])=>`<button class="tab${this.filter===k?' on':''}" data-hf="${k}">${l} <small>${cnt(k)}</small></button>`).join('')}</div>
         <span style="flex:1"></span><label class="hm-sort"${this.filter==='trash'?' style="display:none"':''}>Trier par <select id="homeSort"><option value="updated"${this.sort==='updated'?' selected':''}>Modifiés récemment</option><option value="created"${this.sort==='created'?' selected':''}>Créés récemment</option><option value="title"${this.sort==='title'?' selected':''}>Nom</option></select></label></div>
-      <div id="homeFolders"></div><div class="hm-grid" id="homeGrid"></div></main>`;
+      <div class="hm-layout${this.treeOpen?'':' notree'}"><aside class="hm-tree" id="homeTree"></aside><div style="min-width:0"><div id="homeFolders"></div><div class="hm-grid" id="homeGrid"></div></div></div></main>`;
     this.renderGrid();
     $('#homeQ').oninput=e=>{this.q=e.target.value;this.renderGrid()};$('#homeQ').onkeydown=e=>{if(e.key==='Enter'){const f=this.items()[0];if(f)this.open(f.id)}else if(e.key==='Escape'){if(this.q){this.q='';e.target.value='';this.renderGrid()}else if(NET.diag)this.hide()}};
     $('#homeSort').onchange=e=>{this.sort=e.target.value;this.renderGrid()}},
@@ -2201,16 +2249,25 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
       <div class="hm-info"><b title="${esc(d.title)}">${esc(d.title)}</b><small>${d.pages} page(s) · ${d.elements} élément(s)${d.scenes?' · '+d.scenes+' scène(s)':''}</small>
       <div class="hm-meta"><span class="av" style="--c:${d.ownerColor};margin:0;width:22px;height:22px;font-size:9px;border:0">${esc(initials(d.owner))}</span><span>${d.mine?'Vous':esc(d.owner)} · modifié ${ago(d.updated)}${d.updatedBy&&d.updatedBy!==d.owner?' par '+esc(d.updatedBy):''}</span></div></div>
       <footer class="hm-foot"><span class="badge">${RIGHT_LBL[d.right]}</span>${fo?`<span class="hm-fchip" style="--fc:${fo.color}" title="Dossier ${esc(fo.name)}"><i></i>${esc(fo.name)}</span>`:`<small>${EQ[d.team]||''}</small>`}<span style="flex:1"></span><button class="lb hm-more" data-more="${d.id}" title="Actions">⋯</button></footer></article>`},
-  renderFolders(){const box=$('#homeFolders');if(!box)return;const tr=this.tree();
-    const mn=$('#hmMenu');if(mn.querySelector('[data-fa]'))mn.style.display='none';
-    if(!tr){box.className='';box.innerHTML='';return}
-    const cnt=fid=>this.list.filter(d=>this.fid(d)===fid).length;
-    if(this.folder){const f=this.fold(this.folder);box.className='hm-crumb';
-      box.innerHTML=`<button class="lnk" data-fold="" data-dropf="">← Tous les schémas</button><span style="color:var(--muted)">/</span><b style="--fc:${f.color}"><i></i>${esc(f.name)}</b><small style="color:var(--muted)">${f.team?'Dossier d\'équipe · ':''}${cnt(f.id)} schéma(s)</small><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button>`;return}
-    box.className='hm-folders';const srt=l=>l.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));
-    const tile=f=>`<div class="hm-fold${f.team?' team':''}" style="--fc:${f.color}" data-fold="${f.id}" data-dropf="${f.id}" tabindex="0">${FOLD_SVG}<div><b title="${esc(f.name)}">${esc(f.name)}</b><small>${f.team?'Équipe · ':''}${cnt(f.id)} schéma(s)</small></div><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button></div>`;
-    box.innerHTML=srt(this.tfolders).map(tile).join('')+srt(this.folders).map(tile).join('')
-      +(this.list.length?`<div class="hm-fold add" data-hm="newfold" tabindex="0">${FOLD_SVG}<div><b>Nouveau dossier</b><small>Rien que pour vous</small></div></div>`+(NET.me.role==='viewer'?'':`<div class="hm-fold add team" data-hm="newtfold" tabindex="0">${FOLD_SVG}<div><b>Dossier d'équipe</b><small>Partagé avec tous</small></div></div>`):'')},
+  renderFolders(){const box=$('#homeFolders');if(!box)return;const tr=this.tree();this.renderTree();
+    const mn=$('#hmMenu');if(mn.querySelector('[data-fa],[data-fp]'))mn.style.display='none';
+    if(!tr){box.innerHTML='';return}
+    const tile=f=>{const n=this.kids(f.id,f.team).length,t=this.total(f.id);return`<div class="hm-fold${f.team?' team':''}" style="--fc:${f.color}" data-fold="${f.id}" data-dropf="${f.id}" data-dragf="${f.id}" draggable="true" tabindex="0">${FOLD_SVG}<div><b title="${esc(f.name)}">${esc(f.name)}</b><small>${f.team?'Équipe · ':''}${t} schéma(s)${n?' · '+n+' dossier(s)':''}</small></div><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button></div>`};
+    const vw=NET.me.role==='viewer';let crumb='',tiles;
+    if(this.folder){const f=this.fold(this.folder),pth=this.path(this.folder);
+      crumb=`<div class="hm-crumb"><button class="lnk" data-fold="" data-dropf="">⌂ Tous les schémas</button>${pth.map((x,i)=>`<span style="color:var(--muted)">›</span>${i<pth.length-1?`<button class="lnk" data-fold="${x.id}" data-dropf="${x.id}">${esc(x.name)}</button>`:`<b style="--fc:${x.color}"><i></i>${esc(x.name)}</b>`}`).join('')}<small style="color:var(--muted)">${f.team?'Dossier d\'équipe · ':''}${this.total(f.id)} schéma(s)</small><button class="lb hm-more" data-fmore="${f.id}" title="Actions sur le dossier">⋯</button></div>`;
+      tiles=this.kids(f.id,f.team).map(tile).join('')+(f.team&&vw?'':`<div class="hm-fold add${f.team?' team':''}" data-hm="newsub" tabindex="0">${FOLD_SVG}<div><b>Sous-dossier</b><small>Dans « ${esc(f.name)} »</small></div></div>`)}
+    else tiles=this.kids(null,true).map(tile).join('')+this.kids(null,false).map(tile).join('')
+      +(this.list.length?`<div class="hm-fold add" data-hm="newfold" tabindex="0">${FOLD_SVG}<div><b>Nouveau dossier</b><small>Rien que pour vous</small></div></div>`+(!NET.me.shareFolders?'':`<div class="hm-fold add team" data-hm="newtfold" tabindex="0">${FOLD_SVG}<div><b>Dossier d'équipe</b><small>Partagé avec tous</small></div></div>`):'');
+    box.innerHTML=crumb+`<div class="hm-folders">${tiles}</div>`},
+  /* panneau d'arborescence (affichable au choix) */
+  renderTree(){const el=$('#homeTree');if(!el||!this.treeOpen)return;const cur=this.tree()?this.folder:null,vw=NET.me.role==='viewer';
+    for(const a of this.path(cur))if(a.id!==cur)this.expanded.add(a.id);
+    const node=(f,dep)=>{const ks=this.kids(f.id,f.team),op=this.expanded.has(f.id);
+      return`<div class="tr-row${f.id===cur?' on':''}" style="padding-left:${6+dep*14}px" data-fold="${f.id}" data-dropf="${f.id}" data-dragf="${f.id}" draggable="true" title="${esc(f.name)}"><span class="tr-c${ks.length?'':' none'}${op?' op':''}" data-tog="${f.id}" title="${op?'Replier':'Déplier'}"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span><i class="tr-i" style="--fc:${f.color}">${FOLD_SVG}</i><span class="tr-n">${esc(f.name)}</span><small>${this.total(f.id)||''}</small></div>`+(op?ks.map(k=>node(k,dep+1)).join(''):'')};
+    const sec=(team,title,add)=>{const roots=this.kids(null,team);return`<div class="tr-h"><span>${title}</span>${add?`<button class="lb" data-hm="${team?'newtfold':'newfold'}" title="Nouveau dossier">＋</button>`:''}</div>${roots.length?roots.map(f=>node(f,0)).join(''):`<div class="tr-empty">${team?'Aucun dossier d\'équipe':'Aucun dossier'}</div>`}`};
+    el.innerHTML=`<div class="tr-row${this.tree()&&!cur?' on':''}" data-fold="" data-dropf="" style="padding-left:6px"><span class="tr-c none"></span><span class="tr-n" style="font-weight:600">⌂ Tous les schémas</span><small>${this.list.length}</small></div>`
+      +sec(true,'Équipe',!!NET.me.shareFolders)+sec(false,'Mes dossiers',true)},
   trashCard(d){const days=Math.max(0,Math.ceil((d.purgeAt-Date.now())/864e5));
     return`<article class="hm-card hm-trash"><div class="hm-th">${d.thumb?`<img src="/api/trash/${d.id}/thumb" alt="" loading="lazy">`:`<div class="hm-ph">${BRAND_MARK}</div>`}<span class="hm-curb" style="background:${days<=3?'#ef4444':'#64748b'}">${days?'Effacé dans '+days+' j':'Effacé aujourd\'hui'}</span></div>
       <div class="hm-info"><b title="${esc(d.title)}">${esc(d.title)}</b><small>${d.pages} page(s) · ${d.elements} élément(s)</small><div class="hm-meta"><span>Supprimé ${ago(d.deletedAt)} par ${esc(d.deletedBy)}</span></div></div>
@@ -2220,7 +2277,7 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
       g.innerHTML=`<div class="hm-empty" style="padding:0 0 4px;text-align:left">Les schémas supprimés restent ici ${30} jours, avec leur historique, puis sont effacés automatiquement. Seules les personnes qui pouvaient gérer un schéma le voient dans la corbeille.</div>`+l.map(d=>this.trashCard(d)).join('')+(l.length?'':`<div class="hm-empty">${this.q?'Rien ne correspond dans la corbeille.':'La corbeille est vide.'}</div>`);return}
     const l=this.items();this.renderFolders();
     g.innerHTML=(NET.me.role==='viewer'||this.filter!=='all'||this.q||this.folder?'':`<article class="hm-card hm-new" data-hm="new" tabindex="0"><div class="hm-plus">+</div><b>Nouveau schéma</b><small>Vierge, modèle ou tutoriel</small></article>`)+l.map(d=>this.card(d)).join('')
-      +(l.length?'':`<div class="hm-empty">${this.q?'Aucun schéma ne correspond à « '+esc(this.q)+' ».':this.folder?'Ce dossier est vide : glissez-y des schémas, ou utilisez « Ranger dans un dossier… » dans le menu ⋯ d\'un schéma.':this.filter==='all'?(this.list.length?'Tous vos schémas sont rangés dans des dossiers.':'Aucun schéma pour l\'instant : créez le premier, ou commencez par le tutoriel.'):'Aucun schéma dans cette catégorie.'}</div>`)},
+      +(l.length?'':`<div class="hm-empty">${this.q?'Aucun schéma ne correspond à « '+esc(this.q)+' ».':this.folder?(this.kids(this.folder,(this.fold(this.folder)||{}).team).length?'Aucun schéma directement dans ce dossier : ouvrez un sous-dossier, ou glissez-y des schémas.':'Ce dossier est vide : glissez-y des schémas, ou utilisez « Ranger dans un dossier… » dans le menu ⋯ d\'un schéma.'):this.filter==='all'?(this.list.length?'Tous vos schémas sont rangés dans des dossiers.':'Aucun schéma pour l\'instant : créez le premier, ou commencez par le tutoriel.'):'Aucun schéma dans cette catégorie.'}</div>`)},
   open(id){this.hide();if(id!==NET.diag)NET.join(id)},
   menu(id,btn){const d=this.list.find(x=>x.id===id),m=$('#hmMenu'),r=btn.getBoundingClientRect(),ed=d.right==='edit'||d.right==='manage',mg=d.right==='manage';
     m.innerHTML=[['open','Ouvrir',1],['rename','Renommer',ed],['dup','Dupliquer',NET.me.role!=='viewer'],['follow',d.following?'Ne plus suivre':'Suivre',1],['move','Ranger dans un dossier…',1],['access','Accès…',mg],['shares','Liens de consultation…',mg],['del','Mettre à la corbeille',mg]].filter(x=>x[2]).map(([k,l])=>`<button data-ma="${k}" data-id="${id}"${k==='del'?' class="danger"':''}>${l}</button>`).join('');
@@ -2239,25 +2296,32 @@ $('#home').addEventListener('click',e=>{const t=e.target;
   const mo=t.closest('[data-more]');if(mo){e.stopPropagation();return HOME.menu(mo.dataset.more,mo)}
   const tr=t.closest('[data-trest],[data-tdel]');if(tr)return HOME.trashAct(tr);
   const fm=t.closest('[data-fmore]');if(fm){e.stopPropagation();return HOME.folderMenu(fm.dataset.fmore,fm)}
-  const fo=t.closest('[data-fold]');if(fo){HOME.folder=fo.dataset.fold||null;return HOME.renderGrid()}
+  const tg=t.closest('[data-tog]');if(tg){e.stopPropagation();const id=tg.dataset.tog;HOME.expanded.has(id)?HOME.expanded.delete(id):HOME.expanded.add(id);HOME.saveExp();return HOME.renderTree()}
+  const fo=t.closest('[data-fold]');if(fo)return HOME.go(fo.dataset.fold||null);
   const hf=t.closest('[data-hf]');if(hf){HOME.filter=hf.dataset.hf;return HOME.render()}
-  const hm=t.closest('[data-hm]');if(hm){const k=hm.dataset.hm;if(k==='new')return openTemplates();if(k==='import')return CMDX.import();if(k==='back')return HOME.hide();if(k==='newfold')return HOME.newFolder();if(k==='newtfold')return HOME.newFolder(null,true)}
+  const hm=t.closest('[data-hm]');if(hm){const k=hm.dataset.hm;if(k==='new')return openTemplates();if(k==='import')return CMDX.import();if(k==='back')return HOME.hide();if(k==='newfold')return HOME.newFolder();if(k==='newtfold')return HOME.newFolder(null,true);if(k==='newsub')return HOME.newFolder(null,false,HOME.folder);
+    if(k==='tree'){HOME.treeOpen=!HOME.treeOpen;localStorage.setItem('isomesh.tree',HOME.treeOpen?'1':'0');$('.hm-layout').classList.toggle('notree',!HOME.treeOpen);hm.classList.toggle('on',HOME.treeOpen);return HOME.renderTree()}}
   const op=t.closest('[data-open]');if(op&&!t.closest('[data-cmd]'))HOME.open(op.dataset.open)});
-$('#home').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.closest)return;const c=e.target.closest('[data-open]');if(c)return HOME.open(c.dataset.open);const f=e.target.closest('.hm-fold');if(f){if(f.dataset.hm)return HOME.newFolder(null,f.dataset.hm==='newtfold');HOME.folder=f.dataset.fold;HOME.renderGrid()}});
+$('#home').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.closest)return;const c=e.target.closest('[data-open]');if(c)return HOME.open(c.dataset.open);const f=e.target.closest('.hm-fold');if(f){if(f.dataset.hm==='newsub')return HOME.newFolder(null,false,HOME.folder);if(f.dataset.hm)return HOME.newFolder(null,f.dataset.hm==='newtfold');HOME.go(f.dataset.fold)}});
 $('#hmMenu').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(b)return HOME.act(b.dataset.ma,b.dataset.id);
   const f=e.target.closest('[data-fa]');if(f)return HOME.folderAct(f.dataset.fa,f.dataset.id,f);
+  const fp=e.target.closest('[data-fp]');if(fp&&!fp.disabled){$('#hmMenu').style.display='none';return HOME.setParent(fp.dataset.id,fp.dataset.fp||null)}
   const v=e.target.closest('[data-mv]');if(v&&!v.disabled){$('#hmMenu').style.display='none';return v.dataset.mv==='+'||v.dataset.mv==='+t'?HOME.newFolder(v.dataset.id,v.dataset.mv==='+t'):HOME.moveTo(v.dataset.id,v.dataset.mv||null)}});
 /* un schéma créé depuis un dossier y est rangé ; une copie rejoint le dossier de l'original */
 {const api=NET.api;NET.api=async function(u,m,b){const r=await api.call(this,u,m,b);try{
   const dup=m==='POST'&&String(u).match(/^\/api\/diagrams\/([\w-]+)\/duplicate$/),f=dup?HOME.fid({id:dup[1]}):(u==='/api/diagrams'&&m==='POST'&&HOME.isOpen()?HOME.folder:null),fo=HOME.fold(f);
   if(r&&r.id&&fo){if(fo.team){await api.call(this,'/api/team-folders/place','PUT',{diagram:r.id,folder:f});HOME.tplace[r.id]=f}else{HOME.place[r.id]=f;await api.call(this,'/api/folders','PUT',{folders:HOME.folders,place:HOME.place})}}}catch(e){}return r}}
 /* glisser une carte sur un dossier pour l'y ranger (ou sur « Tous les schémas » pour l'en sortir) */
-{let dragId=null;const h=$('#home');
-  h.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;dragId=c.dataset.drag;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/iso-diag',dragId)});
-  h.addEventListener('dragend',()=>{dragId=null;h.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop'))});
-  h.addEventListener('dragover',e=>{const t=dragId&&e.target.closest('[data-dropf]');if(!t)return;e.preventDefault();e.dataTransfer.dropEffect='move';h.querySelectorAll('.drop').forEach(x=>x!==t&&x.classList.remove('drop'));t.classList.add('drop')});
+{let dragId=null,dragF=null;const h=$('#home');
+  h.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target;if(!t)return;const ff=t.closest('[data-dragf]'),c=t.closest('[data-drag]');
+    if(ff&&!c){dragF=ff.dataset.dragf;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/iso-folder',dragF);ff.classList.add('dragging');return}
+    if(!c)return;dragId=c.dataset.drag;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/iso-diag',dragId)});
+  h.addEventListener('dragend',()=>{dragId=dragF=null;h.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop'))});
+  h.addEventListener('dragover',e=>{const t=(dragId||dragF)&&e.target.closest('[data-dropf]');if(!t||dragF&&t.dataset.dropf===dragF)return;e.preventDefault();e.dataTransfer.dropEffect='move';h.querySelectorAll('.drop').forEach(x=>x!==t&&x.classList.remove('drop'));t.classList.add('drop')});
   h.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-dropf]');if(t&&!t.contains(e.relatedTarget))t.classList.remove('drop')});
-  h.addEventListener('drop',e=>{const t=dragId&&e.target.closest('[data-dropf]');if(!t)return;e.preventDefault();const id=dragId,f=t.dataset.dropf||null;dragId=null;if(HOME.fid({id})!==f)HOME.moveTo(id,f);else HOME.renderGrid()})}
+  h.addEventListener('drop',e=>{const t=(dragId||dragF)&&e.target.closest('[data-dropf]');if(!t)return;e.preventDefault();const f=t.dataset.dropf||null;
+    if(dragF){const id=dragF;dragF=null;h.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));if(id!==f)HOME.setParent(id,f);return}
+    const id=dragId;dragId=null;if(HOME.fid({id})!==f)HOME.moveTo(id,f);else HOME.renderGrid()})}
 document.addEventListener('pointerdown',e=>{const m=$('#hmMenu');if(m.style.display==='block'&&!m.contains(e.target)&&!e.target.closest('[data-more],[data-fmore]'))m.style.display='none'});
 NET.openPicker=function(){HOME.show()};
 window.addEventListener('popstate',()=>{if(!NET.on||!NET.me||document.body.classList.contains('guest'))return;const m=location.hash.match(/d=([\w-]+)/);if(/accueil/.test(location.hash)){if(!HOME.isOpen())HOME.show()}else if(m){if(m[1]!==NET.diag)NET.join(m[1]);else if(HOME.isOpen())HOME.hide()}});

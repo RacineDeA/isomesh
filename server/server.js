@@ -53,7 +53,9 @@ const uid = (n = 9) => crypto.randomBytes(n).toString('base64url');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const ACC_ROLES = ['admin', 'member', 'viewer'];
 const accRole = u => ACC_ROLES.includes(u.role) ? u.role : (u.admin ? 'admin' : 'member');
-const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', color: u.color });
+/* droit de décider si un dossier est personnel ou d'équipe : toujours pour un administrateur, sur décision d'un administrateur pour un membre, jamais pour un lecteur */
+const canShareF = u => accRole(u) === 'admin' || (accRole(u) === 'member' && u.shareFolders === true);
+const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', shareFolders: canShareF(u), color: u.color });
 /* Droits sur un schéma : none < read < edit < manage (le plus élevé s'applique) */
 const RIGHTS = ['none', 'read', 'edit', 'manage'], rank = r => Math.max(0, RIGHTS.indexOf(r));
 function rightOn(u, meta) {
@@ -95,6 +97,14 @@ const mvIf = (a, b) => { if (fs.existsSync(a)) fs.renameSync(a, b); };
 const TEAMF_F = path.join(DATA, 'dossiers-equipe.json');
 const TEAMF = (() => { const t = readJSON(TEAMF_F, {}); return { folders: Array.isArray(t.folders) ? t.folders : [], place: t.place && typeof t.place === 'object' ? t.place : {} }; })();
 const saveTeamF = () => writeJSON(TEAMF_F, TEAMF);
+/* Arbre de dossiers : un parent invalide, une boucle ou plus de 8 niveaux ramènent le dossier à la racine */
+function fixTree(list) {
+  const by = new Map(list.map(f => [f.id, f]));
+  for (const f of list) if (!f.parent || !by.has(f.parent) || f.parent === f.id) f.parent = null;
+  for (const f of list) { const seen = new Set([f.id]); let c = f, d = 0; while (c.parent) { if (seen.has(c.parent) || ++d > 8) { f.parent = null; break; } seen.add(c.parent); c = by.get(c.parent); } }
+  return list;
+}
+const subtree = (list, id) => { const out = new Set([id]); let grew = true; while (grew) { grew = false; for (const f of list) if (f.parent && out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } } return out; };
 const cleanName = v => String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
 function purgeForever(id) { if (TEAMF.place[id]) { delete TEAMF.place[id]; saveTeamF(); } fs.rmSync(trashPath(id), { force: true }); fs.rmSync(trashVer(id), { recursive: true, force: true }); fs.rmSync(trashThumb(id), { force: true }); }
 function purgeTrash() {
@@ -466,7 +476,8 @@ async function handle(req, res) {
         if (u.id === me.id && body.role !== 'admin') return send(res, 400, { error: 'Vous ne pouvez pas retirer votre propre rôle administrateur' });
         u.role = body.role; delete u.admin;
       }
-      saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}`); return send(res, 200, publicUser(u));
+      if (body.shareFolders !== undefined) { if (typeof body.shareFolders !== 'boolean') return send(res, 400, { error: 'Valeur invalide' }); if (body.shareFolders) u.shareFolders = true; else delete u.shareFolders; }
+      saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}${body.shareFolders !== undefined ? ' · partage des dossiers ' + (body.shareFolders ? 'autorisé' : 'retiré') : ''}`); return send(res, 200, publicUser(u));
     }
   }
   if (p === '/api/icon-from-url' && m === 'POST') {
@@ -502,7 +513,7 @@ async function handle(req, res) {
   if (p === '/api/folders') {
     if (m === 'GET') {
       const tp = {}; for (const [d, f] of Object.entries(TEAMF.place)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 1) tp[d] = f; }
-      const tf = TEAMF.folders.map(f => ({ id: f.id, name: f.name, color: f.color, by: (users.find(u => u.id === f.by) || {}).name || '', canEdit: f.by === me.id || accRole(me) === 'admin' }));
+      const tf = TEAMF.folders.map(f => ({ id: f.id, name: f.name, color: f.color, parent: f.parent || null, by: (users.find(u => u.id === f.by) || {}).name || '', canEdit: f.by === me.id || accRole(me) === 'admin' }));
       return send(res, 200, { folders: me.folders || [], place: me.place || {}, team: { folders: tf, place: tp } });
     }
     if (m === 'PUT') {
@@ -511,8 +522,9 @@ async function handle(req, res) {
       for (const f of body.folders) {
         if (!f || !validId(f.id) || seen.has(f.id)) continue;
         const name = cleanName(f.name); if (!name) continue;
-        seen.add(f.id); folders.push({ id: f.id, name, color: COLORS.test(f.color || '') ? f.color : '#4f7cf7' });
+        seen.add(f.id); folders.push({ id: f.id, name, color: COLORS.test(f.color || '') ? f.color : '#4f7cf7', parent: validId(f.parent) ? f.parent : null });
       }
+      fixTree(folders);
       const place = {}, ents = Object.entries(body.place);
       if (ents.length > 5000) return send(res, 400, { error: 'Trop de schémas rangés' });
       for (const [d, f] of ents) if (validId(d) && seen.has(f) && (fs.existsSync(diagPath(d)) || fs.existsSync(trashPath(d)))) place[d] = f;
@@ -525,8 +537,10 @@ async function handle(req, res) {
     if (accRole(me) === 'viewer') return send(res, 403, { error: 'Compte en lecture seule' });
     if (TEAMF.folders.length >= 200) return send(res, 400, { error: '200 dossiers d\'équipe au maximum' });
     const name = cleanName(body.name); if (!name) return send(res, 400, { error: 'Nom de dossier vide' });
-    const f = { id: 't' + uid(9), name, color: /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#4f7cf7', by: me.id, created: Date.now() };
-    TEAMF.folders.push(f); saveTeamF(); audit(req, me, 'dossier.creation', name); return send(res, 201, { id: f.id });
+    /* un sous-dossier dans un dossier d'équipe existant reste permis aux membres ; un nouveau dossier d'équipe à la racine est une décision de partage */
+    if (!TEAMF.folders.some(x => x.id === body.parent) && !canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de créer des dossiers d\'équipe (à demander à un administrateur)' });
+    const f = { id: 't' + uid(9), name, color: /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#4f7cf7', parent: TEAMF.folders.some(x => x.id === body.parent) ? body.parent : null, by: me.id, created: Date.now() };
+    TEAMF.folders.push(f); fixTree(TEAMF.folders); saveTeamF(); audit(req, me, 'dossier.creation', name); return send(res, 201, { id: f.id });
   }
   if (p === '/api/team-folders/place' && m === 'PUT') {
     const d = body.diagram, f = body.folder; if (!validId(d)) return send(res, 400, { error: 'Schéma invalide' });
@@ -536,17 +550,51 @@ async function handle(req, res) {
     else { const tf = TEAMF.folders.find(x => x.id === f); if (!tf) return send(res, 404, { error: 'Dossier introuvable' }); TEAMF.place[d] = f; }
     saveTeamF(); return send(res, 200, { ok: true });
   }
-  mm = p.match(/^\/api\/team-folders\/([\w-]+)$/);
+  /* une branche personnelle devient un dossier d'équipe (avec ses sous-dossiers) */
+  mm = p.match(/^\/api\/folders\/([\w-]+)\/to-team$/);
+  if (mm && validId(mm[1]) && m === 'POST') {
+    if (!canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de partager des dossiers avec l\'équipe (à demander à un administrateur)' });
+    const mine = me.folders || [], root = mine.find(f => f.id === mm[1]); if (!root) return send(res, 404, { error: 'Dossier introuvable' });
+    const ids = subtree(mine, root.id); if (TEAMF.folders.length + ids.size > 200) return send(res, 400, { error: '200 dossiers d\'équipe au maximum' });
+    if (TEAMF.folders.some(f => ids.has(f.id))) return send(res, 409, { error: 'Dossier déjà partagé' });
+    const tp = TEAMF.folders.some(x => x.id === body.parent) ? body.parent : null;
+    for (const f of mine.filter(f => ids.has(f.id))) TEAMF.folders.push({ id: f.id, name: f.name, color: f.color, parent: f.id === root.id ? tp : f.parent, by: me.id, created: Date.now() });
+    let moved = 0, kept = 0; const place = me.place || {};
+    for (const [d, f] of Object.entries(place)) if (ids.has(f)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 2) { TEAMF.place[d] = f; moved++; } else kept++; delete place[d]; }
+    me.folders = mine.filter(f => !ids.has(f.id)); me.place = place; fixTree(TEAMF.folders); saveTeamF(); saveUsers();
+    audit(req, me, 'dossier.partage', `${root.name} (${ids.size} dossier(s), ${moved} schéma(s))`); return send(res, 200, { ok: true, folders: ids.size, moved, kept });
+  }
+  mm = p.match(/^\/api\/team-folders\/([\w-]+)(\/to-personal)?$/);
   if (mm && validId(mm[1])) {
     const f = TEAMF.folders.find(x => x.id === mm[1]); if (!f) return send(res, 404, { error: 'Dossier introuvable' });
     if (f.by !== me.id && accRole(me) !== 'admin') return send(res, 403, { error: 'Seul le créateur du dossier ou un administrateur peut le modifier' });
+    /* une branche d'équipe redevient personnelle : elle disparaît pour les autres */
+    if (mm[2] && m === 'POST') {
+      if (!canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de rendre des dossiers personnels (à demander à un administrateur)' });
+      const ids = subtree(TEAMF.folders, f.id), list = TEAMF.folders.filter(x => ids.has(x.id));
+      if (accRole(me) !== 'admin' && list.some(x => x.by !== me.id)) return send(res, 403, { error: 'Ce dossier contient des sous-dossiers créés par d\'autres : seul un administrateur peut le rendre personnel' });
+      const mine = me.folders || []; if (mine.length + list.length > 200) return send(res, 400, { error: '200 dossiers personnels au maximum' });
+      for (const x of list) mine.push({ id: x.id, name: x.name, color: x.color, parent: x.id === f.id ? null : x.parent });
+      const place = me.place || {}; let moved = 0;
+      for (const [d, fid] of Object.entries(TEAMF.place)) if (ids.has(fid)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 1) { place[d] = fid; moved++; } delete TEAMF.place[d]; }
+      TEAMF.folders = TEAMF.folders.filter(x => !ids.has(x.id)); me.folders = fixTree(mine); me.place = place; saveTeamF(); saveUsers();
+      audit(req, me, 'dossier.departage', `${f.name} (${ids.size} dossier(s))`); return send(res, 200, { ok: true, folders: ids.size, moved });
+    }
+    if (mm[2]) return send(res, 405, { error: 'Méthode non autorisée' });
     if (m === 'PATCH') {
       if (body.name !== undefined) { const n = cleanName(body.name); if (!n) return send(res, 400, { error: 'Nom de dossier vide' }); audit(req, me, 'dossier.renommage', `${f.name} → ${n}`); f.name = n; }
       if (/^#[0-9a-f]{6}$/i.test(body.color || '')) f.color = body.color;
+      if (body.parent !== undefined) {
+        const np = body.parent || null;
+        if (np && (!TEAMF.folders.some(x => x.id === np) || subtree(TEAMF.folders, f.id).has(np))) return send(res, 400, { error: 'Impossible de placer un dossier dans lui-même ou dans un de ses sous-dossiers' });
+        f.parent = np; fixTree(TEAMF.folders); if (f.parent !== np) return send(res, 400, { error: 'Arborescence trop profonde (8 niveaux maximum)' });
+      }
       saveTeamF(); return send(res, 200, { ok: true });
     }
     if (m === 'DELETE') {
-      TEAMF.folders = TEAMF.folders.filter(x => x !== f); for (const d in TEAMF.place) if (TEAMF.place[d] === f.id) delete TEAMF.place[d];
+      // sous-dossiers et schémas remontent d'un niveau
+      for (const x of TEAMF.folders) if (x.parent === f.id) x.parent = f.parent || null;
+      TEAMF.folders = TEAMF.folders.filter(x => x !== f); for (const d in TEAMF.place) if (TEAMF.place[d] === f.id) { if (f.parent) TEAMF.place[d] = f.parent; else delete TEAMF.place[d]; }
       saveTeamF(); audit(req, me, 'dossier.suppression', f.name); return send(res, 200, { ok: true });
     }
   }
