@@ -116,6 +116,7 @@ function purgeTrash() {
 }
 const verIndex = id => readJSON(path.join(verDir(id), 'index.json'), []);
 function snapshot(room, name, user) {
+  if (room.gone) return null; /* schéma mis à la corbeille : plus rien n'est écrit */
   const dir = verDir(room.id); fs.mkdirSync(dir, { recursive: true });
   const idx = verIndex(room.id); let t = Date.now(); while (idx.some(v => v.t === t)) t++;
   writeJSON(path.join(dir, t + '.json'), room.doc);
@@ -187,7 +188,7 @@ function openRoom(id) {
   delete meta.doc; loaded.set(id, room); return room;
 }
 function persist(room, now) {
-  clearTimeout(room.timer);
+  clearTimeout(room.timer); if (room.gone) return; /* sinon la dernière sauvegarde recréerait le schéma qu'on vient de mettre à la corbeille */
   const write = () => { room.timer = null; writeJSON(diagPath(room.id), { ...room.meta, doc: room.doc }); };
   if (now) write(); else room.timer = setTimeout(write, 800);
 }
@@ -709,7 +710,7 @@ async function handle(req, res) {
       const room = loaded.get(id), meta = room ? room.meta : readJSON(diagPath(id), {});
       if (right !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de supprimer ce schéma' });
       audit(req, me, 'schema.corbeille', titleOf(id));
-      if (room) { persist(room, true); for (const c of room.clients.values()) { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } loaded.delete(id); }
+      if (room) { persist(room, true); room.gone = true; for (const c of room.clients.values()) { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } loaded.delete(id); }
       const d = readJSON(diagPath(id), null); if (!d) return send(res, 404, { error: 'Schéma introuvable' });
       d.deleted = { at: Date.now(), by: me.id }; writeJSON(trashPath(id), d); fs.unlinkSync(diagPath(id));
       mvIf(verDir(id), trashVer(id)); mvIf(thumbPath(id), trashThumb(id)); return send(res, 200, { ok: true, trash: true });
@@ -840,7 +841,7 @@ function onUpgrade(req, sock) {
     if (!room.clients.delete(cid)) return;
     writeStats();
     others({ t: 'leave', cid });
-    if (!room.clients.size) { if (room.snapDirty) snapshot(room, '', null); persist(room, true); loaded.delete(room.id); }
+    if (!room.clients.size && !room.gone) { if (room.snapDirty) snapshot(room, '', null); persist(room, true); loaded.delete(room.id); }
   });
 }
 setInterval(() => { for (const room of loaded.values()) for (const c of room.clients.values()) { if (!c.ws.alive) { c.ws.sock.destroy(); continue; } c.ws.alive = false; c.ws.frame(9, Buffer.alloc(0)); } }, 30e3).unref();

@@ -1807,8 +1807,14 @@ function openDSL(text){const c=fmodal(`<h3>Schéma en texte (« diagram as code 
 CMDX.dsl=()=>openDSL();
 
 /* ---------- import d'un scan Nmap (nmap -oX) ---------- */
-function guessIcon(h){const o=norm(h.os),v=norm(h.vendor),ps=new Set(h.ports.map(p=>p.port)),has=(...a)=>a.some(x=>ps.has(x)),svc=h.ports.map(p=>norm(p.name+' '+p.product)).join(' '),all=o+' '+v+' '+svc;
-  if(/cisco|juniper|mikrotik|routeros|fortinet|aruba|zyxel|ubiquiti|edgeos/.test(all))return/switch|catalyst/.test(all)?'switch':'router';
+function guessIcon(h){const o=norm(h.os),v=norm(h.vendor),ps=new Set(h.ports.map(p=>p.port)),has=(...a)=>a.some(x=>ps.has(x)),svc=h.ports.map(p=>norm(p.name+' '+p.product)).join(' '),all=o+' '+v+' '+svc,
+    hn=norm(String(h.host||'').split('.')[0]),hw=re=>re.test(hn);
+  /* le nom d'hôte est souvent le meilleur indice (fw-…, sw-…, ap-…) ; puis l'OS, le constructeur et les ports */
+  if(hw(/^(fw|pfw|firewall|pare-?feu)\b|[-_](fw|firewall)\b/)||/pfsense|opnsense|fortigate|fortios|palo ?alto|pan-os|sophos|watchguard|stormshield|check ?point|cisco asa/.test(all))return'firewall';
+  if(hw(/^(ap|wap|borne|wifi|uap)\b|[-_](ap|wifi)\b/)||/unifi ap|uap|access point|point d.acces|airos/.test(all))return'wifi';
+  if(hw(/^(sw|switch|commutateur)\b|[-_]sw\b/)||/switch|catalyst|procurve|unifi switch|usw/.test(all))return'switch';
+  if(hw(/^(rt|gw|router|routeur|box|passerelle)\b/)||/routeros|edgeos|vyos|livebox|freebox|bbox/.test(all))return'router';
+  if(/cisco|juniper|mikrotik|fortinet|aruba|zyxel|ubiquiti/.test(all))return has(80,443,179,500,4500)?'router':'switch';
   if(/printer|jetdirect|ipp|imprim/.test(all)||has(9100,631,515))return'printer';
   if(/android|iphone|ios|ipad/.test(o))return'mobile';
   if(/esxi|proxmox|hyper-v|xenserver|vmware/.test(all))return'hypervisor';
@@ -1818,7 +1824,10 @@ function guessIcon(h){const o=norm(h.os),v=norm(h.vendor),ps=new Set(h.ports.map
   if(has(3306,5432,1433,1521,27017,9200))return'database';if(has(6379,11211))return'cache';
   if(has(25,587,993,143,110))return'mail';
   if(/synology|qnap|truenas|freenas|nas/.test(all))return'storage';
-  if(/windows/.test(o))return/server/.test(o)?'server':'desktop';
+  const mobileName=hw(/portable|laptop|macbook|notebook/);
+  if(/windows/.test(o))return/server/.test(o)?'server':mobileName?'laptop':'desktop';
+  if(/mac ?os|os x|darwin/.test(o)||/apple/.test(v))return mobileName?'laptop':'desktop';
+  if(mobileName)return'laptop';
   if(has(80,443,8080,8443,22))return'server';return/linux|unix|bsd/.test(o)?'server':'desktop'}
 function importNmap(xml){let doc=null;try{doc=new DOMParser().parseFromString(xml,'application/xml')}catch(e){}
   if(!doc||doc.querySelector('parsererror')||!doc.querySelector('nmaprun'))return toast('⚠️ Ce fichier n\'est pas un export XML Nmap (nmap -oX)');
@@ -1844,16 +1853,16 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
   for(const h of hosts){const ip=(h.info||{}).ip||'',v=String((h.info||{}).vlan||'').trim(),k=useVlan&&v?'v:'+v:ip&&sub24(ip)?'n:'+sub24(ip):'x';
     if(!groups.has(k))groups.set(k,{key:k,vlan:useVlan?v:'',cidr:'',hosts:[]});const g=groups.get(k);g.hosts.push(h);if(!g.cidr&&ip)g.cidr=sub24(ip)}
   const gl=[...groups.values()].sort((a,b)=>a.key==='x'?1:b.key==='x'?-1:(+a.vlan||0)-(+b.vlan||0)||(ip2n((a.cidr||'').split('/')[0])??0)-(ip2n((b.cidr||'').split('/')[0])??0));
-  const isGw=h=>['router','firewall'].includes(h.icon)||/\.(1|254)$/.test((h.info||{}).ip||''),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
+  const isGw=h=>['router','firewall'].includes(h.icon)||(/\.(1|254)$/.test((h.info||{}).ip||'')&&!['switch','wifi','printer','camera','desktop','laptop','mobile','storage','database','ad','sbc','hypervisor','mail'].includes(h.icon)),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
   const byKey=new Map(),multi=gl.length>1,PER_ROW=4;let cx=0,cy=0,rowH=0,col=0;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
   const switches=[];
-  gl.forEach((g,gi)=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0)),gw=gws[0]||null,rest=g.hosts.filter(h=>h!==gw);
+  gl.forEach((g,gi)=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0)),gw=gws[0]||null,realSw=g.hosts.find(h=>h!==gw&&h.icon==='switch'),rest=g.hosts.filter(h=>h!==gw&&h!==realSw);
     const cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(rest.length||1)))),rows=Math.max(1,Math.ceil(rest.length/cols)),w=cols*3+1,h=rows*3+4;
     if(col===PER_ROW){col=0;cx=0;cy+=rowH+3;rowH=0}
     const zx=cx,zy=cy,c=ZONE_COLORS[gi%ZONE_COLORS.length];
-    if(g.key!=='x')items.push(mkZone(zx,zy,w,h,{label:g.vlan?'VLAN '+g.vlan:'Réseau',cidr:g.cidr,color:c}));
+    if(g.key!=='x')items.push(mkZone(zx,zy,w,h,{label:g.vlan?'VLAN '+g.vlan:g.cidr?'Réseau '+g.cidr:'Réseau',cidr:g.cidr,color:c}));
     else items.push(mkZone(zx,zy,w,h,{label:'Sans adresse IP',color:'#64748b',dashed:true}));
-    const sw=mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);switches.push(sw);
+    const sw=realSw?mkNode('switch',zx+Math.floor(w/2),zy+1,realSw.o):mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);switches.push(sw);if(realSw)byKey.set(realSw,sw);
     rest.forEach((hh,i)=>{const n=mkNode(hh.icon,zx+1+(i%cols)*3,zy+4+Math.floor(i/cols)*3,hh.o);items.push(n);byKey.set(hh,n)});
     if(gw){const n=mkNode(gw.icon==='firewall'?'firewall':'router',zx-2,zy+1,gw.o);n.x=multi?zx+1:zx+Math.max(1,Math.floor(w/2)-3);n.y=zy+1;items.push(n);byKey.set(gw,n);link(sw,n);if(core)link(n,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'})}
     else if(core)link(sw,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'});
@@ -1861,7 +1870,7 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
   if(core){const xs=switches.map(n=>n.x);core.x=Math.round((Math.min(...xs)+Math.max(...xs))/2);core.y=Math.min(...switches.map(n=>n.y))-6;items.push(core)}
   // liens : colonne « Relié à » si elle désigne un équipement connu, sinon le switch de la zone
   const find=t=>{t=norm(String(t||'')).trim();if(!t)return null;for(const[h,n]of byKey)if(norm(n.label)===t||norm((n.info||{}).hostname||'')===t||(n.info||{}).ip===t)return n;return null};
-  for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
+  for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
   return{id:uid(),name,items}}
 /* depuis l'accueil (ou un schéma déjà rempli), un import crée un schéma neuf ; sinon il remplit la page vide en cours */
 function placeGenerated(pg,title){
