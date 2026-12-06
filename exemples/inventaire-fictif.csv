@@ -1,0 +1,20 @@
+Nom;Type;Hostname;IP;VLAN;OS;Rôle;Responsable;Statut;Relié à;Liaison;Notes
+FW-SIEGE;Pare-feu;fw-siege.labo.local;10.20.10.1;10;pfSense 2.7;Pare-feu et passerelle;Équipe infra;En service;;;Sortie Internet unique : à doubler
+DC01;Serveur;dc01.labo.local;10.20.10.10;10;Windows Server 2022;Active Directory, DNS;Équipe infra;En service;;;
+DC02;Serveur;dc02.labo.local;10.20.10.11;10;Windows Server 2022;Active Directory, DNS (secours);Équipe infra;En service;;;
+SRV-FICHIERS;Serveur;srv-fichiers.labo.local;10.20.10.20;10;Windows Server 2019;Partages réseau;Équipe infra;En service;;;
+SRV-WEB;Serveur;srv-web.labo.local;10.20.10.30;10;Debian 12;Intranet (nginx);Équipe infra;En service;;;
+SRV-BDD;Base de données;srv-bdd.labo.local;10.20.10.31;10;Ubuntu 22.04;PostgreSQL 15;Équipe infra;En service;;;
+NAS-01;Stockage;nas01.labo.local;10.20.10.40;10;Synology DSM 7;Sauvegardes;Équipe infra;En service;;;Copie hors site chaque nuit
+PC-COMPTA-01;Poste;pc-compta-01.labo.local;10.20.20.21;20;Windows 11;Comptabilité;Support;En service;;;
+PC-COMPTA-02;Poste;pc-compta-02.labo.local;10.20.20.22;20;Windows 11;Comptabilité;Support;En service;;;
+PC-RH-01;Poste;pc-rh-01.labo.local;10.20.20.31;20;Windows 11;Ressources humaines;Support;En service;;;
+PC-ACCUEIL;Poste;pc-accueil.labo.local;10.20.20.40;20;Windows 10;Accueil;Support;Maintenance;;;Fin de support Windows 10 : à migrer
+IMPRIMANTE-RDC;Imprimante;imprimante-rdc.labo.local;10.20.20.50;20;;Impression rez-de-chaussée;Support;En service;;;
+AP-RDC;Point d'accès;ap-rdc.labo.local;10.20.30.2;30;UniFi;Wi-Fi rez-de-chaussée;Équipe infra;En service;;;
+AP-ETAGE1;Point d'accès;ap-etage1.labo.local;10.20.30.3;30;UniFi;Wi-Fi 1er étage;Équipe infra;En service;;;
+PORTABLE-DEV-01;Portable;portable-dev-01.labo.local;10.20.30.41;30;Windows 11;Développement;Support;En service;AP-ETAGE1;wifi;
+PORTABLE-COMMERCIAL-01;Portable;portable-com-01.labo.local;10.20.30.42;30;macOS 14;Commercial;Support;En service;AP-RDC;wifi;
+SMARTPHONE-01;Smartphone;;10.20.30.60;30;Android 14;Téléphone de service;Support;En service;AP-RDC;wifi;
+CAMERA-ENTREE;Caméra;camera-entree.labo.local;10.20.40.10;40;;Vidéosurveillance entrée;Équipe infra;En service;;;VLAN isolé
+CAMERA-PARKING;Caméra;camera-parking.labo.local;10.20.40.11;40;;Vidéosurveillance parking;Équipe infra;En service;;;VLAN isolé

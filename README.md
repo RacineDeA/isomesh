@@ -30,7 +30,7 @@
 | 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
 | 🗺 **Vue ISO ou 2D** | Chaque page s'affiche en isométrique ou à plat (plan réseau classique), d'un clic sur **ISO / 2D** ou avec la touche `D`. |
 | 📁 **Dossiers et corbeille** | Arborescence de dossiers et sous-dossiers (panneau affichable au choix), personnels ou d'équipe, convertibles à tout moment par les comptes autorisés, rangement par glisser-déposer. Un schéma supprimé reste 30 jours dans la corbeille, restaurable en un clic. |
-| 🛰 **Plan généré automatiquement** | Importez un scan **Nmap** ou un inventaire **CSV** : zones par VLAN ou sous-réseau, switchs, passerelles et liaisons sont déduits. |
+| 🛰 **Plan généré automatiquement** | Importez un scan **Nmap** ou un inventaire **CSV** : zones par VLAN ou sous-réseau, switchs, passerelles et liaisons sont déduits. Pour essayer : [inventaire CSV](exemples/inventaire-fictif.csv) et [scan Nmap](exemples/scan-nmap-fictif.xml) fictifs. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
 | 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
 | 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |
@@ -260,7 +260,7 @@ app/            → l'application web : index.html (HTML + CSS + JS, aucun frame
 server/         → server.js, serveur Node.js sans dépendance : API, WebSocket (RFC 6455), comptes, versions, audit
 installation/   → installeurs en une ligne (macOS/Linux, Windows), lanceurs double-clic, serveur Linux HTTPS
 bin/            → lanceur npx
-exemples/       → schéma de démonstration et tutoriel
+exemples/       → schéma de démonstration, tutoriel, inventaire CSV et scan Nmap fictifs à importer
 docs/           → sécurité, identité graphique, GIFs et bannière du README
 Dockerfile, docker-compose.yml → image Docker (amd64 + arm64)
 ```
