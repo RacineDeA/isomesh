@@ -1034,8 +1034,8 @@ function onUpgrade(req, sock) {
   const acc = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`);
   const ws = new WS(sock), cid = uid(6);
-  const client = { cid, ws, user, right, cur: null, sel: [], page: null };
-  const peerInfo = c => ({ cid: c.cid, uid: c.user.id, name: c.user.name, color: c.user.color, cur: c.cur, sel: c.sel, page: c.page, view: c.view });
+  const client = { cid, ws, user, right, cur: null, sel: [], page: null, drag: null };
+  const peerInfo = c => ({ cid: c.cid, uid: c.user.id, name: c.user.name, color: c.user.color, cur: c.cur, sel: c.sel, page: c.page, view: c.view, drag: c.drag || null });
   const others = (msg) => { const s = JSON.stringify(msg); for (const c of room.clients.values()) if (c !== client) c.ws.send(s); };
   room.clients.set(cid, client); writeStats();
   ws.send(JSON.stringify({ t: 'init', cid, right, following: isFollower(room.meta, user.id), doc: room.doc, seq: room.seq, you: publicUser(user), peers: [...room.clients.values()].filter(c => c !== client).map(peerInfo) }));
@@ -1062,6 +1062,9 @@ function onUpgrade(req, sock) {
       client.sel = Array.isArray(msg.sel) ? msg.sel.slice(0, 200).map(String) : [];
       client.page = typeof msg.page === 'string' ? msg.page : null;
       client.view = Array.isArray(msg.view) ? msg.view.slice(0, 3).map(Number) : null;
+      // Déplacement en cours (décalage en cases) : aperçu en direct chez les autres, réservé aux éditeurs
+      const dg = Array.isArray(msg.drag) && msg.drag.length === 2 ? msg.drag.map(Number) : null;
+      client.drag = dg && rank(client.right) >= 2 && dg.every(Number.isFinite) ? dg.map(v => Math.max(-10000, Math.min(10000, Math.round(v)))) : null;
       others({ t: 'presence', ...peerInfo(client) });
     }
   });

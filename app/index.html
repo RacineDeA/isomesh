@@ -102,6 +102,7 @@ footer{grid-area:pages;display:flex;align-items:center;gap:4px;padding:0 8px;bac
 .ptab .x{opacity:.5}.ptab .x:hover{opacity:1}
 #right .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #right .ph b{font-size:14px}
+#peerEdit:empty{display:none}#peerEdit{display:flex;flex-direction:column;gap:4px;margin:-4px 0 12px;padding:7px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:12px}#peerEdit div{display:flex;align-items:center;gap:7px}#peerEdit i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent);flex:none}
 .kind{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .f{display:block;margin-bottom:11px}
 .f>span{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px}
@@ -120,6 +121,8 @@ footer{grid-area:pages;display:flex;align-items:center;gap:4px;padding:0 8px;bac
 .btn.danger{color:#ef4444}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
 .stats div{background:var(--panel2);border-radius:8px;padding:8px}.stats b{display:block;font-size:18px}.stats span{font-size:11px;color:var(--muted)}
+.ptools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin:0 0 12px}.ptools .mini{display:flex;align-items:center;gap:6px;padding:5px 7px;text-align:left;font-size:11.5px;min-width:0;color:var(--text)}.ptools .mini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptools .chk{grid-column:1/-1}.ptools .chk b{font-weight:600}.ptools .chk b.err{color:#dc2626}.ptools .chk b.warn{color:#d97706}body.dark .ptools .chk b.err{color:#f87171}body.dark .ptools .chk b.warn{color:#fbbf24}.ptools .chk.ok{color:#16a34a}body.dark .ptools .chk.ok{color:#4ade80}
+.ptools svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tips{font-size:12px;color:var(--muted)}.tips ul{padding-left:16px;margin:6px 0}.tips li{margin-bottom:5px}
 kbd{font:11px ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--text)}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:100}
@@ -155,6 +158,8 @@ input.mfa-in{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em
 .imp-cmd{display:block;white-space:normal;font:11px/1.6 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin:4px 0}
 .pw-row{display:flex;gap:6px;align-items:center}.pw-row input{flex:1;min-width:0}
 #gComments .pin{transform:scale(var(--pin,1))}
+/* titres de zone : taille minimale à l'écran quand on dézoome (plafonnée par zone) */
+#gZones .zt{transform:scale(min(var(--zt,1),var(--zc,1)))}
 .tm-sw{position:relative;display:inline-block;width:34px;height:19px;cursor:pointer}.tm-sw input{opacity:0;width:0;height:0;position:absolute}.tm-sw span{position:absolute;inset:0;border-radius:10px;background:var(--line);transition:.15s}.tm-sw span::after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.15s}.tm-sw input:checked+span{background:#22c55e}.tm-sw input:checked+span::after{left:17px}.tm-sw input:focus-visible+span{outline:2px solid var(--accent,#3b82f6);outline-offset:2px}
 @media (max-width:640px){.tm-lv,.tm-roles{grid-template-columns:1fr}}
 .card.xwide{width:min(1150px,95vw);max-height:90vh}.card.wide{width:580px}
@@ -663,10 +668,11 @@ function sampleDoc(){
     db1=N('database',8,-1,'PostgreSQL','Primaire'),db2=N('database',8,1,'PostgreSQL','Réplica',{color:'#a78bfa'}),cache=N('cache',6,3,'Redis','Cache sessions'),
     sup=N('monitoring',9,4,'Supervision','Zabbix',{desc:'Supervision de toute l\'infra\nAlertes par mail'});
   users.desc='Accès public au site via HTTPS';
+  const rk=N('rack',1,4,'Baie A','Salle serveur · 42U',{info:{rackU:42}}),R=(n,u)=>n.info={...(n.info||{}),rack:rk.id,ru:u};R(fw2,40);R(lb,38);R(w1,30);R(w2,27);R(db1,20);R(db2,17);
   const p1={id:uid(),name:'Infra web 3-tiers',items:[
     mkZone(-1,-2,4,5,{label:'DMZ',color:'#f97316'}),mkZone(5,-3,5,8,{label:'LAN Serveurs',color:'#22c55e'}),
     mkText(-8,-3,{text:'Architecture web 3-tiers',size:26}),
-    users,net,fw,lb,w1,w2,fw2,a1,a2,db1,db2,cache,sup,
+    users,net,fw,lb,w1,w2,fw2,a1,a2,db1,db2,cache,sup,rk,
     C(users,net,{...M('wan'),label:'HTTPS',arrow:'both'}),C(net,fw,{...M('fibre'),bw:'1 Gb/s',arrow:'both',desc:'Lien opérateur FTTO'}),C(fw,lb,{...M('ethernet'),bw:'10 Gb/s'}),
     C(lb,w1,{...M('ethernet'),route:'yx'}),C(lb,w2,{...M('ethernet'),route:'yx'}),
     C(w1,fw2,M('ethernet')),C(w2,fw2,M('ethernet')),C(fw2,a1,M('ethernet')),C(fw2,a2,M('ethernet')),C(a1,db1,{...M('ethernet'),label:'SQL 5432'}),C(a2,db1,{...M('ethernet'),route:'direct'}),
@@ -677,7 +683,34 @@ function sampleDoc(){
     hq,r1,cl,r2_,br,lp,ap,ant,C(hq,r1,{...M('ethernet'),arrow:'both'}),C(r1,r2_,{...M('vpn'),route:'direct',label:'IPsec',arrow:'both',desc:'Tunnel site-à-site AES-256'}),
     C(r1,cl,{...M('fibre'),route:'yx',bw:'1 Gb/s',arrow:'both'}),C(cl,r2_,{...M('fibre'),bw:'500 Mb/s',arrow:'both'}),C(r2_,br,{...M('ethernet'),arrow:'both'}),
     C(ap,lp,{...M('wifi'),arrow:'both',label:'Wi-Fi 6'}),C(r2_,ap,{...M('ethernet'),arrow:'none'}),C(ant,r2_,{...M('cell'),label:'Secours 4G',flow:false,arrow:'none',route:'yx'})]};
-  return{v:1,title:'Projet — Infrastructure',pages:[p1,p2],customIcons:[]};
+  const wiki=`# Runbook — Infra web 3-tiers
+
+> Les noms entre doubles crochets renvoient vers les équipements du schéma.
+
+## Contacts
+- Astreinte réseau : poste 4400 (24 h/24)
+- Astreinte système : poste 4410
+- Exploitation applicative : heures ouvrées
+
+## Accès
+- Entrée : [[Pare-feu]] puis [[Load balancer]]
+- Supervision : [[Supervision]]
+- Matériel : [[Baie A]] (Outils › Vue baies)
+
+## Redémarrage d'un serveur web
+1. Prévenir l'astreinte réseau et ouvrir un ticket de changement.
+2. Retirer [[Web 01]] du pool sur [[Load balancer]] et vérifier que [[Web 02]] absorbe la charge.
+3. Redémarrer, puis vérifier \`systemctl status nginx\`.
+4. Réintégrer le nœud au pool, puis répéter pour [[Web 02]].
+
+## Base de données
+- Avant toute intervention sur [[PostgreSQL]], contrôler le retard de réplication.
+
+## Checklist mensuelle
+- [ ] Vérifier les sauvegardes
+- [ ] Appliquer les mises à jour de sécurité
+`;
+  return{v:1,title:'Projet — Infrastructure',pages:[p1,p2],customIcons:[],wiki};
 }
 function blankDoc(){return{v:1,title:'Nouveau schéma',pages:[{id:uid(),name:'Page 1',items:[]}],customIcons:[]}}
 
@@ -716,8 +749,8 @@ function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>W(p
 function zoneSVG(z){const a0=z.x-.5,a1=z.x+z.w-.5,b0=z.y-.5,b1=z.y+z.h-.5,c=z.color||'#4f7cf7';
   const zf=`fill="${rgba(c,z.opacity??.14)}" stroke="${c}" stroke-width="2" stroke-linejoin="round"${z.dashed?' stroke-dasharray="8 6"':''}`;
   let s=`<g data-id="${z.id}" data-kind="zone">`;if(FLAT()){const[x0,y0]=W(a0,b0),[x1,y1]=W(a1,b1);s+=`<rect x="${x0}" y="${y0}" width="${r2(x1-x0)}" height="${r2(y1-y0)}" rx="14" ${zf}/>`}else s+=`<polygon points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" ${zf}/>`;
-  if(z.label&&FLAT()){const[x,y]=W(a0,b0);s+=`<text x="${r2(x+12)}" y="${r2(y+22)}" font-size="14" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".4">${esc(z.label)}${z.cidr?`<tspan font-weight="500" fill-opacity=".75"> · ${esc(z.cidr)}</tspan>`:''}</text>`}
-  else if(z.label){const[x,y]=W(a0+.2,b1-.22);s+=`<g transform="matrix(${K},${Q},${-K},${Q},${x},${y})"><text font-size="15" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".5">${esc(z.label)}</text></g>`}
+  if(z.label&&FLAT()){const[x,y]=W(a0,b0),[x1,y1]=W(a1,b1),zc=r2(Math.max(1,Math.min(3,(x1-x-24)/(measure(z.label+(z.cidr?' · '+z.cidr:''),'800 14px')+8),(y1-y)*.45/14)));s+=`<g transform="translate(${r2(x+12)},${r2(y+8)})"><text class="zt" style="--zc:${zc}" y="14" font-size="14" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".4">${esc(z.label)}${z.cidr?`<tspan font-weight="500" fill-opacity=".75"> · ${esc(z.cidr)}</tspan>`:''}</text></g>`}
+  else if(z.label){const[x,y]=W(a0+.2,b1-.22),zc=r2(Math.max(1,Math.min(3,(z.w-.5)*U/(measure(z.label,'800 15px')+z.label.length*.5),(z.h-.3)*U*.5/15)));s+=`<g transform="matrix(${K},${Q},${-K},${Q},${x},${y})"><text class="zt" style="--zc:${zc}" font-size="15" font-weight="800" fill="${S.theme==='dark'?sh(c,.35):sh(c,-.35)}" font-family="${FF}" letter-spacing=".5">${esc(z.label)}</text></g>`}
   return s+'</g>'}
 function textSVG(t){const[x,y]=W(t.x,t.y),fs=t.size||16,col=t.color||T().text,lines=String(t.text||'').split('\n'),lh=fs*1.25,y0=-(lines.length-1)*lh/2,fw=t.bold?700:400;
   const w=Math.max(...lines.map(l=>measure(l,fw+' '+fs+'px')),10);
@@ -736,7 +769,9 @@ function rackSpot(gx,gy){const its=items(),pos=id=>{const n=its.find(i=>i.id===i
   for(const c of its)if(c.kind==='conn'){const a=c.from.id?pos(c.from.id):[c.from.x,c.from.y],b=c.to.id?pos(c.to.id):[c.to.x,c.to.y];if(a&&b&&a[0]!=null&&b[0]!=null)pts.push([(a[0]+b[0])/2,(a[1]+b[1])/2])}
   const ok=(x,y)=>pts.every(([px,py])=>Math.abs(px-x)>=2||Math.abs(py-y)>=2);gx=Math.round(gx);gy=Math.round(gy);
   for(let r=0;r<30;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)if(Math.max(Math.abs(dx),Math.abs(dy))===r&&ok(gx+dx,gy+dy))return[gx+dx,gy+dy];return[gx,gy]}
-function labelBox(n,ex=0){if(n.showLabel===false)return null;const l1=fmt(n,n.label),l2=fmt(n,n.sub);if(!l1&&!l2)return null;
+/* LOD : vue dézoomée → la 2e ligne (IP, sous-titre) est masquée pour alléger le plan */
+let LOD=false;
+function labelBox(n,ex=0){if(n.showLabel===false)return null;const l1=fmt(n,n.label),l2=LOD&&l1?'':fmt(n,n.sub);if(!l1&&!l2)return null;
   const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=W(n.x,n.y),fl=FLAT(),top=r2(Y-ic.h*s-4),lh=fl?0:(n.labelH??16)+ex,st=STATUS[(n.info||{}).status],ds=st?12:0,dl=n.link?14:0;
   const w=Math.max(l1?measure(l1,'600 12px'):0,l2?measure(l2,'400 10.5px'):0)+18+ds+dl,h=l1&&l2?36:22,by=fl?r2(Y+34*s+8+h+ex):r2(top-lh);
   return{l1,l2,ic,s,X,Y,fl,top,lh,st,ds,dl,w,h,by,x0:r2(X-w/2),pv:(n.info||{}).provider}}
@@ -775,7 +810,7 @@ function renderSel(){const acc=T().acc;let u='',o='';
     else if(it.kind==='zone'){const a0=it.x-.5,a1=it.x+it.w-.5,b0=it.y-.5,b1=it.y+it.h-.5,[hx,hy]=W(a1,b1);
       o+=`<polygon class="noev" points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/><circle data-handle="resize" data-id="${it.id}" cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:nwse-resize"/>`}
     else if(it.kind==='text'){const el=L.texts.querySelector(`[data-id="${it.id}"]`);if(el){const b=el.getBBox();o+=`<rect class="noev" x="${r2(b.x-4)}" y="${r2(b.y-4)}" width="${r2(b.width+8)}" height="${r2(b.height+8)}" rx="4" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/>`}}}
-  L.under.innerHTML=u;L.over.innerHTML=o;$('#gPeers').innerHTML=NET.peersSel();NET.presence()}
+  L.under.innerHTML=u;L.over.innerHTML=o;$('#gPeers').innerHTML=NET.peersSel();renderPeerEdit();NET.presence()}
 function diamond(x,y,fill,st){return`<polygon points="${PS([W(x-.5,y-.5),W(x+.5,y-.5),W(x+.5,y+.5),W(x-.5,y+.5)])}" fill="${fill}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>`}
 function renderGhost(){const acc=T().acc,h=S.hover,d=S.drag;let g='';
   if(d&&d.type==='connect'&&h){const s=endOf(d.from);if(s){const pts=[[s.x,s.y]];if(s.x!==h[0]&&s.y!==h[1])pts.push([h[0],s.y]);pts.push(h);g+=`<polyline points="${PS(pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-width="2.5" stroke-dasharray="6 5"/>`}
@@ -788,7 +823,8 @@ function renderGhost(){const acc=T().acc,h=S.hover,d=S.drag;let g='';
 function nodeAt(t){const ns=items().filter(i=>i.kind==='node'&&i.x===t[0]&&i.y===t[1]);return ns[ns.length-1]||null}
 
 /* ---------- vue ---------- */
-function applyView(){const v=S.view;world.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);/* épingles de commentaire : gardent une taille lisible quand on dézoome */$('#gComments').style.setProperty('--pin',Math.min(2.6,Math.max(1,.85/v.k)).toFixed(2));
+function applyView(){const v=S.view;world.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);/* épingles de commentaire : gardent une taille lisible quand on dézoome */$('#gComments').style.setProperty('--pin',Math.min(2.6,Math.max(1,.85/v.k)).toFixed(2));L.zones.style.setProperty('--zt',Math.max(1,(FLAT()?12/14:12/15)/v.k).toFixed(3));
+  if(S.doc&&(v.k<.55)!==LOD){LOD=v.k<.55;render()}
   const r=svg.getBoundingClientRect(),gr=$('#gridrect');gr.setAttribute('x',-v.x/v.k-100);gr.setAttribute('y',-v.y/v.k-100);gr.setAttribute('width',r.width/v.k+200);gr.setAttribute('height',r.height/v.k+200);
   gr.style.display=S.grid?'':'none';$('#gridpath').setAttribute('stroke-width',Math.min(2,1/v.k));$('#gridpath').setAttribute('stroke',T().grid);
   svg.style.background=T().bg;$('#zl').textContent=Math.round(v.k*100)+'%';S.views[page().id]={...v};NET.renderCursors();if(typeof scheduleMinimap==='function')scheduleMinimap();NET.presence()}
@@ -937,7 +973,7 @@ svg.addEventListener('pointermove',e=>{if(NET.on)NET.pointer(toWorld(e));const t
   if(!d){if(ch)renderGhost();tipFor(e);return}
   if(d.type==='pan'){S.view.x=d.vx+e.clientX-d.sx;S.view.y=d.vy+e.clientY-d.sy;applyView()}
   else if(d.type==='move'){const dx=tile[0]-d.start[0],dy=tile[1]-d.start[1];if(!ch&&!d.moved)return;
-    for(const id in d.orig){const it=byId(id),o=d.orig[id];if(!it)continue;if(it.kind==='conn'){for(const k of['from','to'])if(!o[k].id)it[k]={x:o[k].x+dx,y:o[k].y+dy}}else{it.x=o.x+dx;it.y=o.y+dy}}d.moved=dx||dy||d.moved;render()}
+    for(const id in d.orig){const it=byId(id),o=d.orig[id];if(!it)continue;if(it.kind==='conn'){for(const k of['from','to'])if(!o[k].id)it[k]={x:o[k].x+dx,y:o[k].y+dy}}else{it.x=o.x+dx;it.y=o.y+dy}}d.moved=dx||dy||d.moved;d.off=[dx,dy];render()}
   else if(d.type==='resize'){const z=d.z;z.w=Math.max(1,tile[0]-z.x+1);z.h=Math.max(1,tile[1]-z.y+1);render()}
   else if(d.type==='marquee'){const m=$('#marquee'),x=Math.min(d.sx,e.clientX),y=Math.min(d.sy,e.clientY),w=Math.abs(e.clientX-d.sx),h=Math.abs(e.clientY-d.sy);
     Object.assign(m.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
@@ -965,16 +1001,21 @@ svg.addEventListener('drop',e=>{e.preventDefault();const t=toTile(e),id=e.dataTr
   if(id){addNode(id,t);return}
   const files=[...e.dataTransfer.files];const js=files.find(f=>/\.(json|csv|xml|txt)$/i.test(f.name));if(js)return openAny(js);
   const imgs=files.filter(f=>f.type.startsWith('image/'));if(imgs.length)importIcons(imgs,t)});
-function tipFor(e){const cm=e.target.closest&&e.target.closest('[data-kind="comment"]'),co=cm&&byId(cm.dataset.id);
+/* info-bulle : n'apparaît qu'après un court arrêt du pointeur sur le même élément (~350 ms), disparaît dès qu'on le quitte */
+const TIP={key:null,t:0,e:null,on:false};
+function tipFor(e){const el=e.target.closest&&e.target.closest('[data-kind]'),key=el?el.dataset.kind+':'+el.dataset.id:null;TIP.e={target:e.target,clientX:e.clientX,clientY:e.clientY};
+  if(key!==TIP.key){hideTip();TIP.key=key;if(key)TIP.t=setTimeout(()=>{TIP.t=0;TIP.on=true;tipShow(TIP.e)},350);return}
+  if(TIP.on)tipShow(e)}
+function tipShow(e){const cm=e.target.closest&&e.target.closest('[data-kind="comment"]'),co=cm&&byId(cm.dataset.id);
   if(co){const tp=$('#tip');tp.innerHTML=`<b>${esc(co.author&&co.author.name||'')}</b>${esc(co.text)}${(co.replies||[]).length?'\n+ '+co.replies.length+' réponse(s)':''}`;return Object.assign(tp.style,{display:'block',left:e.clientX+14+'px',top:e.clientY+14+'px'})}
   const ce=e.target.closest&&e.target.closest('[data-kind="conn"]'),c=ce&&byId(ce.dataset.id);
   if(c&&(c.media||c.desc||c.bw)){const s=endOf(c.from),t=endOf(c.to),nm=x=>x&&x.node?(x.node.label||iconOf(x.node.icon).name):'case',tp=$('#tip');
     tp.innerHTML=`<b>${esc(MEDIA[c.media]?MEDIA[c.media].name:'Liaison')}${c.bw?' — '+esc(c.bw):''}</b>${esc(nm(s))} ${c.arrow==='both'?'⇄':c.arrow==='start'?'←':'→'} ${esc(nm(t))}${c.label?'\n'+esc(c.label):''}${c.desc?'\n'+esc(c.desc):''}`;
     return Object.assign(tp.style,{display:'block',left:e.clientX+14+'px',top:e.clientY+14+'px'})}
   const el=e.target.closest&&e.target.closest('[data-kind="node"]');const n=el&&byId(el.dataset.id);
-  const html=n&&nodeTip(n);if(!html)return hideTip();const tp=$('#tip');tp.innerHTML=html;
+  const html=n&&nodeTip(n);if(!html)return $('#tip').style.display='none';const tp=$('#tip');tp.innerHTML=html;
   Object.assign(tp.style,{display:'block',left:e.clientX+14+'px',top:e.clientY+14+'px'})}
-function hideTip(){$('#tip').style.display='none'}
+function hideTip(){clearTimeout(TIP.t);TIP.t=0;TIP.key=null;TIP.on=false;$('#tip').style.display='none'}
 
 /* ---------- clavier ---------- */
 window.addEventListener('keydown',e=>{
@@ -1081,7 +1122,11 @@ function buildPanel(){const its=selItems();let h='';
       <div class="row2">${F('Taille',inRange('size',it.size||16,10,72,1))}${F('Orientation',inSel('orient',it.orient,[['a','Au sol ↘'],['b','Au sol ↗'],['flat','À plat (écran)']]))}</div>${inCk('bold',it.bold,'Gras')}${layerField(it)}${acts(lockBtn(it))}`}
     else if(it.kind==='comment')h=commentPanel(it)}
   const roFs=S.ro&&!(its.length===1&&its[0].kind==='comment')&&!(!its.length&&S.draft);
-  $('#props').innerHTML=`<fieldset class="fs"${roFs?' disabled':''}>${roFs&&its.length?'<p class="tips">🔒 Lecture seule</p>':''}${h}</fieldset>`}
+  $('#props').innerHTML=`<div id="peerEdit"></div><fieldset class="fs"${roFs?' disabled':''}>${roFs&&its.length?'<p class="tips">🔒 Lecture seule</p>':''}${h}</fieldset>`;renderPeerEdit()}
+/* bandeau « X modifie cet élément » : pairs qui ont sélectionné un objet affiché dans le panneau */
+function renderPeerEdit(){const el=$('#peerEdit');if(!el)return;let h='';if(NET.on&&S.sel.size){const pid=page().id,seen=new Set(),me=NET.me&&NET.me.id;
+  for(const p of NET.peers.values())if(p.page===pid&&p.uid!==me&&!seen.has(p.uid)&&(p.sel||[]).some(id=>S.sel.has(id))){seen.add(p.uid);h+=`<div style="--c:${p.color}"><i></i><span><b>${esc(p.name)}</b> ${S.sel.size>1?'modifie cette sélection':'modifie cet élément'}</span></div>`}}
+  if(el.innerHTML!==h)el.innerHTML=h}
 const props=$('#props');
 function valOf(el){if(el.type==='checkbox')return el.checked;if(el.dataset.num!==undefined){const v=parseFloat(el.value);return isNaN(v)?0:v}return el.value}
 function applyField(f,v){for(const it of selItems()){if(FIELD_HOOK[f]){FIELD_HOOK[f](it,v);continue}if(f==='color'||f==='layer'||S.sel.size===1){if((f==='w'||f==='h')&&it.kind==='zone')v=Math.max(1,Math.round(v));if(f.startsWith('info.')){it.info={...(it.info||{}),[f.slice(5)]:v};continue}it[f]=v}}}
@@ -1110,8 +1155,8 @@ async function saveFile(saveAs){const data=JSON.stringify(S.doc,null,1);
 function openFile(f){const r=new FileReader();r.onload=()=>{let d;try{d=normDoc(JSON.parse(r.result))}catch(e){return toast('⚠️ Fichier invalide')}
   if(NET.on)return NET.importDoc(d,f.name);loadDoc(d);S.fileHandle=null;toast('Ouvert : '+f.name)};r.readAsText(f)}
 $('#fOpen').addEventListener('change',e=>{if(e.target.files[0])openFile(e.target.files[0]);e.target.value=''});
-function exportSVG(bg,grid){const sel=S.sel;S.sel=new Set();renderSel();const g=$('#gContent'),bb=g.getBBox(),pad=40,x=r2(bb.x-pad),y=r2(bb.y-pad),w=Math.ceil(bb.width+pad*2),h=Math.ceil(bb.height+pad*2);
-  const op=g.style.opacity;g.style.opacity='';const body=new XMLSerializer().serializeToString(g);g.style.opacity=op;S.sel=sel;renderSel();
+function exportSVG(bg,grid){const sel=S.sel,lod=LOD;S.sel=new Set();if(lod){LOD=false;render()}renderSel();const g=$('#gContent'),bb=g.getBBox(),pad=40,x=r2(bb.x-pad),y=r2(bb.y-pad),w=Math.ceil(bb.width+pad*2),h=Math.ceil(bb.height+pad*2);
+  const op=g.style.opacity;g.style.opacity='';const body=new XMLSerializer().serializeToString(g);g.style.opacity=op;S.sel=sel;if(lod){LOD=true;render()}renderSel();
   const fill=bg==='white'?'#ffffff':bg==='theme'?T().bg:null;
   return{w,h,svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"><style>.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-32}}.pulse{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}</style><defs>${$('#defs').innerHTML.replace(/stroke-width="[\d.]+"/,'stroke-width="1"')}</defs>${fill?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`:''}${grid?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#gridpat)"/>`:''}${body}</svg>`}}
 function toPNG(scale,bg,grid){return new Promise((res,rej)=>{const{w,h,svg:s}=exportSVG(bg,grid),img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)})}
@@ -1225,7 +1270,7 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       S.doc=d;S.base=clone(d);this.peers=new Map(m.peers.map(p=>[p.cid,p]));this.status('ok');
       if(this.first){this.first=false;S.hist=[];S.fut=[];S.cur=0;S.sel.clear();refreshAll();requestAnimationFrame(fit)}else{refreshAll()}
       for(const p of this.pending)this.ws.send(JSON.stringify({t:'ops',id:p.id,ops:p.ops}));this.renderAvatars();this.presence(true);return}
-    if(m.t==='ops'){if(m.from===this.cid){this.pending=this.pending.filter(p=>p.id!==m.id);return}
+    if(m.t==='ops'){if(m.from===this.cid){this.pending=this.pending.filter(p=>p.id!==m.id);return}const pf=this.peers.get(m.from);if(pf)pf.drag=null;
       for(const d of[S.base,S.preview?S.preview.doc:S.doc]){applyOps(d,clone(m.ops));for(const p of this.pending)applyOps(d,clone(p.ops))}afterDocChange(m.ops);return}
     if(m.t==='presence'||m.t==='join'){const p=m.t==='join'?m.peer:m;const had=this.peers.has(p.cid);this.peers.set(p.cid,p);if(S.following===p.cid)applyFollow(p);if(!had){this.renderAvatars();toast(p.name+' a rejoint le schéma')}this.renderCursors();renderSel();return}
     if(m.t==='leave'){const p=this.peers.get(m.cid);this.peers.delete(m.cid);this.renderAvatars();this.renderCursors();renderSel();if(p&&![...this.peers.values()].some(x=>x.uid===p.uid))toast(p.name+' a quitté le schéma');return}
@@ -1234,15 +1279,23 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
     if(m.t==='denied'){this.pending=this.pending.filter(p=>p.id!==m.id);toast('🔒 '+m.msg);return}
     if(m.t==='deleted'){toast('Ce schéma a été supprimé');this.diag=null;this.leave();this.openPicker()}},
   send(ops){if(!this.diag)return;const p={id:this.cid+'.'+(++this.n),ops};this.pending.push(p);if(this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify({t:'ops',id:p.id,ops}))},
-  presence(now){if(!this.on||!this.ws||this.ws.readyState!==1)return;const go=()=>{this.lastP=Date.now();this.pT=null;this.ws&&this.ws.readyState===1&&this.ws.send(JSON.stringify({t:'presence',cur:this.cur,sel:[...S.sel],page:page().id,view:curView()}))};
+  presence(now){if(!this.on||!this.ws||this.ws.readyState!==1)return;const go=()=>{this.lastP=Date.now();this.pT=null;const d=S.drag,s=JSON.stringify({t:'presence',cur:this.cur,sel:[...S.sel],page:page().id,view:curView(),drag:d&&d.type==='move'&&d.moved&&d.off?d.off:null});if(s===this.lastS&&!now)return;this.lastS=s;this.ws&&this.ws.readyState===1&&this.ws.send(s)};
     if(now||Date.now()-this.lastP>60){clearTimeout(this.pT);go()}else if(!this.pT)this.pT=setTimeout(go,60)},
   pointer(w){this.cur=w?[r2(w[0]),r2(w[1])]:null;this.presence()},
   renderCursors(){if(!this.on)return;const v=S.view,pid=page()&&page().id;$('#cursors').innerHTML=[...this.peers.values()].filter(p=>p.cur&&p.page===pid).map(p=>
     `<div class="rc" style="--c:${p.color};transform:translate(${r2(p.cur[0]*v.k+v.x)}px,${r2(p.cur[1]*v.k+v.y)}px)"><svg viewBox="0 0 18 18"><path d="M1 1l6 16 2.5-6.5L16 8z" fill="${p.color}" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg><span>${esc(p.name)}</span></div>`).join('')},
-  peersSel(){if(!this.on)return'';const pid=page().id;let o='';for(const p of this.peers.values()){if(p.page!==pid)continue;for(const id of p.sel||[]){const it=byId(id);if(!it)continue;
-    if(it.kind==='node')o+=diamond(it.x,it.y,rgba(p.color,.12),p.color).replace('stroke-width="2"','stroke-width="2.5" stroke-dasharray="5 3"');
-    else if(it.kind==='zone')o+=`<polygon points="${PS([W(it.x-.5,it.y-.5),W(it.x+it.w-.5,it.y-.5),W(it.x+it.w-.5,it.y+it.h-.5),W(it.x-.5,it.y+it.h-.5)])}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+  peersSel(){if(!this.on)return'';const pid=page().id;let o='';for(const p of this.peers.values()){if(p.page!==pid)continue;const dg=Array.isArray(p.drag)&&(p.drag[0]||p.drag[1]),dx=dg?p.drag[0]:0,dy=dg?p.drag[1]:0;if(dg)o+=this.dragGhost(p,dx,dy);
+    for(const id of p.sel||[]){const it=byId(id);if(!it)continue;const mv=dg&&it.kind!=='conn'&&!it.locked?1:0,x=it.x+dx*mv,y=it.y+dy*mv;
+    if(it.kind==='node')o+=diamond(x,y,rgba(p.color,.12),p.color).replace('stroke-width="2"','stroke-width="2.5" stroke-dasharray="5 3"');
+    else if(it.kind==='zone')o+=`<polygon points="${PS([W(x-.5,y-.5),W(x+it.w-.5,y-.5),W(x+it.w-.5,y+it.h-.5),W(x-.5,y+it.h-.5)])}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
     else if(it.kind==='conn'){const g=connGeom(it);if(g)o+=`<polyline points="${PS(g.pts.map(q=>W(q[0],q[1])))}" fill="none" stroke="${p.color}" stroke-opacity=".45" stroke-width="${(it.width||2)+8}" stroke-linecap="round" stroke-linejoin="round"/>`}}}return o},
+  /* aperçu en direct d'un déplacement en cours chez un pair : copies translatées, sans toucher au document */
+  dragGhost(p,dx,dy){const sel=new Set(p.sel||[]),mv=new Map(),ok=it=>it&&it.kind!=='conn'&&it.kind!=='comment'&&!it.locked&&!layerLocked(it)&&visibleIt(it);
+    for(const id of sel){const it=byId(id);if(ok(it))mv.set(it.id,it)}
+    for(const z of[...mv.values()])if(z.kind==='zone'&&z.carry!==false)for(const it of items())if(!mv.has(it.id)&&ok(it)&&inZone(it,z))mv.set(it.id,it);
+    if(!mv.size)return'';const cs=[...mv.values()].map(it=>({...it,x:it.x+dx,y:it.y+dy})),nodes=cs.filter(i=>i.kind==='node').sort(depth);
+    const g=cs.filter(i=>i.kind==='zone').map(zoneSVG).join('')+cs.filter(i=>i.kind==='text').map(textSVG).join('')+nodes.map(n=>nodeSVG(n)).join('')+nodes.map(n=>labelSVG(n)).join('');
+    return`<g opacity=".55">${g.replace(/ data-(id|kind)="[^"]*"/g,'')}</g>`},
   renderAvatars(){if(!this.on)return;const seen=new Set(),ps=[...this.peers.values()].filter(p=>p.uid!==(this.me&&this.me.id)&&!seen.has(p.uid)&&seen.add(p.uid));
     $('#avatars').innerHTML=ps.map(p=>`<span class="av" style="--c:${p.color}" data-follow="${p.cid}" title="${esc(p.name)} — cliquer pour le rejoindre">${esc(initials(p.name))}</span>`).join('')
       +(this.me?`<span class="av me" style="--c:${this.me.color}" data-cmd="account" title="${esc(this.me.name)} (vous) — compte">${esc(initials(this.me.name))}</span>`:'')},
@@ -1470,8 +1523,11 @@ Object.assign(PANEL_ACTS,{
   openLink(b,its){followLink(its[0])},
   goTool(b){setTool(b.dataset.tool2)},
   goInv(b){openInventory(b.dataset.tab)}});
-function pageExtras(){const l=runChecks(),e=l.filter(x=>x.sev==='err').length,w=l.filter(x=>x.sev==='warn').length,cm=items().filter(c=>c.kind==='comment'&&!c.resolved).length;
-  return`<div class="acts" style="margin-top:0;border:0;padding-top:0"><button class="mini" data-act="goInv" data-tab="chk">${e+w?`⚠ ${e+w} point(s) à vérifier`:'✓ Contrôles OK'}</button><button class="mini" data-act="goInv" data-tab="ip">Plan IP</button><button class="mini" data-act="goTool" data-tool2="analyze">Analyse réseau</button>${cm?`<span class="chip">💬 ${cm} commentaire(s) ouvert(s)</span>`:''}</div>`}
+function pageExtras(){const l=runChecks(),cm=items().filter(c=>c.kind==='comment'&&!c.resolved).length,ic=k=>{const e=document.querySelector(k+' svg');return e?e.outerHTML:''};
+  /* état des contrôles : mêmes comptes que l'onglet Contrôles de l'inventaire ; icônes reprises du menu Outils */
+  const chk=l.length?['err','warn','info'].filter(s=>s==='err'||l.some(x=>x.sev===s)).map(s=>`<b class="${l.some(x=>x.sev===s)?s:''}">${chkCount(l,s)}</b>`).join(' · '):'✓ Contrôles OK';
+  const T=(a,k,t)=>`<button class="mini" ${a} title="${t}">${ic(k)}<span>${t}</span></button>`;
+  return`<div class="ptools"><button class="mini chk${l.length?'':' ok'}" data-act="goInv" data-tab="chk" title="Contrôles du schéma">${ic('[data-cmd="checks"]')}<span>${chk}</span></button>${T('data-cmd="inventory"','[data-cmd="inventory"]','Inventaire')}${T('data-act="goInv" data-tab="ip"','[data-cmd="inventory"]','Plan IP')}${T('data-cmd="racks"','[data-cmd="racks"]','Baies')}${T('data-cmd="docs"','[data-cmd="docs"]','Documentation')}${T('data-cmd="scenes"','[data-cmd="scenes"]','Scènes')}${T('data-act="goTool" data-tool2="analyze"','[data-tool="analyze"]','Analyse réseau')}</div>${cm?`<span class="chip">💬 ${cm} commentaire(s) ouvert(s)</span>`:''}`}
 
 /* ---------- liens & navigation ---------- */
 function linkField(it){const l=it.link||'',isUrl=l.startsWith('url:'),sel=isUrl?'url':l;
@@ -1561,7 +1617,7 @@ function runChecks(){const out=[],byIp=new Map();
     if(z&&z.vlan&&I.vlan&&String(z.vlan)!==String(I.vlan))out.push({sev:'warn',msg:`${nodeName(n)} : VLAN ${I.vlan} différent du VLAN ${z.vlan} de la zone « ${z.label} »`,id:n.id,p});
     if(I.status==='down')out.push({sev:'warn',msg:`${nodeName(n)} est marqué hors service`,id:n.id,p});
     if(!n.label&&!I.hostname)out.push({sev:'info',msg:`Élément sans nom (${iconOf(n.icon).name})`,id:n.id,p});
-    if(!p.items.some(c=>c.kind==='conn'&&(c.from.id===n.id||c.to.id===n.id)))out.push({sev:'info',msg:`${nodeName(n)} n'est relié à aucun élément`,id:n.id,p})}
+    if(n.icon!=='rack'&&!p.items.some(c=>c.kind==='conn'&&(c.from.id===n.id||c.to.id===n.id)))out.push({sev:'info',msg:`${nodeName(n)} n'est relié à aucun élément`,id:n.id,p})}
   for(const[ip,l]of byIp)if(l.length>1){const same=l.filter(x=>x.p===l[0].p);const names=new Set(l.map(x=>nodeName(x.n)));
     if(same.length>1||names.size>1)out.push({sev:same.length>1?'err':'warn',msg:`Adresse IP en double ${n2ip(ip)} : ${l.map(x=>nodeName(x.n)+(S.doc.pages.length>1?' ('+x.p.name+')':'')).join(', ')}`,id:l[0].n.id,p:l[0].p})}
   for(const p of S.doc.pages){const ids=new Set(p.items.map(i=>i.id)),zs=p.items.filter(z=>z.kind==='zone'&&z.cidr);
@@ -1614,8 +1670,9 @@ function ipPlanApp(){let h='';for(const{z,p,u}of zoneRows()){if(!u){h+=`<div cla
   const out=[];for(const{n,p}of allNodes())for(const s of ipsOf(n)){if(ip2n(s)==null)continue;const z=zoneOfNode(n,p);if(!z||!parseCidr(z.cidr))out.push({n,s})}
   if(out.length)h+=`<div class="ipz"><b>Adresses hors des zones déclarées</b><div class="iphosts">${out.map(({n,s})=>`<span class="chip" data-loc="${n.id}"><code>${esc(s)}</code> ${esc(nodeName(n))}</span>`).join('')}</div></div>`;
   return h||'<p class="tips" style="padding:10px">Aucune zone avec sous-réseau. Sélectionnez une zone et renseignez son <b>CIDR</b> (ex. 10.0.1.0/24) : vous obtiendrez le taux d\'occupation, la prochaine IP libre et la détection des conflits.</p>'}
-function checksApp(){const l=runChecks();if(!l.length)return'<p style="padding:14px">✅ Aucun problème détecté.</p>';const lbl={err:['erreur','erreurs'],warn:['avertissement','avertissements'],info:['remarque','remarques']};
-  return`<div style="margin-bottom:8px">${['err','warn','info'].map(s=>`<span class="chip"><i class="sev ${s}"></i>${(k=>k+' '+lbl[s][k>1?1:0])(l.filter(x=>x.sev===s).length)}</span>`).join('')}${l.some(x=>x.fix==='orphan')&&!S.ro?'<button class="mini" data-fix="orphans">Supprimer les connecteurs orphelins</button>':''}</div>
+const CHK_LBL={err:['erreur','erreurs'],warn:['avertissement','avertissements'],info:['remarque','remarques']},chkCount=(l,s)=>(k=>k+' '+CHK_LBL[s][k>1?1:0])(l.filter(x=>x.sev===s).length);
+function checksApp(){const l=runChecks();if(!l.length)return'<p style="padding:14px">✅ Aucun problème détecté.</p>';
+  return`<div style="margin-bottom:8px">${['err','warn','info'].map(s=>`<span class="chip"><i class="sev ${s}"></i>${chkCount(l,s)}</span>`).join('')}${l.some(x=>x.fix==='orphan')&&!S.ro?'<button class="mini" data-fix="orphans">Supprimer les connecteurs orphelins</button>':''}</div>
    <div class="invwrap">${l.map(c=>`<div class="issue"><i class="sev ${c.sev}"></i><span>${esc(c.msg)}</span><small>${esc(c.p.name)}</small>${c.id?`<button class="lb" data-loc="${c.id}" title="Voir">⌖</button>`:''}</div>`).join('')}</div>`}
 
 /* ---------- CSV ---------- */
@@ -2044,21 +2101,33 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
     if(!groups.has(k))groups.set(k,{key:k,vlan:useVlan?v:'',cidr:'',hosts:[]});const g=groups.get(k);g.hosts.push(h);if(!g.cidr&&ip)g.cidr=sub24(ip)}
   const gl=[...groups.values()].sort((a,b)=>a.key==='x'?1:b.key==='x'?-1:(+a.vlan||0)-(+b.vlan||0)||(ip2n((a.cidr||'').split('/')[0])??0)-(ip2n((b.cidr||'').split('/')[0])??0));
   const isGw=h=>['router','firewall'].includes(h.icon)||(/\.(1|254)$/.test((h.info||{}).ip||'')&&!['switch','wifi','printer','camera','desktop','laptop','mobile','storage','database','ad','sbc','hypervisor','mail'].includes(h.icon)),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
-  const byKey=new Map(),multi=gl.length>1,PER_ROW=Math.max(2,Math.ceil(Math.sqrt(gl.length))),GAP=multi?8:3,rowsY=[0];let cx=0,cy=0,rowH=0,col=0;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
-  const switches=[];
-  gl.forEach((g,gi)=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0)),gw=gws[0]||null,realSw=g.hosts.find(h=>h!==gw&&h.icon==='switch'),rest=g.hosts.filter(h=>h!==gw&&h!==realSw);
-    const cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(rest.length||1)))),rows=Math.max(1,Math.ceil(rest.length/cols)),w=cols*3+1,h=rows*3+4;
-    if(col===PER_ROW){col=0;cx=0;cy+=rowH+GAP;rowsY.push(cy);rowH=0}
-    const zx=cx,zy=cy,c=ZONE_COLORS[gi%ZONE_COLORS.length];
+  const byKey=new Map(),multi=gl.length>1,GAP=3;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
+  gl.forEach(g=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0));g.gw=gws[0]||null;g.realSw=g.hosts.find(h=>h!==g.gw&&h.icon==='switch');g.rest=g.hosts.filter(h=>h!==g.gw&&h!==g.realSw);
+    g.cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(g.rest.length||1))));g.w=g.cols*3+1;g.h=Math.max(1,Math.ceil(g.rest.length/g.cols))*3+4});
+  /* placement compact : on essaie des grilles et des bandes le long de la diagonale x=y (verticale à l'écran en isométrie), le cœur à chaque croisement d'allées,
+     les zones calées contre lui ; on garde ce qui se cadre le plus grand dans la zone de dessin, à liaisons courtes */
+  const vr=svg.getBoundingClientRect(),VW=vr.width>300?vr.width-70:1200,VH=vr.height>300?vr.height:760,N=gl.length;let L=null;
+  const tryCells=cells=>{const I=Math.max(...cells.map(c=>c[0]))+1,J=Math.max(...cells.map(c=>c[1]))+1,cw=Array(I).fill(0),rh=Array(J).fill(0);
+    cells.forEach(([i,j],k)=>{cw[i]=Math.max(cw[i],gl[k].w);rh[j]=Math.max(rh[j],gl[k].h)});const cx=[0],cy=[0];cw.forEach(w=>cx.push(cx[cx.length-1]+w+GAP));rh.forEach(h=>cy.push(cy[cy.length-1]+h+GAP));
+    for(let gi=I>1?0:-1;gi<Math.max(1,I-1);gi++)for(let gj=J>1?0:-1;gj<Math.max(1,J-1);gj++){if(gi<0&&gj<0)continue;
+      const kx=gi<0?Math.floor((cx[I]-GAP)/2):cx[gi+1]-2,ky=gj<0?Math.floor((cy[J]-GAP-1)/2):cy[gj+1]-2;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,d=0;
+      const rs=cells.map(([i,j],k)=>{const g=gl[k],zx=cx[i]+(i<=gi?cw[i]-g.w:0),zy=cy[j]+(j<=gj?rh[j]-g.h:0);x0=Math.min(x0,zx-zy-g.h);x1=Math.max(x1,zx+g.w-zy);y0=Math.min(y0,zx+zy);y1=Math.max(y1,zx+zy+g.w+g.h);return[zx,zy]});
+      /* cœur central (distance aux centres des zones), pénalité si une liaison fibre traverse une autre zone */
+      let cr=0;rs.forEach(([zx,zy],k)=>{const g=gl[k],ax=g.gw?zx+1:zx+Math.floor(g.w/2),ay=zy+1;d+=Math.hypot(zx+g.w/2-kx,zy+g.h/2-ky);
+        if(rs.some(([ox,oy],o)=>o!==k&&[.2,.4,.6,.8].some(t=>{const px=ax+(kx-ax)*t,py=ay+(ky-ay)*t;return px>ox&&px<ox+gl[o].w&&py>oy&&py<oy+gl[o].h})))cr++});
+      const sc=Math.min(VW/((x1-x0)*HW+160),VH/((y1-y0)*HH+250))/(1+.01*(d/N+2*cr));if(!L||sc>L.sc)L={sc,rs,kx,ky}}};
+  if(N===1)L={rs:[[0,0]]};else for(let n=1;n<=Math.min(N,12);n++){tryCells(gl.map((g,k)=>[k%n,Math.floor(k/n)]));
+    for(const z of[0,1]){const band=[];for(let s=0;band.length<N;s++)for(let i=0;i<=s&&band.length<N;i++)if(z?2*i-s>=0&&2*i-s<=n-1:Math.abs(2*i-s)<=n-1)band.push([i,s-i]);tryCells(band)}}
+  gl.forEach((g,gi)=>{const gw=g.gw,realSw=g.realSw,rest=g.rest,cols=g.cols,w=g.w,h=g.h,[zx,zy]=L.rs[gi],c=ZONE_COLORS[gi%ZONE_COLORS.length];
     if(g.key!=='x')items.push(mkZone(zx,zy,w,h,{label:g.vlan?'VLAN '+g.vlan:g.cidr?'Réseau '+g.cidr:'Réseau',cidr:g.cidr,color:c}));
     else items.push(mkZone(zx,zy,w,h,{label:'Sans adresse IP',color:'#64748b',dashed:true}));
-    const sw=realSw?mkNode('switch',zx+Math.floor(w/2),zy+1,realSw.o):mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);switches.push(sw);if(realSw)byKey.set(realSw,sw);
+    const sw=realSw?mkNode('switch',zx+Math.floor(w/2),zy+1,realSw.o):mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);if(realSw)byKey.set(realSw,sw);
     rest.forEach((hh,i)=>{const n=mkNode(hh.icon,zx+1+(i%cols)*3,zy+4+Math.floor(i/cols)*3,hh.o);items.push(n);byKey.set(hh,n)});
     if(gw){const n=mkNode(gw.icon==='firewall'?'firewall':'router',zx-2,zy+1,gw.o);n.x=multi?zx+1:zx+Math.max(1,Math.floor(w/2)-3);n.y=zy+1;items.push(n);byKey.set(gw,n);link(sw,n);if(core)link(n,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'direct'})}
     else if(core)link(sw,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'direct'});
-    g.sw=sw;g.gw=gw;cx+=w+3;rowH=Math.max(rowH,h);col++});
-  /* cœur de réseau : dans l'allée entre la 1re et la 2e rangée de zones (ou au-dessus d'une rangée unique), au milieu */
-  if(core){const xs=switches.map(n=>n.x);core.x=Math.round((Math.min(...xs)+Math.max(...xs))/2);core.y=rowsY.length>1?rowsY[1]-Math.ceil(GAP/2):Math.min(...switches.map(n=>n.y))-5;items.push(core)}
+    g.sw=sw});
+  /* cœur de réseau : au croisement des allées centrales, liaisons fibre courtes vers chaque zone */
+  if(core){core.x=L.kx;core.y=L.ky;items.push(core)}
   // liens : colonne « Relié à » si elle désigne un équipement connu, sinon le switch de la zone
   const find=t=>{t=norm(String(t||'')).trim();if(!t)return null;for(const[h,n]of byKey)if(norm(n.label)===t||norm((n.info||{}).hostname||'')===t||(n.info||{}).ip===t)return n;return null};
   for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
