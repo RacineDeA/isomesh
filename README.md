@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="#-nouveautés-de-la-version-20"><img alt="Version 2.0" src="https://img.shields.io/badge/version-2.0-F59E0B?style=for-the-badge"></a>
   <a href="#-installation-en-30-secondes"><img alt="Installation" src="https://img.shields.io/badge/installation-30_secondes-22D3EE?style=for-the-badge"></a>
   <img alt="Zéro dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-0-4F6EF7?style=for-the-badge">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
@@ -19,6 +20,22 @@
 <p align="center">
   <img src="docs/gifs/hero.gif" alt="Accueil des projets, ouverture d'un schéma et navigation entre les pages" width="92%">
 </p>
+
+---
+
+## 🆕 Nouveautés de la version 2.0
+
+- 🛰 **Plan généré automatiquement** depuis un scan Nmap ou un inventaire CSV
+- 🗺 **Vue 2D à plat**, en plus de la vue isométrique
+- 📁 **Dossiers et sous-dossiers**, personnels ou d'équipe, et **dossiers réservés** visibles seulement de leurs membres
+- 👥 Page **« Équipe et droits »** pour gérer rôles et accès ; un nouveau schéma est privé par défaut
+- 🔑 **Double authentification** (TOTP et codes de secours), facultative ou exigée par l'administrateur
+- 📜 **Journal d'audit** plus lisible, **notifications** qui disent ce qui a changé
+- 🗑 **Corbeille** de 30 jours
+- 📘 **[Guide complet en PDF](docs/Guide-Isomesh.pdf)** (59 pages)
+- 🧹 Une trentaine de corrections après un test complet sur une ESN fictive
+
+Déjà installé ? Voir [Mettre à jour](#-mettre-à-jour) : vos comptes et vos schémas sont conservés.
 
 ---
 
@@ -101,7 +118,7 @@ Vos comptes et schémas sont **toujours conservés** : seul le code de l'app est
 | 🪟 Windows | menu Démarrer › Isomesh › **Mettre à jour Isomesh** (ou relancer la commande PowerShell) |
 | 🍎 🐧 macOS · Linux | `isomesh update` |
 | 🐳 Docker | `docker pull ghcr.io/racinedea/isomesh`, puis `docker rm -f isomesh` et relancer la commande `docker run` ci-dessus : les données sont dans le volume `isomesh-data`.<br>Avec Compose (depuis ce dépôt) : `git pull && docker compose up -d --build` |
-| 🌍 Serveur en ligne | relancer le script `serveur-linux.sh` (voir ci-dessous) |
+| 🌍 Serveur en ligne | dans le dossier cloné : `git pull`, puis `sudo bash installation/serveur-linux.sh votre-domaine` (voir ci-dessous) |
 | 📦 Sans rien installer | remplacer les fichiers **au même endroit** : les schémas sont dans le navigateur, liés à l'emplacement de `app/index.html`. Par précaution, exportez-les avant (Fichier › Exporter). |
 
 <details>
