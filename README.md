@@ -29,7 +29,7 @@
 | 🧊 **Isométrique et vivant** | Près de 70 icônes 3D (réseau, serveurs, cloud, sécurité, Kubernetes…), zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés. |
 | 👥 **Collaboratif en temps réel** | Curseurs nommés des collègues, sélections partagées, mode « suivre », avatars, notifications, commentaires. |
 | 🗺 **Vue ISO ou 2D** | Chaque page s'affiche en isométrique ou à plat (plan réseau classique), d'un clic sur **ISO / 2D** ou avec la touche `D`. |
-| 📁 **Dossiers et corbeille** | Arborescence de dossiers et sous-dossiers (panneau affichable au choix), personnels ou d'équipe, convertibles à tout moment par les comptes autorisés, rangement par glisser-déposer. Un schéma supprimé reste 30 jours dans la corbeille, restaurable en un clic. |
+| 📁 **Dossiers et corbeille** | Arborescence de dossiers et sous-dossiers (panneau affichable au choix), personnels ou d'équipe, convertibles à tout moment par les comptes autorisés, rangement par glisser-déposer. **Dossiers réservés** (un par client, par exemple) : visibles seulement de leurs membres, qui ont leurs droits sur tout ce qui est rangé dedans. Un schéma supprimé reste 30 jours dans la corbeille, restaurable en un clic. |
 | 🛰 **Plan généré automatiquement** | Importez un scan **Nmap** ou un inventaire **CSV** : zones par VLAN ou sous-réseau, switchs, passerelles et liaisons sont déduits. Pour essayer : [inventaire CSV](exemples/inventaire-fictif.csv) et [scan Nmap](exemples/scan-nmap-fictif.xml) fictifs. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
 | 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
@@ -206,6 +206,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 <summary><b>Collaboration et partage</b></summary>
 
 - Comptes individuels, rôles **admin / membre / lecteur**, droits par schéma (lecture, modification, gestion)
+- **Dossiers réservés** : un dossier d'équipe peut avoir ses propres membres (lecture, modification, gestion) ; lui, ses sous-dossiers et ses schémas sont invisibles des autres comptes, idéal pour gérer plusieurs parcs clients sur un même serveur
 - Édition simultanée : curseurs, sélections, avatars, mode « suivre », commentaires épinglés, notifications
 - Page d'accueil des projets : aperçus automatiques, recherche, filtres, favoris
 - Historique des versions : instantanés automatiques, versions nommées, aperçu et restauration
@@ -238,6 +239,32 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 
 ---
 
+## 📥 Importer un inventaire CSV
+
+Partez du **[modèle vide](exemples/modele-inventaire.csv)** (les colonnes, rien d'autre), ou de l'[exemple rempli](exemples/inventaire-fictif.csv) pour voir le résultat. Le fichier s'ouvre dans Excel ; enregistrez-le en **CSV UTF-8** (séparateur `;`, `,` ou tabulation, détecté tout seul). Depuis l'accueil, **Importer › Inventaire CSV** crée un schéma complet.
+
+Une ligne = un équipement. Seule une des trois premières colonnes d'identité est **obligatoire** ; les autres sont **conseillées** pour un plan complet, et toutes sont facultatives.
+
+| Colonne | | Ce qu'elle apporte | Valeurs reconnues |
+|---|---|---|---|
+| `Nom` | obligatoire* | Le libellé affiché sous l'icône | texte libre |
+| `Hostname` | obligatoire* | Nom DNS, repris dans la fiche | `dc01.domaine.local`… |
+| `IP` | obligatoire* | Range l'équipement dans son sous-réseau et nourrit le plan d'adressage | `10.0.10.20` |
+| `Type` | conseillée | Choisit l'icône (sinon : serveur) | `Pare-feu`, `Routeur`, `Switch`, `Point d'accès`, `Serveur`, `Machine virtuelle`, `Hyperviseur`, `Stockage`, `Base de données`, `Contrôleur de domaine`, `Poste`, `Portable`, `Imprimante`, `Smartphone`, `Tablette`, `Téléphone IP`, `Caméra`, `Box`, `Onduleur`, `Baie`… (nom d'une icône de la bibliothèque) |
+| `VLAN` | conseillée | Une zone par VLAN, avec son switch ; sans VLAN, une zone par sous-réseau /24 | `10`, `20`… |
+| `OS` | conseillée | Fiche technique | `Windows Server 2022`, `Debian 12`… |
+| `Rôle` | conseillée | Fiche technique | `Active Directory, DNS`… |
+| `Modèle` | facultative | Fiche technique (modèle, n° de série) | texte libre |
+| `Responsable` | facultative | Fiche technique | une équipe ou une personne |
+| `Statut` | facultative | Pastille de couleur | `En service`, `Dégradé`, `Hors service`, `Maintenance`, `Planifié` |
+| `Relié à` | facultative | Relie l'équipement à un autre au lieu du switch de sa zone | le `Nom`, le `Hostname` ou l'`IP` d'une autre ligne |
+| `Liaison` | facultative | Type du lien | `ethernet`, `fibre`, `wifi`, `4g`/`5g`, `vpn`, `wan`, `serie` |
+| `Notes` | facultative | Description affichée au survol | texte libre |
+
+\* au moins une des trois. Les noms de colonnes ne tiennent pas compte des majuscules ni des accents, et quelques synonymes sont acceptés (`Adresse IP`, `Système`, `Uplink`, `Câble`…). **Toute autre colonne** devient un champ personnalisé de la fiche (par exemple `Numéro d'inventaire` ou `Garantie`).
+
+---
+
 ## 🔐 Sécurité
 
 Isomesh est pensé pour être exposé sur Internet par une petite équipe :
@@ -260,7 +287,7 @@ app/            → l'application web : index.html (HTML + CSS + JS, aucun frame
 server/         → server.js, serveur Node.js sans dépendance : API, WebSocket (RFC 6455), comptes, versions, audit
 installation/   → installeurs en une ligne (macOS/Linux, Windows), lanceurs double-clic, serveur Linux HTTPS
 bin/            → lanceur npx
-exemples/       → schéma de démonstration, tutoriel, inventaire CSV et scan Nmap fictifs à importer
+exemples/       → schéma de démonstration, tutoriel, modèle d'inventaire CSV, inventaire et scan Nmap fictifs à importer
 docs/           → sécurité, identité graphique, GIFs et bannière du README
 Dockerfile, docker-compose.yml → image Docker (amd64 + arm64)
 ```

@@ -61,7 +61,9 @@ const RIGHTS = ['none', 'read', 'edit', 'manage'], rank = r => Math.max(0, RIGHT
 function rightOn(u, meta) {
   const ar = accRole(u); if (ar === 'admin') return 'manage';
   let r = meta.createdBy === u.id ? 'manage' : 'none';
-  const a = meta.access || {}, ur = a.users && a.users[u.id], tr = a.team || 'none';
+  const a = meta.access || {}, ur = a.users && a.users[u.id], g = meta.id ? govOf(meta.id) : null;
+  /* schéma rangé dans un dossier réservé : seuls ses membres y ont accès (en plus du créateur et des accès individuels) */
+  const tr = g ? (g.members[u.id] || 'none') : (a.team || 'none');
   if (rank(ur) > rank(r)) r = ur; if (rank(tr) > rank(r)) r = tr;
   if (ar === 'viewer' && rank(r) > 1) r = 'read';
   return RIGHTS.includes(r) ? r : 'none';
@@ -105,6 +107,35 @@ function fixTree(list) {
   return list;
 }
 const subtree = (list, id) => { const out = new Set([id]); let grew = true; while (grew) { grew = false; for (const f of list) if (f.parent && out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } } return out; };
+/* Dossiers réservés (par exemple un dossier par client) : un dossier d'équipe qui a une liste de membres n'est visible que d'eux
+   (et des admins), sous-dossiers compris. Le dossier réservé le plus proche décide : ses membres ont sur les schémas rangés dedans
+   le droit indiqué (lecture, modification, gestion) et l'accès « équipe » de ces schémas ne s'applique plus. */
+const FOLDER_RIGHTS = ['read', 'edit', 'manage'];
+const isRestricted = f => !!(f && f.members && typeof f.members === 'object' && !Array.isArray(f.members));
+function govFolder(fid) {
+  if (!fid) return null; const by = new Map(TEAMF.folders.map(f => [f.id, f])); let f = by.get(fid), d = 0;
+  while (f && d++ < 12) { if (isRestricted(f)) return f; f = f.parent ? by.get(f.parent) : null; }
+  return null;
+}
+const govOf = diagId => Object.prototype.hasOwnProperty.call(TEAMF.place, diagId) ? govFolder(TEAMF.place[diagId]) : null;
+/* droit d'un compte dans un dossier réservé (null = dossier non réservé) */
+function folderRight(u, g) {
+  if (!g) return null; if (accRole(u) === 'admin') return 'manage';
+  const r = g.members[u.id]; if (!FOLDER_RIGHTS.includes(r)) return 'none';
+  return accRole(u) === 'viewer' ? 'read' : r;
+}
+/* peut renommer, déplacer, supprimer ce dossier d'équipe : un dossier réservé se gère avec « Gestion » ; son créateur garde la main sur un simple sous-dossier s'il peut encore y écrire */
+function canEditTeamF(u, f) {
+  if (accRole(u) === 'admin') return true; const g = govFolder(f.id), fr = folderRight(u, g);
+  return fr === 'manage' || (f.by === u.id && (!g || (g !== f && rank(fr) >= 2)));
+}
+const canSeeTeamF = (u, f) => { const g = govFolder(f.id); return !g || rank(folderRight(u, g)) >= 1; };
+/* peut ranger ou créer quelque chose dans ce dossier d'équipe (null = racine) */
+const canFillTeamF = (u, fid) => { const g = govFolder(fid); return !g || rank(folderRight(u, g)) >= 2; };
+/* un schéma qui entre dans un dossier réservé perd son accès « équipe » : il ne redevient pas visible de tous s'il en sort */
+function privatize(ids) {
+  for (const d of ids) { const mt = getMeta(d); if (mt && mt.access && mt.access.team && mt.access.team !== 'none') { mt.access = { ...mt.access, team: 'none' }; saveMeta(d, mt); } }
+}
 const cleanName = v => String(v || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
 function purgeForever(id) { if (TEAMF.place[id]) { delete TEAMF.place[id]; saveTeamF(); } fs.rmSync(trashPath(id), { force: true }); fs.rmSync(trashVer(id), { recursive: true, force: true }); fs.rmSync(trashThumb(id), { force: true }); }
 function purgeTrash() {
@@ -163,7 +194,7 @@ function listDiagrams(me) {
     const by = users.find(u => u.id === d.updatedBy), own = users.find(u => u.id === d.createdBy);
     const doc = room ? room.doc : (d.doc || {}), pgs = doc.pages || [];
     const users_ = room ? [...new Set([...room.clients.values()].map(c => c.user.name))] : [];
-    return { id, title: doc.title || 'Schéma', updated: d.updated, created: d.created, updatedBy: by ? by.name : '', owner: own ? own.name : '—', ownerColor: own ? own.color : '#64748b', mine: d.createdBy === me.id, right, team: (d.access && d.access.team) || 'none',
+    return { id, title: doc.title || 'Schéma', updated: d.updated, created: d.created, updatedBy: by ? by.name : '', owner: own ? own.name : '—', ownerColor: own ? own.color : '#64748b', mine: d.createdBy === me.id, right, team: (d.access && d.access.team) || 'none', space: (govOf(id) || {}).name || null,
       online: room ? room.clients.size : 0, onlineUsers: users_, following: isFollower(d, me.id), pages: pgs.length, elements: pgs.reduce((a, pg) => a + (pg.items || []).filter(i => i.kind === 'node').length, 0),
       scenes: (doc.scenes || []).length, thumb: fs.existsSync(thumbPath(id)) ? Math.round(fs.statSync(thumbPath(id)).mtimeMs) : 0 };
   }).filter(Boolean).sort((a, b) => b.updated - a.updated);
@@ -496,16 +527,25 @@ async function handle(req, res) {
   if (p === '/api/diagrams') {
     if (m === 'GET') return send(res, 200, listDiagrams(me));
     if (accRole(me) === 'viewer') return send(res, 403, { error: 'Votre compte est en lecture seule : création impossible' });
-    if (m === 'POST') { const t = String(body.title || 'Nouveau schéma').slice(0, 120), nid = createDiagram(me, t, body.doc); audit(req, me, 'schema.creation', t); return send(res, 201, { id: nid }); }
+    if (m === 'POST') {
+      const tf = body.folder ? TEAMF.folders.find(x => x.id === body.folder) : null;
+      if (body.folder && (!tf || !canSeeTeamF(me, tf))) return send(res, 404, { error: 'Dossier introuvable' });
+      if (tf && !canFillTeamF(me, tf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
+      const t = String(body.title || 'Nouveau schéma').slice(0, 120), nid = createDiagram(me, t, body.doc);
+      if (tf) { TEAMF.place[nid] = tf.id; saveTeamF(); if (govFolder(tf.id)) privatize([nid]); }
+      audit(req, me, 'schema.creation', t); return send(res, 201, { id: nid });
+    }
   }
   mm = p.match(/^\/api\/diagrams\/([\w-]+)\/access$/);
   if (mm && validId(mm[1])) {
     const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
     if (rightOn(me, meta) !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de gérer les accès de ce schéma' });
     const own = users.find(u => u.id === meta.createdBy);
-    if (m === 'GET') return send(res, 200, { owner: own ? { id: own.id, name: own.name } : null, team: (meta.access && meta.access.team) || 'none', users: (meta.access && meta.access.users) || {} });
+    const sp = govOf(id);
+    if (m === 'GET') return send(res, 200, { owner: own ? { id: own.id, name: own.name } : null, team: (meta.access && meta.access.team) || 'none', users: (meta.access && meta.access.users) || {}, space: sp ? sp.name : null });
     if (m === 'PUT') {
-      const team = ['none', 'read', 'edit'].includes(body.team) ? body.team : 'none', ul = {};
+      /* dans un dossier réservé, l'accès « équipe » reste à « aucun » : il ne doit pas reprendre effet si le schéma en sort */
+      const team = !sp && ['none', 'read', 'edit'].includes(body.team) ? body.team : 'none', ul = {};
       for (const [k, v] of Object.entries(body.users || {})) if (users.some(u => u.id === k) && ['read', 'edit', 'manage'].includes(v)) ul[k] = v;
       meta.access = { team, users: ul }; saveMeta(id, meta); refreshRights(); audit(req, me, 'acces.modification', `${titleOf(id)} — équipe : ${team}, ${Object.keys(ul).length} accès individuel(s)`); return send(res, 200, { ok: true });
     }
@@ -514,7 +554,12 @@ async function handle(req, res) {
   if (p === '/api/folders') {
     if (m === 'GET') {
       const tp = {}; for (const [d, f] of Object.entries(TEAMF.place)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 1) tp[d] = f; }
-      const tf = TEAMF.folders.map(f => ({ id: f.id, name: f.name, color: f.color, parent: f.parent || null, by: (users.find(u => u.id === f.by) || {}).name || '', canEdit: f.by === me.id || accRole(me) === 'admin' }));
+      const tf = TEAMF.folders.filter(f => canSeeTeamF(me, f)).map(f => {
+        const g = govFolder(f.id), fr = folderRight(me, g);
+        return { id: f.id, name: f.name, color: f.color, parent: f.parent || null, by: (users.find(u => u.id === f.by) || {}).name || '',
+          restricted: isRestricted(f), inherited: !!g && g !== f, right: fr, members: isRestricted(f) ? Object.keys(f.members).length : 0,
+          canEdit: canEditTeamF(me, f) };
+      });
       return send(res, 200, { folders: me.folders || [], place: me.place || {}, team: { folders: tf, place: tp } });
     }
     if (m === 'PUT') {
@@ -539,7 +584,10 @@ async function handle(req, res) {
     if (TEAMF.folders.length >= 200) return send(res, 400, { error: '200 dossiers d\'équipe au maximum' });
     const name = cleanName(body.name); if (!name) return send(res, 400, { error: 'Nom de dossier vide' });
     /* un sous-dossier dans un dossier d'équipe existant reste permis aux membres ; un nouveau dossier d'équipe à la racine est une décision de partage */
-    if (!TEAMF.folders.some(x => x.id === body.parent) && !canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de créer des dossiers d\'équipe (à demander à un administrateur)' });
+    const pf = TEAMF.folders.find(x => x.id === body.parent);
+    if (pf && !canSeeTeamF(me, pf)) return send(res, 404, { error: 'Dossier introuvable' });
+    if (pf && !canFillTeamF(me, pf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
+    if (!pf && !canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de créer des dossiers d\'équipe (à demander à un administrateur)' });
     const f = { id: 't' + uid(9), name, color: /^#[0-9a-f]{6}$/i.test(body.color || '') ? body.color : '#4f7cf7', parent: TEAMF.folders.some(x => x.id === body.parent) ? body.parent : null, by: me.id, created: Date.now() };
     TEAMF.folders.push(f); fixTree(TEAMF.folders); saveTeamF(); audit(req, me, 'dossier.creation', name); return send(res, 201, { id: f.id });
   }
@@ -547,9 +595,14 @@ async function handle(req, res) {
     const d = body.diagram, f = body.folder; if (!validId(d)) return send(res, 400, { error: 'Schéma invalide' });
     const mt = getMeta(d); if (!mt || rank(rightOn(me, mt)) < 1) return send(res, 404, { error: 'Schéma introuvable' });
     if (rank(rightOn(me, mt)) < 2) return send(res, 403, { error: 'Droit de modification requis pour ranger ce schéma dans un dossier d\'équipe' });
-    if (f === null || f === '') delete TEAMF.place[d];
-    else { const tf = TEAMF.folders.find(x => x.id === f); if (!tf) return send(res, 404, { error: 'Dossier introuvable' }); TEAMF.place[d] = f; }
-    saveTeamF(); return send(res, 200, { ok: true });
+    const cur = Object.prototype.hasOwnProperty.call(TEAMF.place, d) ? TEAMF.place[d] : null;
+    const tf = f ? TEAMF.folders.find(x => x.id === f) : null;
+    if (f && (!tf || !canSeeTeamF(me, tf))) return send(res, 404, { error: 'Dossier introuvable' });
+    /* sortir un schéma d'un dossier réservé, ou l'y faire entrer, demande le droit de modification dans ce dossier */
+    if (cur && !canFillTeamF(me, cur)) return send(res, 403, { error: 'Droit de modification requis dans le dossier où se trouve ce schéma' });
+    if (tf && !canFillTeamF(me, tf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
+    if (!tf) delete TEAMF.place[d]; else TEAMF.place[d] = tf.id;
+    saveTeamF(); if (tf && govFolder(tf.id)) privatize([d]); refreshRights(); return send(res, 200, { ok: true });
   }
   /* une branche personnelle devient un dossier d'équipe (avec ses sous-dossiers) */
   mm = p.match(/^\/api\/folders\/([\w-]+)\/to-team$/);
@@ -558,21 +611,58 @@ async function handle(req, res) {
     const mine = me.folders || [], root = mine.find(f => f.id === mm[1]); if (!root) return send(res, 404, { error: 'Dossier introuvable' });
     const ids = subtree(mine, root.id); if (TEAMF.folders.length + ids.size > 200) return send(res, 400, { error: '200 dossiers d\'équipe au maximum' });
     if (TEAMF.folders.some(f => ids.has(f.id))) return send(res, 409, { error: 'Dossier déjà partagé' });
-    const tp = TEAMF.folders.some(x => x.id === body.parent) ? body.parent : null;
+    const tpf = TEAMF.folders.find(x => x.id === body.parent), tp = tpf ? tpf.id : null;
+    if (tpf && !canSeeTeamF(me, tpf)) return send(res, 404, { error: 'Dossier introuvable' });
+    if (tpf && !canFillTeamF(me, tpf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
     for (const f of mine.filter(f => ids.has(f.id))) TEAMF.folders.push({ id: f.id, name: f.name, color: f.color, parent: f.id === root.id ? tp : f.parent, by: me.id, created: Date.now() });
     let moved = 0, kept = 0; const place = me.place || {};
     for (const [d, f] of Object.entries(place)) if (ids.has(f)) { const mt = getMeta(d); if (mt && rank(rightOn(me, mt)) >= 2) { TEAMF.place[d] = f; moved++; } else kept++; delete place[d]; }
     me.folders = mine.filter(f => !ids.has(f.id)); me.place = place; fixTree(TEAMF.folders); saveTeamF(); saveUsers();
+    if (tp && govFolder(tp)) { privatize(Object.keys(TEAMF.place).filter(d => ids.has(TEAMF.place[d]))); refreshRights(); }
     audit(req, me, 'dossier.partage', `${root.name} (${ids.size} dossier(s), ${moved} schéma(s))`); return send(res, 200, { ok: true, folders: ids.size, moved, kept });
+  }
+  /* membres d'un dossier réservé */
+  mm = p.match(/^\/api\/team-folders\/([\w-]+)\/members$/);
+  if (mm && validId(mm[1])) {
+    const f = TEAMF.folders.find(x => x.id === mm[1]); if (!f || !canSeeTeamF(me, f)) return send(res, 404, { error: 'Dossier introuvable' });
+    const isAdm = accRole(me) === 'admin', own = isRestricted(f) ? folderRight(me, f) : null, up = govFolder(f.parent);
+    /* rendre un dossier réservé est une décision de partage ; le gérer ensuite revient à ceux qui ont « Gestion » dessus */
+    const canRestrict = canShareF(me) && (isAdm || f.by === me.id || folderRight(me, up) === 'manage');
+    const canManage = isAdm || own === 'manage';
+    if (m === 'GET') {
+      if (!canManage && !canRestrict) return send(res, 403, { error: 'Vous ne pouvez pas gérer les accès de ce dossier' });
+      return send(res, 200, { restricted: isRestricted(f), members: isRestricted(f) ? f.members : {}, inherited: up ? up.name : null, canUnrestrict: isAdm || (canManage && canShareF(me)),
+        accounts: users.map(u => ({ id: u.id, name: u.name, username: u.username, role: accRole(u), color: u.color })) });
+    }
+    if (m === 'PUT') {
+      if (typeof body.restricted !== 'boolean') return send(res, 400, { error: 'Valeur invalide' });
+      if (!body.restricted) {
+        if (!isRestricted(f)) return send(res, 200, { ok: true });
+        if (!(isAdm || (canManage && canShareF(me)))) return send(res, 403, { error: 'Seul un administrateur, ou un gestionnaire du dossier autorisé à partager, peut lever la réservation' });
+        delete f.members; saveTeamF(); refreshRights(); audit(req, me, 'dossier.acces', `${f.name} : réservation levée`); return send(res, 200, { ok: true });
+      }
+      if (isRestricted(f) ? !canManage : !canRestrict) return send(res, 403, { error: 'Vous ne pouvez pas gérer les accès de ce dossier' });
+      if (!body.members || typeof body.members !== 'object' || Array.isArray(body.members)) return send(res, 400, { error: 'Membres invalides' });
+      const ents = Object.entries(body.members); if (ents.length > 500) return send(res, 400, { error: '500 membres au maximum' });
+      const mem = {};
+      for (const [k, v] of ents) { if (!FOLDER_RIGHTS.includes(v)) return send(res, 400, { error: 'Droit invalide' }); if (users.some(u => u.id === k)) mem[k] = v; }
+      if (!isAdm) mem[me.id] = 'manage'; /* on ne peut pas s'enfermer dehors */
+      const was = isRestricted(f); f.members = mem; saveTeamF();
+      if (!was) { const ids = subtree(TEAMF.folders, f.id); privatize(Object.keys(TEAMF.place).filter(d => ids.has(TEAMF.place[d]))); }
+      refreshRights(); audit(req, me, 'dossier.acces', `${f.name} : ${was ? 'membres modifiés' : 'dossier réservé'} (${Object.keys(mem).length} membre(s))`);
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 405, { error: 'Méthode non autorisée' });
   }
   mm = p.match(/^\/api\/team-folders\/([\w-]+)(\/to-personal)?$/);
   if (mm && validId(mm[1])) {
-    const f = TEAMF.folders.find(x => x.id === mm[1]); if (!f) return send(res, 404, { error: 'Dossier introuvable' });
-    if (f.by !== me.id && accRole(me) !== 'admin') return send(res, 403, { error: 'Seul le créateur du dossier ou un administrateur peut le modifier' });
+    const f = TEAMF.folders.find(x => x.id === mm[1]); if (!f || !canSeeTeamF(me, f)) return send(res, 404, { error: 'Dossier introuvable' });
+    if (!canEditTeamF(me, f)) return send(res, 403, { error: 'Seul le créateur du dossier, un gestionnaire du dossier ou un administrateur peut le modifier' });
     /* une branche d'équipe redevient personnelle : elle disparaît pour les autres */
     if (mm[2] && m === 'POST') {
       if (!canShareF(me)) return send(res, 403, { error: 'Votre compte n\'a pas le droit de rendre des dossiers personnels (à demander à un administrateur)' });
       const ids = subtree(TEAMF.folders, f.id), list = TEAMF.folders.filter(x => ids.has(x.id));
+      if (govFolder(f.id) || list.some(isRestricted)) return send(res, 400, { error: 'Un dossier réservé, ou rangé dans un dossier réservé, ne peut pas devenir personnel' });
       if (accRole(me) !== 'admin' && list.some(x => x.by !== me.id)) return send(res, 403, { error: 'Ce dossier contient des sous-dossiers créés par d\'autres : seul un administrateur peut le rendre personnel' });
       const mine = me.folders || []; if (mine.length + list.length > 200) return send(res, 400, { error: '200 dossiers personnels au maximum' });
       for (const x of list) mine.push({ id: x.id, name: x.name, color: x.color, parent: x.id === f.id ? null : x.parent });
@@ -588,7 +678,14 @@ async function handle(req, res) {
       if (body.parent !== undefined) {
         const np = body.parent || null;
         if (np && (!TEAMF.folders.some(x => x.id === np) || subtree(TEAMF.folders, f.id).has(np))) return send(res, 400, { error: 'Impossible de placer un dossier dans lui-même ou dans un de ses sous-dossiers' });
+        if (np && !canSeeTeamF(me, TEAMF.folders.find(x => x.id === np))) return send(res, 404, { error: 'Dossier introuvable' });
+        /* changer de dossier réservé change qui voit le contenu : il faut la gestion de l'ancien et la modification dans le nouveau */
+        const og = govFolder(f.parent), ng = govFolder(np);
+        if (og !== ng && og && og !== f && folderRight(me, og) !== 'manage') return send(res, 403, { error: 'Gestion du dossier réservé requise pour en sortir ce dossier' });
+        if (np && !canFillTeamF(me, np)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
         f.parent = np; fixTree(TEAMF.folders); if (f.parent !== np) return send(res, 400, { error: 'Arborescence trop profonde (8 niveaux maximum)' });
+        if (govFolder(f.id)) { const ids = subtree(TEAMF.folders, f.id); privatize(Object.keys(TEAMF.place).filter(d => ids.has(TEAMF.place[d]))); }
+        refreshRights();
       }
       saveTeamF(); return send(res, 200, { ok: true });
     }
@@ -655,6 +752,8 @@ async function handle(req, res) {
       const room = loaded.get(id), src = room ? room.doc : readJSON(diagPath(id), {}).doc;
       const nid = createDiagram(me, (src.title || 'Schéma') + ' (copie)', { ...JSON.parse(JSON.stringify(src)), title: (src.title || 'Schéma') + ' (copie)' });
       if (fs.existsSync(thumbPath(id))) fs.copyFileSync(thumbPath(id), thumbPath(nid)); audit(req, me, 'schema.duplication', src.title || id);
+      const sf = Object.prototype.hasOwnProperty.call(TEAMF.place, id) ? TEAMF.place[id] : null;
+      if (sf && canFillTeamF(me, sf)) { TEAMF.place[nid] = sf; saveTeamF(); if (govFolder(sf)) privatize([nid]); }
       return send(res, 201, { id: nid });
     }
   }
