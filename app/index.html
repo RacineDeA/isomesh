@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#f3f6fa;--panel:#fff;--panel2:#f8fafc;--line:#e3e8ef;--text:#1e293b;--muted:#64748b;--acc:#4f6ef7;--acc2:#eef2ff;--sh:0 6px 24px rgba(15,23,42,.10)}
-body.dark{--bg:#0e1420;--panel:#151c29;--panel2:#1b2433;--line:#263042;--text:#e2e8f0;--muted:#8b98ad;--acc:#7c93ff;--acc2:#1f2a44}
+body.dark{color-scheme:dark;--bg:#0e1420;--panel:#151c29;--panel2:#1b2433;--line:#263042;--text:#e2e8f0;--muted:#8b98ad;--acc:#7c93ff;--acc2:#1f2a44}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
 #app{display:grid;grid-template:"top top top" 52px "left stage right" 1fr "left pages right" 38px / 250px 1fr 280px;height:100vh}
@@ -16,7 +16,7 @@ header{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 12px;back
 .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;margin-right:8px}
 .logo svg{width:28px;height:28px}.logo .wm{font-size:16px;letter-spacing:-.3px}.logo .wm span{font-weight:300}.logo .wm b{font-weight:800}
 .brand{display:flex;align-items:center;gap:12px;margin:-4px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}.brand svg{width:40px;height:40px}.brand .wm{font-size:20px;letter-spacing:-.4px;line-height:1.1}.brand .wm span{font-weight:300}.brand .wm b{font-weight:800}.brand small{display:block;font-size:10px;letter-spacing:.2em;color:var(--muted);font-weight:600}
-#title{border:1px solid transparent;background:transparent;color:var(--text);font:600 14px inherit;padding:6px 8px;border-radius:6px;width:240px}
+#title{border:1px solid transparent;background:transparent;color:var(--text);font:600 14px inherit;padding:6px 8px;border-radius:6px;width:240px;min-width:120px;max-width:min(40vw,520px);text-overflow:ellipsis}
 #title:hover,#title:focus{border-color:var(--line);outline:none;background:var(--panel2)}
 .hm{position:relative}.hm-b .chev{width:14px;height:14px;opacity:.6;margin-left:-2px}.hm.open>.hm-b{background:var(--panel2)}
 .hm-p{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:250px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);z-index:60}
@@ -50,6 +50,7 @@ aside{background:var(--panel);overflow:auto}
 .tile .del{position:absolute;top:1px;right:3px;font-size:12px;color:var(--muted);display:none;cursor:pointer}
 .tile:hover .del{display:block}
 .mini{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px}
+.mini.danger{color:#dc2626;border-color:rgba(220,38,38,.4)}.mini.danger:hover{background:#dc2626;color:#fff;border-color:#dc2626}body.dark .mini.danger{color:#f87171}body.dark .mini.danger:hover{color:#fff}
 .mini:hover{border-color:var(--acc);color:var(--acc)}
 #stage{grid-area:stage;position:relative;overflow:hidden}
 #svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}
@@ -150,6 +151,10 @@ input.mfa-in{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em
 .mfa-ok{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer}
 .mfa-st{display:flex;align-items:baseline;gap:10px;padding:9px 12px;border-radius:8px;background:rgba(127,127,127,.1);border:1px solid var(--line)}.mfa-st.on{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.45)}.mfa-st.on b{color:#16a34a}.mfa-st small{color:var(--muted)}
 .tm-mfa{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px}.tm-mfa>span{font-size:22px}.tm-mfa>div{flex:1;min-width:0}.tm-mfa small{display:block;color:var(--muted)}.tm-mfa select{max-width:260px}.tm-warn{color:#d97706;font-weight:600}
+.acc-out td{opacity:.55}.acc-out td:last-child{opacity:1}
+.imp-cmd{display:block;white-space:normal;font:11px/1.6 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin:4px 0}
+.pw-row{display:flex;gap:6px;align-items:center}.pw-row input{flex:1;min-width:0}
+#gComments .pin{transform:scale(var(--pin,1))}
 .tm-sw{position:relative;display:inline-block;width:34px;height:19px;cursor:pointer}.tm-sw input{opacity:0;width:0;height:0;position:absolute}.tm-sw span{position:absolute;inset:0;border-radius:10px;background:var(--line);transition:.15s}.tm-sw span::after{content:'';position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.15s}.tm-sw input:checked+span{background:#22c55e}.tm-sw input:checked+span::after{left:17px}.tm-sw input:focus-visible+span{outline:2px solid var(--accent,#3b82f6);outline-offset:2px}
 @media (max-width:640px){.tm-lv,.tm-roles{grid-template-columns:1fr}}
 .card.xwide{width:min(1150px,95vw);max-height:90vh}.card.wide{width:580px}
@@ -174,6 +179,9 @@ details.sec .f input,details.sec .f select,details.sec .f textarea{background:va
 .invbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .invbar input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;min-width:260px}
 .invwrap{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:9px}
+#invBody{min-height:min(74vh,720px);display:flex;flex-direction:column}#invBody #invTable{flex:1}
+table.inv td>small{white-space:nowrap;display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis}table.inv input{text-overflow:ellipsis}table.inv select{padding-right:18px;min-width:122px}
+.chip .sev{width:9px;height:9px;min-width:9px;padding:0;margin-right:6px;vertical-align:-1px;border-radius:50%}
 table.inv{width:100%;border-collapse:collapse;font-size:12px}
 table.inv th{position:sticky;top:0;z-index:1;background:var(--panel);text-align:left;padding:7px 5px;border-bottom:2px solid var(--line);font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap}
 table.inv td{padding:1px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -252,7 +260,7 @@ body.ro [data-ladd],body.ro .lyr [data-ld],body.ro .lyr [data-lm]{display:none}
 /* ---- présentation ---- */
 body.present #vignette{display:block}#vignette{display:none;position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 50% 45%,transparent 50%,rgba(3,6,14,.6) 100%)}
 body.present #gFocus{filter:drop-shadow(0 0 16px rgba(124,147,255,.5)) drop-shadow(0 0 3px rgba(34,211,238,.35))}
-body.present #zoombar{opacity:.25;transition:opacity .2s}body.present #zoombar:hover{opacity:1}
+body.present #zoombar{opacity:.25;transition:opacity .2s}body.present.scenes #zoombar{display:none}body.present #zoombar:hover{opacity:1}
 body.present #exitPresent{opacity:.35;transition:opacity .2s}body.present #exitPresent:hover{opacity:1}
 #fade{position:fixed;inset:0;background:#05080f;opacity:0;pointer-events:none;z-index:60;transition:opacity .28s ease}#fade.on{opacity:1}
 #cover{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;color:#fff;
@@ -386,6 +394,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
       <div class="hm-p">
         <button class="ib mi" data-cmd="share"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Copier le lien du schéma</span></button>
         <button class="ib mi" data-cmd="access" id="bAccess" title="Gérer les accès de ce schéma" hidden><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Gérer les accès</span></button>
+        <button class="ib mi" data-cmd="shares" id="bShares" title="Liens en lecture seule pour des personnes sans compte" hidden><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Liens de consultation (sans compte)</span></button>
         <button class="ib mi" data-cmd="follow" id="bFollow"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><span>Suivre ce schéma</span></button>
         <button class="ib mi" data-cmd="team" id="bTeam" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></svg><span>Équipe et droits</span></button>
         <button class="ib mi" data-audit id="bAudit" hidden><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12h6M9 9h6M9 15h4"/></svg><span>Journal d'audit</span></button>
@@ -474,10 +483,10 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
   <h3>Exporter le schéma</h3>
   <label class="f"><span>Format</span><select id="exFmt"><option value="png">PNG (image)</option><option value="svg">SVG (vectoriel)</option><option value="pdf">PDF — toutes les pages</option><option value="report">Dossier technique (HTML imprimable)</option><option value="md">Documentation Markdown</option><option value="csv">Inventaire (CSV / Excel)</option><option value="mermaid">Mermaid (README GitHub, wiki)</option><option value="drawio">draw.io / diagrams.net</option><option value="dsl">Texte « as code » (page)</option><option value="json">JSON (sauvegarde du projet)</option></select></label>
   <div class="row2">
-    <label class="f"><span>Résolution (PNG)</span><select id="exScale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+    <label class="f" id="exScaleF"><span>Résolution (PNG)</span><select id="exScale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
     <label class="f"><span>Fond</span><select id="exBg"><option value="theme">Thème actuel</option><option value="white">Blanc</option><option value="none">Transparent</option></select></label>
   </div>
-  <label class="ck"><input type="checkbox" id="exGrid"> Inclure la grille</label>
+  <label class="ck" id="exGridF"><input type="checkbox" id="exGrid"> Inclure la grille</label><p class="tips" id="exNote" hidden></p>
   <div class="btns"><button class="btn" data-close>Annuler</button><button class="btn" id="exCopy">Copier (PNG)</button><button class="btn pri" id="exGo">Télécharger</button></div>
 </div></div>
 
@@ -530,6 +539,9 @@ function sh(h,t){const[r,g,b]=hex2rgb(h);return t>=0?rgb2hex(r+(255-r)*t,g+(255-
 function rgba(h,a){const[r,g,b]=hex2rgb(h);return`rgba(${r},${g},${b},${a})`}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const mctx=document.createElement('canvas').getContext('2d');
+/* le titre prend la place dont il a besoin dans la barre du haut (sans dépasser 40 % de l'écran) */
+function sizeTitle(){const t=$('#title');if(t)t.style.width=Math.round(Math.max(120,Math.min(innerWidth*.4,520,measure(t.value||'Schéma','600 14px')+26)))+'px'}
+addEventListener('resize',()=>sizeTitle());
 function measure(t,font){mctx.font=font+' '+FF;return mctx.measureText(t).width}
 
 /* ---------- primitives isométriques ---------- */
@@ -718,9 +730,23 @@ function nodeFlat(n,ghost){const ic=iconOf(n.icon),c=n.color||ic.col,s=n.scale||
 function nodeSVG(n,ghost){if(FLAT())return nodeFlat(n,ghost);const ic=iconOf(n.icon),c=n.color||ic.col,s=n.scale||1,[X,Y]=W(n.x,n.y),st=(n.info||{}).status;
   const ring=st==='down'?'<ellipse rx="40" ry="20" fill="rgba(239,68,68,.18)" stroke="#ef4444" stroke-width="2.5" class="pulse"/>':st==='maint'?'<ellipse rx="40" ry="20" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="5 4"/>':'';
   return`<g data-id="${n.id}" data-kind="node"${ghost?' opacity=".55"':st==='plan'?' opacity=".45"':''}><polygon points="${PS([W(n.x-.5,n.y-.5),W(n.x+.5,n.y-.5),W(n.x+.5,n.y+.5),W(n.x-.5,n.y+.5)])}" fill="transparent"/><g transform="translate(${X},${Y}) scale(${n.flip?-s:s},${s})"><ellipse cx="0" cy="0" rx="34" ry="17" fill="rgba(0,0,0,.10)"/>${ring}${ic.draw(c,n)}</g></g>`}
-function labelSVG(n){if(n.showLabel===false)return'';const l1=fmt(n,n.label),l2=fmt(n,n.sub);if(!l1&&!l2)return'';
-  const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=W(n.x,n.y),fl=FLAT(),top=r2(Y-ic.h*s-4),lh=fl?0:n.labelH??16,by0=r2(top-lh),st=STATUS[(n.info||{}).status],ds=st?12:0,dl=n.link?14:0;
-  const w=Math.max(l1?measure(l1,'600 12px'):0,l2?measure(l2,'400 10.5px'):0)+18+ds+dl,h=l1&&l2?36:22,x0=r2(X-w/2),cx=r2(X+(ds-dl)/2),by=fl?r2(Y+34*s+8+h):by0;
+/* boîte d'une étiquette (ex = décalage anti-chevauchement : vers le haut en ISO, vers le bas en 2D) */
+/* case libre la plus proche : ni équipement, ni milieu de liaison (où s'affiche son libellé) à moins de 2 cases */
+function rackSpot(gx,gy){const its=items(),pos=id=>{const n=its.find(i=>i.id===id);return n?[n.x,n.y]:null},pts=its.filter(i=>i.kind==='node').map(n=>[n.x,n.y]);
+  for(const c of its)if(c.kind==='conn'){const a=c.from.id?pos(c.from.id):[c.from.x,c.from.y],b=c.to.id?pos(c.to.id):[c.to.x,c.to.y];if(a&&b&&a[0]!=null&&b[0]!=null)pts.push([(a[0]+b[0])/2,(a[1]+b[1])/2])}
+  const ok=(x,y)=>pts.every(([px,py])=>Math.abs(px-x)>=2||Math.abs(py-y)>=2);gx=Math.round(gx);gy=Math.round(gy);
+  for(let r=0;r<30;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)if(Math.max(Math.abs(dx),Math.abs(dy))===r&&ok(gx+dx,gy+dy))return[gx+dx,gy+dy];return[gx,gy]}
+function labelBox(n,ex=0){if(n.showLabel===false)return null;const l1=fmt(n,n.label),l2=fmt(n,n.sub);if(!l1&&!l2)return null;
+  const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=W(n.x,n.y),fl=FLAT(),top=r2(Y-ic.h*s-4),lh=fl?0:(n.labelH??16)+ex,st=STATUS[(n.info||{}).status],ds=st?12:0,dl=n.link?14:0;
+  const w=Math.max(l1?measure(l1,'600 12px'):0,l2?measure(l2,'400 10.5px'):0)+18+ds+dl,h=l1&&l2?36:22,by=fl?r2(Y+34*s+8+h+ex):r2(top-lh);
+  return{l1,l2,ic,s,X,Y,fl,top,lh,st,ds,dl,w,h,by,x0:r2(X-w/2),pv:(n.info||{}).provider}}
+/* étiquettes qui se chevauchent : chacune monte (ISO) ou descend (2D) juste assez pour ne plus en recouvrir une autre */
+function labelOffsets(nodes){const placed=[],off=new Map(),hit=(a,b)=>a.x0<b.x0+b.w+3&&b.x0<a.x0+a.w+3&&a.y<b.y+b.h+3&&b.y<a.y+a.h+3;
+  for(const n of[...nodes].sort((a,b)=>depth(b,a))){let ex=0,b=labelBox(n);if(!b)continue;
+    for(let k=0;k<12;k++){const r={x0:b.x0,w:b.w,y:b.by-b.h-(b.pv?16:0),h:b.h+(b.pv?16:0)},o=placed.find(p=>hit(r,p));if(!o){placed.push(r);break}
+      ex+=b.fl?(o.y+o.h+4)-r.y:r.y+r.h-o.y+4;b=labelBox(n,ex);if(k===11)placed.push({x0:b.x0,w:b.w,y:b.by-b.h,h:b.h})}
+    if(ex)off.set(n.id,ex)}return off}
+function labelSVG(n,ex=0){const B=labelBox(n,ex);if(!B)return'';const{l1,l2,X,top,lh,st,ds,dl,w,h,by,x0}=B,cx=r2(X+(ds-dl)/2);
   let o=lh>4?`<line x1="${X}" y1="${top}" x2="${X}" y2="${by}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>`:'';
   o+=`<rect x="${x0}" y="${r2(by-h)}" width="${r2(w)}" height="${h}" rx="6" fill="#ffffff" stroke="${st?st.color:'#d3dae5'}" stroke-width="${st?1.5:1}" filter="url(#ds)"/>`;
   if(st)o+=`<circle cx="${r2(x0+11)}" cy="${r2(by-h/2)}" r="4" fill="${st.color}"/>`;
@@ -734,7 +760,7 @@ function render(){updFlat();const its=items().filter(i=>i.kind!=='comment'&&visi
   L.texts.innerHTML=its.filter(i=>i.kind==='text').map(textSVG).join('');
   const vis=new Set(its.map(i=>i.id));L.conns.innerHTML=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))).map(connSVG).join('');
   L.nodes.innerHTML=nodes.map(n=>nodeSVG(n)).join('');
-  L.labels.innerHTML=nodes.map(labelSVG).join('');
+  const lo=labelOffsets(nodes);L.labels.innerHTML=nodes.map(n=>labelSVG(n,lo.get(n.id)||0)).join('');
   renderSel();renderGhost();syncPanel();renderLegend();renderExtras()}
 function renderLegend(){const el=$('#legend'),used={};for(const c of items())if(c.kind==='conn'&&MEDIA[c.media])used[c.media]=(used[c.media]||0)+1;
   const ks=Object.keys(MEDIA).filter(k=>used[k]);$('#bLegend').classList.toggle('on',S.legend);$('#bAnim').classList.toggle('on',S.anim);
@@ -762,14 +788,16 @@ function renderGhost(){const acc=T().acc,h=S.hover,d=S.drag;let g='';
 function nodeAt(t){const ns=items().filter(i=>i.kind==='node'&&i.x===t[0]&&i.y===t[1]);return ns[ns.length-1]||null}
 
 /* ---------- vue ---------- */
-function applyView(){const v=S.view;world.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
+function applyView(){const v=S.view;world.setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);/* épingles de commentaire : gardent une taille lisible quand on dézoome */$('#gComments').style.setProperty('--pin',Math.min(2.6,Math.max(1,.85/v.k)).toFixed(2));
   const r=svg.getBoundingClientRect(),gr=$('#gridrect');gr.setAttribute('x',-v.x/v.k-100);gr.setAttribute('y',-v.y/v.k-100);gr.setAttribute('width',r.width/v.k+200);gr.setAttribute('height',r.height/v.k+200);
   gr.style.display=S.grid?'':'none';$('#gridpath').setAttribute('stroke-width',Math.min(2,1/v.k));$('#gridpath').setAttribute('stroke',T().grid);
   svg.style.background=T().bg;$('#zl').textContent=Math.round(v.k*100)+'%';S.views[page().id]={...v};NET.renderCursors();if(typeof scheduleMinimap==='function')scheduleMinimap();NET.presence()}
 function zoomAt(cx,cy,f){const r=svg.getBoundingClientRect(),v=S.view,k=Math.max(.15,Math.min(4,v.k*f)),mx=cx-r.left,my=cy-r.top;v.x=mx-(mx-v.x)*k/v.k;v.y=my-(my-v.y)*k/v.k;v.k=k;applyView()}
+let FIT_MIN=0;/* plan généré par un import : cadrage assez proche pour lire les étiquettes (la mini-carte montre le reste) */
 function fit(){const bb=$('#gContent').getBBox(),r=svg.getBoundingClientRect(),v=S.view;
   if(!bb.width){v.k=1;v.x=r.width/2;v.y=r.height/2;return applyView()}
-  v.k=Math.max(.15,Math.min(1.6,r.width/(bb.width+160),r.height/(bb.height+160)));v.x=r.width/2-(bb.x+bb.width/2)*v.k;v.y=r.height/2-(bb.y+bb.height/2)*v.k;applyView()}
+  /* la barre d'outils flottante occupe ~70 px à gauche : on cadre dans l'espace restant */
+  const TB=70;v.k=Math.max(FIT_MIN||.15,Math.min(1.6,(r.width-TB)/(bb.width+160),r.height/(bb.height+160)));FIT_MIN=0;v.x=TB+(r.width-TB)/2-(bb.x+bb.width/2)*v.k;v.y=r.height/2-(bb.y+bb.height/2)*v.k;applyView()}
 function toWorld(e){const r=svg.getBoundingClientRect();return[(e.clientX-r.left-S.view.x)/S.view.k,(e.clientY-r.top-S.view.y)/S.view.k]}
 function unW(wx,wy){return FLAT()?[wx/FX,wy/FY]:[(wx/HW+wy/HH)/2,(wy/HH-wx/HW)/2]}
 function toTile(e){const[a,b]=unW(...toWorld(e));return[Math.round(a),Math.round(b)]}
@@ -801,7 +829,7 @@ function commit(){if(S.preview||GUEST.on){if(GUEST.on)S.doc=clone(S.base);return
 function publish(ops){if(NET.on)NET.send(ops);else saveLocal()}
 function applyLocal(ops){applyOps(S.doc,clone(ops));applyOps(S.base,clone(ops));publish(ops);afterDocChange(ops)}
 function afterDocChange(ops){S.cur=Math.max(0,Math.min(S.cur,S.doc.pages.length-1));S.sel=new Set([...S.sel].filter(id=>byId(id)));
-  if(ops.some(o=>o.o==='meta')){$('#title').value=S.doc.title||'';document.title=(S.doc.title||'Schéma')+' — Isomesh'}
+  if(ops.some(o=>o.o==='meta')){$('#title').value=S.doc.title||'';sizeTitle();document.title=(S.doc.title||'Schéma')+' — Isomesh'}
   if(ops.some(o=>o.o==='icons'))buildLib();if(ops.some(o=>o.o==='pages'))buildPages();
   const ae=document.activeElement;if(!(ae&&props.contains(ae)&&ae.matches('input,textarea,select')))S.panelKey=null;render()}
 function undo(){if(S.preview)return;commit();const h=S.hist.pop();if(!h)return toast('Rien à annuler');S.fut.push(h);applyLocal(h.inv)}
@@ -816,7 +844,7 @@ function secDeep(o,dp=0){if(!o||typeof o!=='object'||dp>14)return o;for(const k 
     else if(k==='id'&&!SAFE_ID.test(v))delete o[k];else if(NUM_KEYS.has(k)){const n=Number(v);if(v.trim()!==''&&Number.isFinite(n))o[k]=n;else delete o[k]}}else if(v&&typeof v==='object')secDeep(v,dp+1)}return o}
 function normDoc(d){if(!d||!Array.isArray(d.pages)||!d.pages.length)throw new Error('format');secDeep(d);d.customIcons=d.customIcons||[];d.pages.forEach(p=>{p.items=(p.items||[]).filter(i=>i&&typeof i.id==='string');p.id=p.id||uid()});return d}
 function loadDoc(d){normDoc(d);S.doc=d;S.base=clone(d);S.cur=0;S.sel.clear();S.hist=[];S.fut=[];saveLocal();refreshAll();requestAnimationFrame(fit)}
-function refreshAll(){$('#title').value=S.doc.title||'';document.title=(S.doc.title||'Schéma')+' — Isomesh';buildLib();buildPages();S.panelKey=null;render();applyView()}
+function refreshAll(){$('#title').value=S.doc.title||'';sizeTitle();document.title=(S.doc.title||'Schéma')+' — Isomesh';buildLib();buildPages();S.panelKey=null;render();applyView()}
 
 /* ---------- actions ---------- */
 function setTool(t){S.tool=t;S.placing=null;S.draft=null;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
@@ -879,7 +907,7 @@ function uiDialog(o){return new Promise(res=>{const el=$('#uiDlg'),hasIn=o.input
   el.classList.add('open');const v0=inp?inp.value:'',fo=()=>{if(inp){if(document.activeElement!==inp)inp.focus();if(inp.value===v0)inp.select()}else el.querySelector(o.danger?'[data-dlg="0"]':'[data-dlg="1"]').focus()};fo();requestAnimationFrame(fo)})}
 const uiConfirm=(title,message,o={})=>uiDialog({title,message,ok:o.ok||'Confirmer',danger:!!o.danger,icon:o.icon});
 const uiPrompt=(title,value='',o={})=>uiDialog({title,input:value??'',ok:o.ok||'Valider',...o});
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),ms||Math.max(2200,Math.min(7000,String(t).length*55)))}
 
 /* ---------- interactions canevas ---------- */
 svg.addEventListener('pointerdown',e=>{hideTip();
@@ -1026,13 +1054,13 @@ function buildPanel(){const its=selItems();let h='';
   else if(!its.length){const p=page(),cnt=k=>p.items.filter(i=>i.kind===k).length;
     h=`<div class="ph"><b>Page</b><span class="kind">${S.cur+1} / ${S.doc.pages.length}</span></div>${F('Nom de la page',`<input type="text" data-pf="name" value="${esc(p.name)}">`)}
     <div class="stats"><div><b>${cnt('node')}</b><span>éléments</span></div><div><b>${cnt('conn')}</b><span>connecteurs</span></div><div><b>${cnt('zone')}</b><span>zones</span></div><div><b>${cnt('text')}</b><span>textes</span></div></div>
-    ${pageExtras()}<div class="tips"><b>Astuces</b><ul><li>Glissez une icône de la bibliothèque sur la grille (ou cliquez-la puis cliquez sur la grille).</li><li><kbd>C</kbd> connecteur : glissez d'un élément à un autre.</li><li><kbd>Z</kbd> zone : dessinez un rectangle (VLAN, DMZ, site…).</li><li><kbd>Espace</kbd> + glisser pour se déplacer, <kbd>⌘</kbd> + molette pour zoomer.</li><li>Le champ « Notes » s'affiche au survol (pratique en mode présentation).</li><li><kbd>?</kbd> affiche tous les raccourcis.</li></ul></div>`}
+    ${pageExtras()}${S.ro?'<div class="tips">Consultation en lecture seule : <kbd>Espace</kbd> + glisser ou la molette pour se déplacer, <kbd>?</kbd> pour les raccourcis.</div>':`<div class="tips"><b>Astuces</b><ul><li>Glissez une icône de la bibliothèque sur la grille (ou cliquez-la puis cliquez sur la grille).</li><li><kbd>C</kbd> connecteur : glissez d'un élément à un autre.</li><li><kbd>Z</kbd> zone : dessinez un rectangle (VLAN, DMZ, site…).</li><li><kbd>Espace</kbd> + glisser pour se déplacer, <kbd>⌘</kbd> + molette pour zoomer.</li><li>Le champ « Notes » s'affiche au survol (pratique en mode présentation).</li><li><kbd>?</kbd> affiche tous les raccourcis.</li></ul></div>`}`}
   else if(its.length>1){h=`<div class="ph"><b>${its.length} objets</b><span class="kind">Sélection multiple</span></div>${F('Couleur (tous)',inColor(null,'#4f7cf7'))}${layerField(its[0])}
     <div class="acts"><button class="mini" data-act="alignA" title="Même ligne ↘">Aligner ↘</button><button class="mini" data-act="alignB" title="Même ligne ↙">Aligner ↙</button></div>${acts(lockBtn(its[0]))}`}
   else{const it=its[0];
     if(it.kind==='node'){const ic=iconOf(it.icon),I=it.info||{};h=`<div class="ph"><b>${esc(ic.name)}</b><span class="kind">Élément${it.locked?' · 🔒':''}</span></div>
       ${F('Libellé',inText('label',it.label))}${F('Sous-titre — variables {ip} {os} {vlan}…',inText('sub',it.sub,'ex. {ip} ou Serveur web'))}${it.icon==='block'?F('Texte du bloc',inText('tag',it.tag,'DNS, AD, SQL…')):''}
-      ${sec('fiche','Fiche technique',`<div class="row2">${INFO_FIELDS.map(([k,l,ph])=>F(l,inText('info.'+k,I[k]||'',ph))).join('')}${F('Statut',inSel('info.status',I.status||'',[['','—'],...Object.entries(STATUS).map(([k,v])=>[k,v.name])]))}</div>${customFields(it)}`)}
+      ${sec('fiche','Fiche technique',ficheHTML(it)+customFields(it))}
       ${F('Notes / description',inArea('desc',it.desc,'Affiché au survol…'))}
       ${sec('look','Apparence',`${F('Icône',iconOptions(it.icon))}${ic.custom?'':F('Couleur',inColor(it.color,ic.col))}<div class="row2">${F('Taille',inRange('scale',it.scale||1,.5,2.5,.1))}${F('Hauteur du label',inRange('labelH',it.labelH??16,0,150,2))}</div>${inCk('showLabel',it.showLabel!==false,'Afficher le label')}${inCk('flip',it.flip,'Retourner (miroir)')}`)}
       ${sec('link','Lien vers une page ou le web',linkField(it))}${layerField(it)}${acts(lockBtn(it))}`}
@@ -1045,7 +1073,7 @@ function buildPanel(){const its=selItems();let h='';
       <div class="row2">${F('Tracé',inSel('route',it.route,[['xy','Coude ↘↙'],['yx','Coude ↙↘'],['direct','Direct']]))}${F('Épaisseur',inRange('width',it.width||2,1,8,.5))}</div>${inCk('anim',it.anim,'Trait animé')}`)}
       ${layerField(it)}${acts('<button class="mini" data-act="swap">Inverser le sens</button>')}`}
     else if(it.kind==='zone'){h=`<div class="ph"><b>Zone</b><span class="kind">Groupe${it.locked?' · 🔒':''}</span></div>${F('Libellé',inText('label',it.label))}
-      <div class="row2">${F('Sous-réseau (CIDR)',inText('cidr',it.cidr,'10.0.1.0/24'))}${F('VLAN',inText('vlan',it.vlan,'10'))}</div>${F('Passerelle',inText('gw',it.gw,'10.0.1.1'))}${zoneStats(it)}
+      <div class="row2">${F('Sous-réseau (CIDR)',inText('cidr',it.cidr,'10.0.1.0/24'))}${F('VLAN',inText('vlan',it.vlan,'ex. '+(((it.label||'').match(/VLAN\s*(\d+)/i)||[])[1]||'10')))}</div>${F('Passerelle',inText('gw',it.gw,'ex. '+(()=>{const c=parseCidr(it.cidr);return c?n2ip(c.net+1):'10.0.1.1'})()))}${zoneStats(it)}
       ${sec('zlook','Apparence',`${F('Couleur',inColor(it.color,'#4f7cf7'))}${F('Opacité',inRange('opacity',it.opacity??.14,0,.6,.02))}<div class="row2">${F('Largeur (cases)',inNum('w',it.w,1))}${F('Profondeur (cases)',inNum('h',it.h,1))}</div>${inCk('dashed',it.dashed,'Bordure en tirets')}`)}
       ${inCk('carry',it.carry!==false,'Déplacer le contenu avec la zone')}${layerField(it)}
       ${acts(lockBtn(it)+'<button class="mini" data-act="front">Premier plan</button><button class="mini" data-act="back">Arrière-plan</button>')}`}
@@ -1087,7 +1115,11 @@ function exportSVG(bg,grid){const sel=S.sel;S.sel=new Set();renderSel();const g=
   const fill=bg==='white'?'#ffffff':bg==='theme'?T().bg:null;
   return{w,h,svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"><style>.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-32}}.pulse{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}</style><defs>${$('#defs').innerHTML.replace(/stroke-width="[\d.]+"/,'stroke-width="1"')}</defs>${fill?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`:''}${grid?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#gridpat)"/>`:''}${body}</svg>`}}
 function toPNG(scale,bg,grid){return new Promise((res,rej)=>{const{w,h,svg:s}=exportSVG(bg,grid),img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)})}
-function openExport(){$('#exGrid').checked=false;openModal('mExport')}
+/* options utiles seulement pour les images : résolution (PNG), fond et grille (PNG, SVG) */
+function exSync(){const f=$('#exFmt').value,img=f==='png'||f==='svg';$('#exScaleF').hidden=f!=='png';$('#exBg').closest('label').hidden=$('#exGridF').hidden=!img;$('#exCopy').hidden=f!=='png';
+  const n={pdf:'Une page du PDF par page du schéma.',report:'Document HTML prêt à imprimer : inventaire, plan IP, contrôles et schémas.',md:'Documentation au format Markdown, à coller dans un wiki ou un dépôt Git.',csv:'Inventaire des équipements, à ouvrir dans Excel.',mermaid:'Code Mermaid de la page, pour un README GitHub ou un wiki.',drawio:'Fichier à ouvrir dans draw.io / diagrams.net.',dsl:'Description texte de la page, réimportable via « Texte → schéma ».',json:'Sauvegarde complète du projet, réimportable dans Isomesh.'}[f];$('#exNote').hidden=!n;$('#exNote').textContent=n||''}
+$('#exFmt').addEventListener('change',exSync);
+function openExport(){$('#exGrid').checked=false;exSync();openModal('mExport')}
 $('#exGo').addEventListener('click',async()=>{const f=$('#exFmt').value,bg=$('#exBg').value,gr=$('#exGrid').checked,pn=page().name;
   if(EXPORTX[f]){closeModals();try{await EXPORTX[f]()}catch(e){console.error(e);toast('⚠️ Échec de l\'export')}return}
   try{if(f==='json')download(fname('.isomesh.json'),new Blob([JSON.stringify(S.doc,null,1)],{type:'application/json'}));
@@ -1176,9 +1208,9 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       if(t.dataset.access){e.stopPropagation();return this.openAccess(t.dataset.access,true)}
       if(t.closest('[data-new]'))return this.newDiagram();if(t.closest('[data-import]'))return $('#fOpen').click();
       const o=t.closest('[data-open]');if(o){closeModals(true);this.join(o.dataset.open)}}},
-  async newDiagram(){const t=await uiPrompt('Nouveau schéma','',{message:'Donnez un nom à ce schéma. Il sera partagé avec l\'équipe selon ses droits d\'accès (modifiables ensuite via « Accès »).',placeholder:'Ex. Infrastructure du projet tutoré',ok:'Créer le schéma',icon:'plus'});if(!t)return;try{const r=await this.api('/api/diagrams','POST',{title:t});closeModals(true);this.join(r.id)}catch(e){toast('⚠️ '+e.message)}},
+  async newDiagram(){const t=await uiPrompt('Nouveau schéma','',{message:'Donnez un nom à ce schéma. Il est privé au départ (vous seul le voyez), sauf s\'il est créé dans un dossier d\'équipe. Vous l\'ouvrez à d\'autres via « Accès ».',placeholder:'Ex. Infrastructure du projet tutoré',ok:'Créer le schéma',icon:'plus'});if(!t)return;try{const r=await this.api('/api/diagrams','POST',{title:t});closeModals(true);this.join(r.id)}catch(e){toast('⚠️ '+e.message)}},
   async importDoc(d,name){try{const r=await this.api('/api/diagrams','POST',{title:d.title||name.replace(/\..*$/,''),doc:d});closeModals(true);this.join(r.id);toast('Schéma importé sur le serveur')}catch(e){toast('⚠️ '+e.message)}},
-  setRight(r){this.right=r;S.ro=r==='read';document.body.classList.toggle('ro',S.ro);$('#bAccess').hidden=r!=='manage';$('#bTeam').hidden=$('#bAudit').hidden=!(this.me&&this.me.admin);$('#title').readOnly=S.ro;if(S.ro){setTool('select');S.placing=null}S.panelKey=null;if(S.base)render();applyView()},
+  setRight(r){this.right=r;S.ro=r==='read';document.body.classList.toggle('ro',S.ro);$('#bAccess').hidden=$('#bShares').hidden=r!=='manage';$('#bTeam').hidden=$('#bAudit').hidden=!(this.me&&this.me.admin);$('#title').readOnly=S.ro;if(S.ro){setTool('select');S.placing=null}S.panelKey=null;if(S.base)render();applyView()},
   leave(){const ws=this.ws;this.ws=null;if(ws)ws.close();this.peers.clear();this.pending=[];this.renderAvatars();this.renderCursors()},
   join(id){this.leave();this.diag=id;this.first=true;history.replaceState(null,'','#d='+id);this.connect()},
   connect(){if(!this.diag)return;const id=this.diag,ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?d='+encodeURIComponent(id));this.ws=ws;this.status('wait');
@@ -1218,9 +1250,13 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
     if(p.cur){const r=svg.getBoundingClientRect();S.view.x=r.width/2-p.cur[0]*S.view.k;S.view.y=r.height/2-p.cur[1]*S.view.k;applyView()}},
   async openAccess(id,fromPicker){let a,dir;try{[a,dir]=await Promise.all([this.api('/api/diagrams/'+id+'/access'),this.api('/api/directory')])}catch(e){return toast('⚠️ '+e.message)}
     const opt=(v,list)=>list.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
-    const rows=dir.filter(u=>!a.owner||u.id!==a.owner.id).map(u=>`<tr><td><span class="av" style="--c:${u.color};margin:0 6px 0 0;width:22px;height:22px;font-size:9px">${esc(initials(u.name))}</span>${esc(u.name)}</td><td><small>${ROLE_LBL[u.role]}</small></td><td>${u.role==='admin'?'<small>Gestion (administrateur)</small>':`<select class="rsel" data-u="${u.id}">${opt(a.users[u.id]||'',[['','Droit de l\'équipe'],['read','Lecture'],['edit','Modification'],['manage','Gestion']])}</select>`}</td></tr>`).join('');
-    this.card(`<h3>Accès au schéma</h3><p class="tips">Propriétaire : <b>${esc(a.owner?a.owner.name:'—')}</b> (tous les droits). Le droit le plus élevé entre celui de l'équipe et celui de la personne s'applique. Les comptes « Lecteur » restent en lecture seule.</p>
-      ${a.space?`<p class="tips" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">🔒 Ce schéma est rangé dans le dossier réservé <b>${esc(a.space)}</b> : seuls les membres de ce dossier y ont accès, avec le droit fixé dans le dossier. L'accès « Toute l'équipe » ne s'applique pas. Les droits individuels ci-dessous s'ajoutent.</p>`:''}
+    const RL={read:'Lecture',edit:'Modification',manage:'Gestion'},sm=a.spaceMembers;
+    /* droit hérité (dossier réservé ou équipe), affiché dans l'option par défaut ; un lecteur ne peut avoir que « Lecture » */
+    const base=u=>{let r=sm?(sm[u.id]||''):(a.team==='none'?'':a.team);if(u.role==='viewer'&&r)r='read';return r};
+    const defLbl=u=>{const r=base(u);return sm?(r?'Droit du dossier : '+RL[r]:'Aucun accès (hors du dossier)'):(r?'Droit de l\'équipe : '+RL[r]:'Aucun accès')};
+    const rows=dir.filter(u=>!a.owner||u.id!==a.owner.id).map(u=>`<tr${sm&&!sm[u.id]&&u.role!=='admin'&&!a.users[u.id]?' class="acc-out"':''}><td><span class="av" style="--c:${u.color};margin:0 6px 0 0;width:22px;height:22px;font-size:9px">${esc(initials(u.name))}</span>${esc(u.name)}</td><td><small>${ROLE_LBL[u.role]}${sm&&u.role!=='admin'?(sm[u.id]?' · membre du dossier':' · hors du dossier'):''}</small></td><td>${u.role==='admin'?'<small>Gestion (administrateur)</small>':`<select class="rsel" data-u="${u.id}">${opt(u.role==='viewer'&&a.users[u.id]?'read':(a.users[u.id]||''),[['',defLbl(u)],['read','Lecture'],...(u.role==='viewer'?[]:[['edit','Modification'],['manage','Gestion']])])}</select>${u.role==='viewer'?'<br><small class="tm-no">Compte lecteur : lecture seule</small>':''}`}</td></tr>`).join('');
+    this.card(`<h3>Accès au schéma</h3><p class="tips">Propriétaire : <b>${esc(a.owner?a.owner.name:'—')}</b> (tous les droits). Le droit le plus élevé entre celui ${a.space?'du dossier':'de l\'équipe'} et celui de la personne s'applique. Les comptes « Lecteur » restent en lecture seule.</p>
+      ${a.space?`<p class="tips" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px">🔒 Ce schéma est rangé dans le dossier réservé <b>${esc(a.space)}</b> : seuls les membres de ce dossier y ont accès, avec le droit fixé dans le dossier. Les comptes <b>hors du dossier</b> (grisés) n'y ont <b>aucun accès</b>, sauf si vous leur donnez un droit individuel ci-dessous.</p>`:''}
       <table class="utable" style="margin-bottom:6px"><tr><td colspan="2"><b>Toute l'équipe</b><br><small>${a.space?'Sans effet dans un dossier réservé':'Chaque compte du serveur'}</small></td><td><select class="rsel" id="aTeam"${a.space?' disabled':''}>${opt(a.team,[['none','Aucun accès (privé)'],['read','Lecture'],['edit','Modification']])}</select></td></tr></table>
       <h4>Droits individuels</h4><table class="utable">${rows||'<tr><td><small>Aucun autre compte.</small></td></tr>'}</table>
       <div class="tips" style="margin-top:10px"><b>Lecture</b> : voir et exporter · <b>Modification</b> : éditer en temps réel · <b>Gestion</b> : éditer, supprimer et gérer les accès</div>
@@ -1271,7 +1307,7 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       <p class="tips" style="margin-top:6px"><b>Peut organiser les dossiers d'équipe</b> : sans cette option, un membre range ses schémas dans ses dossiers personnels et dans les dossiers d'équipe qui existent déjà. Avec, il peut aussi <b>créer de nouveaux dossiers d'équipe</b>, les <b>réserver à certains comptes</b> (un dossier par client, par exemple) et <b>transformer un dossier personnel en dossier d'équipe</b>, ou l'inverse.</p>
       <div class="tm-mfa"><span>🔐</span><div><b>Double authentification</b><small>En plus du mot de passe, un code à 6 chiffres généré par une application sur le téléphone. Chacun peut l'activer dans « Mon compte » ; vous pouvez aussi l'exiger.</small></div>
         <select id="tmMfa" class="rsel" style="font-size:13px;padding:7px 8px" aria-label="Politique de double authentification">${[['facultative','Facultative'],['admins','Obligatoire pour les administrateurs'],['tous','Obligatoire pour tous']].map(([k,l])=>`<option value="${k}"${set.mfa===k?' selected':''}>${l}</option>`).join('')}</select></div>
-      <details class="sec" style="margin-top:12px"><summary>+ Ajouter un compte</summary><form id="fNew"><div class="row2">${F('Identifiant','<input type="text" name="username" required>')}${F('Nom affiché','<input type="text" name="name">')}</div><div class="row2">${F('Mot de passe provisoire','<input type="text" name="password" minlength="12" required placeholder="12 caractères minimum">')}${F('Rôle','<select name="role"><option value="member">Membre</option><option value="viewer">Lecteur (lecture seule)</option><option value="admin">Administrateur</option></select>')}</div><div class="err" id="eNew"></div><div class="btns" style="margin-top:0"><button class="btn pri">Créer le compte</button></div></form></details>
+      <details class="sec" style="margin-top:12px"><summary>+ Ajouter un compte</summary><form id="fNew"><div class="row2">${F('Identifiant','<input type="text" name="username" required>')}${F('Nom affiché','<input type="text" name="name">')}</div><div class="row2">${F('Mot de passe provisoire','<div class="pw-row"><input type="password" name="password" minlength="12" required placeholder="12 caractères minimum" autocomplete="new-password"><button type="button" class="mini" data-pwshow title="Afficher / masquer">👁</button><button type="button" class="mini" data-pwgen title="Générer un mot de passe solide">Générer</button></div>')}${F('Rôle','<select name="role"><option value="member">Membre</option><option value="viewer">Lecteur (lecture seule)</option><option value="admin">Administrateur</option></select>')}</div><div class="err" id="eNew"></div><div class="btns" style="margin-top:0"><button class="btn pri">Créer le compte</button></div></form></details>
       <button type="button" class="tm-audit" data-audit><span>🛡</span><div><b>Journal d'audit</b><small>Connexions, échecs de connexion, changements de comptes, de droits et de dossiers, suppressions : qui, quoi, quand.</small></div><i data-aubadge hidden></i><em>Ouvrir →</em></button>
       <div class="btns" style="justify-content:space-between"><button class="btn" data-cmd="account">← Mon compte</button><button class="btn" data-close>Fermer</button></div>`,true,true);
     const c=$('#netCard');c.className='card tmcard';AUBADGE.refresh();
@@ -1283,7 +1319,10 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       const r=e.target.dataset.role;if(!r)return;const u=us.find(x=>x.id===r);
       if(e.target.value==='admin'&&!await uiConfirm('Nommer '+u.name+' administrateur ?','Il ou elle verra et modifiera tous les schémas, et pourra gérer les comptes.',{ok:'Nommer administrateur'}))return this.openTeam();
       try{await this.api('/api/users/'+r,'PATCH',{role:e.target.value});toast('Rôle de '+u.name+' : '+ROLE_LBL[e.target.value]+' ✓');this.openTeam()}catch(er){toast('⚠️ '+er.message);this.openTeam()}};
-    c.onclick=async e=>{const t=e.target,ds=t.dataset;try{
+    c.onclick=async e=>{const t=e.target,ds=t.dataset;
+      if(t.closest('[data-pwshow]')){const i=$('#fNew [name=password]');i.type=i.type==='password'?'text':'password';return}
+      if(t.closest('[data-pwgen]')){const i=$('#fNew [name=password]'),A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(16));i.value=[...r].map(x=>A[x%A.length]).join('').replace(/(.{4})(?!$)/g,'$1-');i.type='text';return}
+      try{
       if(ds.reset){const u=us.find(x=>x.id===ds.reset),pw=await uiPrompt('Nouveau mot de passe pour '+u.name,'',{message:'Mot de passe provisoire à lui transmettre : il pourra le changer dans « Mon compte ».',placeholder:'12 caractères minimum',ok:'Réinitialiser',icon:'key',validate:v=>v.length<12?'12 caractères minimum.':''});if(!pw)return;await this.api('/api/users/'+ds.reset,'PATCH',{password:pw});toast('Mot de passe réinitialisé')}
       if(ds.mfareset){const u=us.find(x=>x.id===ds.mfareset);if(!await uiConfirm('Réinitialiser la double authentification de '+u.name+' ?','À utiliser si cette personne a perdu son téléphone et ses codes de secours. Ses sessions sont fermées ; elle se reconnectera avec son seul mot de passe'+(need(u)?', puis devra réactiver la double authentification.':'.'),{ok:'Réinitialiser',icon:'key'}))return;await this.api('/api/users/'+ds.mfareset,'PATCH',{mfaReset:true});toast('Double authentification de '+u.name+' réinitialisée');this.openTeam()}
       if(ds.deluser){const u=us.find(x=>x.id===ds.deluser);if(!await uiConfirm('Supprimer le compte de '+u.name+' ?','Cette personne ne pourra plus se connecter. Les schémas qu\'elle a créés restent disponibles.',{danger:true,ok:'Supprimer le compte'}))return;await this.api('/api/users/'+ds.deluser,'DELETE');toast('Compte supprimé');this.openTeam()}}catch(er){toast('⚠️ '+er.message)}}}
@@ -1294,13 +1333,15 @@ $('#avatars').addEventListener('click',e=>{const f=e.target.closest('[data-follo
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if(t)return setTool(t.dataset.tool);const b=e.target.closest('[data-cmd]');if(!b)return;
   const fn=({new:()=>openTemplates(),
     open:()=>$('#fOpen').click(),save:()=>NET.on?(saveFile(false),toast('Le schéma est enregistré automatiquement sur le serveur — copie locale téléchargée')):saveFile(false),
-    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),team:()=>NET.openTeam(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),export:openExport,undo,redo,grid:toggleGrid,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
+    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),team:()=>NET.openTeam(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),shares:()=>NET.diag&&openShares(NET.diag),export:openExport,undo,redo,grid:toggleGrid,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
     theme:()=>{S.theme=S.theme==='light'?'dark':'light';document.body.classList.toggle('dark',S.theme==='dark');savePrefs();render();applyView()},
     anim:()=>{S.anim=!S.anim;savePrefs();render()},legend:()=>{S.legend=!S.legend;savePrefs();renderLegend()},
     present:togglePresent,help:()=>openModal('mHelp'),zoomin:()=>zoomBy(1.2),zoomout:()=>zoomBy(1/1.2),fit})[b.dataset.cmd]||CMDX[b.dataset.cmd];if(fn)fn()});
 $('#zl').addEventListener('click',()=>zoomBy(1/S.view.k));
-$('#title').addEventListener('input',e=>{S.doc.title=e.target.value;document.title=(e.target.value||'Schéma')+' — Isomesh'});
-$('#title').addEventListener('change',commit);
+$('#title').addEventListener('input',e=>{S.doc.title=e.target.value;sizeTitle();document.title=(e.target.value||'Schéma')+' — Isomesh'});
+/* page unique qui porte encore l'ancien titre (ex. nom du fichier importé) : elle suit le nouveau titre */
+$('#title').addEventListener('focus',e=>{e.target.dataset.prev=S.doc.title||''});
+$('#title').addEventListener('change',e=>{const pv=e.target.dataset.prev,pg=S.doc.pages;if(pg.length===1&&pv&&pg[0].name===pv&&S.doc.title){pg[0].name=S.doc.title.slice(0,80);buildPages();S.panelKey=null}e.target.dataset.prev=S.doc.title||'';commit()});
 
 /* ---------- démarrage ---------- */
 /* Démarrage après le chargement des deux scripts */
@@ -1361,6 +1402,12 @@ const n2ip=n=>[n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
 function parseCidr(s){const m=String(s||'').trim().match(/^([\d.]+)\/(\d{1,2})$/);if(!m)return null;const b=+m[2],a=ip2n(m[1]);if(a==null||b>32)return null;const mask=b?(0xFFFFFFFF<<(32-b))>>>0:0;return{net:(a&mask)>>>0,bits:b,mask,size:2**(32-b)}}
 const inCidr=(ip,c)=>((ip&c.mask)>>>0)===c.net;
 function ipsOf(n){return String((n.info||{}).ip||'').split(/[\s,;]+/).map(s=>s.split('/')[0]).filter(Boolean)}
+/* fiche technique : champs longs sur toute la largeur, exemples marqués « ex. » et tirés de la zone (prochaine IP libre, VLAN) ; « Fournisseur cloud » seulement pour un élément cloud */
+const CLOUDY=/cloud|aws|azure|gcp|lambda|function|k8s|kube|container|cluster|bucket|cdn|saas|serverless|s3/i;
+function ficheHTML(it){const I=it.info||{},z=zoneOfNode(it),u=z?zoneUsage(z,page()):null,zv=z&&(z.vlan||((z.label||'').match(/VLAN\s*(\d+)/i)||[])[1]);
+  const ph={ip:u&&u.free!=null?n2ip(u.free):'10.0.1.12',vlan:zv||'10'},show=([k])=>k!=='provider'||I.provider||CLOUDY.test(it.icon||'')||CLOUDY.test(iconOf(it.icon).name||'');
+  const fld=([k,l,p])=>F(l,inText('info.'+k,I[k]||'',(/^ex\./.test(p)?'':'ex. ')+(ph[k]||p)));const by=k=>INFO_FIELDS.find(f=>f[0]===k);
+  return `<div class="row2">${fld(by('ip'))}${fld(by('vlan'))}</div>${INFO_FIELDS.filter(f=>!['ip','vlan'].includes(f[0])&&show(f)).map(fld).join('')}${F('Statut',inSel('info.status',I.status||'',[['','—'],...Object.entries(STATUS).map(([k,v])=>[k,v.name])]))}`}
 function zoneOfNode(n,p){return(p||page()).items.filter(z=>z.kind==='zone'&&inZone(n,z)).sort((a,b)=>a.w*a.h-b.w*b.h)[0]||null}
 function zoneUsage(z,p){const c=parseCidr(z.cidr);if(!c)return null;const used=new Map();
   for(const it of p.items)if(it.kind==='node')for(const s of ipsOf(it)){const ip=ip2n(s);if(ip!=null&&inCidr(ip,c)){if(!used.has(ip))used.set(ip,[]);used.get(ip).push(it)}}
@@ -1403,7 +1450,7 @@ $('#layersPop').addEventListener('dblclick',async e=>{const t=e.target.closest('
 function myAuthor(){return NET.on&&NET.me?{id:NET.me.id,name:NET.me.name,color:NET.me.color}:{id:'local',name:'Moi',color:'#4f6ef7'}}
 function commentOnly(ops){return ops.every(op=>{if(op.o==='put')return!!op.item&&op.item.kind==='comment';if(op.o==='del'){const p=S.base.pages.find(x=>x.id===op.p),it=p&&p.items.find(i=>i.id===op.id);return!!it&&it.kind==='comment'}return false})}
 function pinSVG(c,sel,draft){const[x,y]=W(c.x,c.y),col=c.resolved?'#94a3b8':(c.author&&c.author.color)||'#f59e0b',n=1+(c.replies||[]).length;
-  return`<g data-id="${c.id}" data-kind="comment" transform="translate(${x},${y})" style="cursor:pointer"${draft?' opacity=".75" pointer-events="none"':''}><line x1="0" y1="0" x2="0" y2="-23" stroke="${col}" stroke-width="2"/><circle r="3.5" fill="${col}"/><path d="M-13,-52h26a5,5 0 0 1 5,5v14a5,5 0 0 1-5,5h-9l-4,5-4-5h-9a5,5 0 0 1-5-5v-14a5,5 0 0 1 5-5z" fill="${col}" stroke="${sel?'#ffffff':'rgba(0,0,0,.3)'}" stroke-width="${sel?2.5:1}"/>${txt(draft?'+':c.resolved?'✓':String(n),0,-40,11,'#fff',800)}</g>`}
+  return`<g data-id="${c.id}" data-kind="comment" transform="translate(${x},${y})" style="cursor:pointer"${draft?' opacity=".75" pointer-events="none"':''}><g class="pin"><line x1="0" y1="0" x2="0" y2="-23" stroke="${col}" stroke-width="2"/><circle r="3.5" fill="${col}"/><path d="M-13,-52h26a5,5 0 0 1 5,5v14a5,5 0 0 1-5,5h-9l-4,5-4-5h-9a5,5 0 0 1-5-5v-14a5,5 0 0 1 5-5z" fill="${col}" stroke="${sel?'#ffffff':'rgba(0,0,0,.3)'}" stroke-width="${sel?2.5:1}"/>${txt(draft?'+':c.resolved?'✓':String(n),0,-40,11,'#fff',800)}</g></g>`}
 function renderComments(){const g=$('#gComments');let o='';
   if(S.showComments!==false&&!S.present){for(const c of items())if(c.kind==='comment'&&(S.showResolved||!c.resolved||S.sel.has(c.id)))o+=pinSVG(c,S.sel.has(c.id));if(S.draft)o+=pinSVG({id:'draft',x:S.draft.x,y:S.draft.y,author:myAuthor()},true,true)}
   g.innerHTML=o;const n=items().filter(c=>c.kind==='comment'&&!c.resolved).length;$('#cCount').textContent=n||'';$('#bComments').classList.toggle('on',S.showComments!==false)}
@@ -1547,7 +1594,7 @@ function renderInvTable(){const el=$('#invTable');if(!el)return;const t=S.inv.ta
     rows=sortRows(rows,(r,k)=>k==='page'?r.p.name:k==='type'?iconOf(r.n.icon).name:k==='status'?(STATUS[(r.n.info||{}).status]||{}).name||'':getF(r.n,k));
     const cnt={};for(const{n}of allNodes()){const s=(n.info||{}).status;if(s)cnt[s]=(cnt[s]||0)+1}
     h=`<div style="margin-bottom:8px"><span class="chip"><b>${allNodes().length}</b>&nbsp;équipements</span>${Object.entries(cnt).map(([k,v])=>`<span class="chip"><i class="sev" style="background:${STATUS[k].color}"></i>${v} ${STATUS[k].name.toLowerCase()}</span>`).join('')}</div>
-      <div class="invwrap"><table class="inv"><thead><tr><th data-sort="page">Page</th><th data-sort="type">Type</th>${EQ_COLS.map(([k,l])=>`<th data-sort="${k}">${l}</th>`).join('')}<th data-sort="status">Statut</th><th></th></tr></thead><tbody>${rows.map(({n,p})=>`<tr><td><small>${esc(p.name)}</small></td><td><small>${esc(iconOf(n.icon).name)}</small></td>${EQ_COLS.map(([k])=>`<td><input data-inv="${n.id}" data-k="${k}" value="${esc(getF(n,k))}"${dis}></td>`).join('')}<td><select data-inv="${n.id}" data-k="info.status"${dis}><option value="">—</option>${Object.entries(STATUS).map(([k,s])=>`<option value="${k}"${(n.info||{}).status===k?' selected':''}>${s.name}</option>`).join('')}</select></td><td><button class="lb" data-loc="${n.id}" title="Localiser sur le schéma">⌖</button></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="tips" style="padding:12px">Aucun équipement.</p>'}</div>`}
+      <div class="invwrap"><table class="inv"><thead><tr><th data-sort="page">Page</th><th data-sort="type">Type</th>${EQ_COLS.map(([k,l])=>`<th data-sort="${k}">${l}</th>`).join('')}<th data-sort="status">Statut</th><th></th></tr></thead><tbody>${rows.map(({n,p})=>`<tr><td><small title="${esc(p.name)}">${esc(p.name)}</small></td><td><small>${esc(iconOf(n.icon).name)}</small></td>${EQ_COLS.map(([k])=>`<td><input data-inv="${n.id}" data-k="${k}" value="${esc(getF(n,k))}" title="${esc(getF(n,k))}"${dis}></td>`).join('')}<td><select data-inv="${n.id}" data-k="info.status"${dis}><option value="">—</option>${Object.entries(STATUS).map(([k,s])=>`<option value="${k}"${(n.info||{}).status===k?' selected':''}>${s.name}</option>`).join('')}</select></td><td><button class="lb" data-loc="${n.id}" title="Localiser sur le schéma">⌖</button></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="tips" style="padding:12px">Aucun équipement.</p>'}</div>`}
   else if(t==='links'){let rows=[];S.doc.pages.forEach(p=>{const nm=id=>{const n=p.items.find(x=>x.id===id);return n?nodeName(n):'—'};for(const c of p.items)if(c.kind==='conn'){const r={c,p,from:nm(c.from.id),to:nm(c.to.id)};if(!q||norm([r.from,r.to,c.label,c.bw,(MEDIA[c.media]||{}).name,p.name].join(' ')).includes(q))rows.push(r)}});
     rows=sortRows(rows,(r,k)=>k==='page'?r.p.name:k==='from'?r.from:k==='to'?r.to:k==='media'?(MEDIA[r.c.media]||{}).name||'':r.c[k]||'');
     h=`<div class="invwrap"><table class="inv"><thead><tr><th data-sort="page">Page</th><th data-sort="from">De</th><th data-sort="to">Vers</th><th data-sort="media">Type de liaison</th><th data-sort="bw">Débit</th><th data-sort="label">Protocole / libellé</th><th></th></tr></thead><tbody>${rows.map(({c,p,from,to})=>`<tr><td><small>${esc(p.name)}</small></td><td>${esc(from)}</td><td>${esc(to)}</td><td><select data-inv="${c.id}" data-k="media"${dis}><option value="">— Générique —</option>${Object.entries(MEDIA).map(([k,m])=>`<option value="${k}"${c.media===k?' selected':''}>${m.name}</option>`).join('')}</select></td><td><input data-inv="${c.id}" data-k="bw" value="${esc(c.bw||'')}"${dis}></td><td><input data-inv="${c.id}" data-k="label" value="${esc(c.label||'')}"${dis}></td><td><button class="lb" data-loc="${c.id}" title="Localiser">⌖</button></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="tips" style="padding:12px">Aucune liaison.</p>'}</div>`}
@@ -1567,8 +1614,8 @@ function ipPlanApp(){let h='';for(const{z,p,u}of zoneRows()){if(!u){h+=`<div cla
   const out=[];for(const{n,p}of allNodes())for(const s of ipsOf(n)){if(ip2n(s)==null)continue;const z=zoneOfNode(n,p);if(!z||!parseCidr(z.cidr))out.push({n,s})}
   if(out.length)h+=`<div class="ipz"><b>Adresses hors des zones déclarées</b><div class="iphosts">${out.map(({n,s})=>`<span class="chip" data-loc="${n.id}"><code>${esc(s)}</code> ${esc(nodeName(n))}</span>`).join('')}</div></div>`;
   return h||'<p class="tips" style="padding:10px">Aucune zone avec sous-réseau. Sélectionnez une zone et renseignez son <b>CIDR</b> (ex. 10.0.1.0/24) : vous obtiendrez le taux d\'occupation, la prochaine IP libre et la détection des conflits.</p>'}
-function checksApp(){const l=runChecks();if(!l.length)return'<p style="padding:14px">✅ Aucun problème détecté.</p>';const lbl={err:'erreur(s)',warn:'avertissement(s)',info:'remarque(s)'};
-  return`<div style="margin-bottom:8px">${['err','warn','info'].map(s=>`<span class="chip"><i class="sev ${s}"></i>${l.filter(x=>x.sev===s).length} ${lbl[s]}</span>`).join('')}${l.some(x=>x.fix==='orphan')&&!S.ro?'<button class="mini" data-fix="orphans">Supprimer les connecteurs orphelins</button>':''}</div>
+function checksApp(){const l=runChecks();if(!l.length)return'<p style="padding:14px">✅ Aucun problème détecté.</p>';const lbl={err:['erreur','erreurs'],warn:['avertissement','avertissements'],info:['remarque','remarques']};
+  return`<div style="margin-bottom:8px">${['err','warn','info'].map(s=>`<span class="chip"><i class="sev ${s}"></i>${(k=>k+' '+lbl[s][k>1?1:0])(l.filter(x=>x.sev===s).length)}</span>`).join('')}${l.some(x=>x.fix==='orphan')&&!S.ro?'<button class="mini" data-fix="orphans">Supprimer les connecteurs orphelins</button>':''}</div>
    <div class="invwrap">${l.map(c=>`<div class="issue"><i class="sev ${c.sev}"></i><span>${esc(c.msg)}</span><small>${esc(c.p.name)}</small>${c.id?`<button class="lb" data-loc="${c.id}" title="Voir">⌖</button>`:''}</div>`).join('')}</div>`}
 
 /* ---------- CSV ---------- */
@@ -1611,7 +1658,7 @@ function localSnapshot(name){let l=localVersions(),autos=0;l.unshift({t:Date.now
   for(let guard=0;guard<50;guard++){try{localStorage.setItem(VKEY,JSON.stringify(l));break}catch(e){const i=l.map(v=>!v.name).lastIndexOf(true);if(i<1)break;l.splice(i,1)}}}
 let lastAutoV=null;function autoVersion(){if(NET.on)return;const now=Date.now();if(lastAutoV==null){const l=localVersions();lastAutoV=l.length?l[0].t:0}if(now-lastAutoV>10*60e3){lastAutoV=now;localSnapshot('')}}
 async function openVersions(){let list;try{list=NET.on?await NET.api(`/api/diagrams/${NET.diag}/versions`):localVersions().map(v=>({t:v.t,name:v.name,by:'ce navigateur'}))}catch(e){return toast('⚠️ '+e.message)}
-  const c=fmodal(`<h3>Historique des versions</h3><p class="tips">Une version est enregistrée automatiquement toutes les 10 minutes d'activité${NET.on?' sur le serveur':' dans ce navigateur'}. Créez une version nommée avant un rendu (ex. « Rendu intermédiaire »).</p>
+  const c=fmodal(`<h3>Historique des versions</h3><p class="tips">Pendant que l'on modifie le schéma, une version est enregistrée automatiquement${NET.on?' sur le serveur':' dans ce navigateur'}, au plus une toutes les 10 minutes. Créez une version nommée avant un rendu (ex. « Rendu intermédiaire »).</p>
     ${S.ro?'':'<form id="fVer" style="display:flex;gap:8px"><input type="text" name="name" placeholder="Nom de la version" required style="flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit"><button class="btn pri">Créer une version</button></form>'}
     <div class="dlist">${list.map(v=>`<div class="ditem" style="cursor:default"><div class="grow"><b>${esc(v.name||'Sauvegarde automatique')}</b><small>${new Date(v.t).toLocaleString('fr-FR')}${v.by?' · '+esc(v.by):''}</small></div>${v.name?'<span class="badge">nommée</span>':''}<button class="mini" data-vprev="${v.t}">Aperçu</button>${S.ro?'':`<button class="mini" data-vres="${v.t}">Restaurer</button>`}${NET.on&&NET.me&&NET.me.role==='admin'?`<button class="mini" data-vdel="${v.t}" title="Supprimer cette version (administrateur)" style="color:#ef4444">Supprimer</button>`:''}</div>`).join('')||'<p class="tips">Aucune version pour l\'instant.</p>'}</div><div class="btns">${NET.on&&NET.me&&NET.me.role==='admin'&&list.length>5?'<button class="btn" data-vold style="color:#ef4444;margin-right:auto">Supprimer les anciennes (garder les 5 dernières)</button>':''}<button class="btn" data-close>Fermer</button></div>`,'wide');
   const f=$('#fVer');if(f)f.onsubmit=async e=>{e.preventDefault();const name=new FormData(f).get('name');try{commit();if(NET.on)await NET.api(`/api/diagrams/${NET.diag}/versions`,'POST',{name});else localSnapshot(name);toast('Version « '+name+' » créée ✓');openVersions()}catch(er){toast('⚠️ '+er.message)}};
@@ -1673,9 +1720,9 @@ function coverHTML(end){const cv=(S.doc.settings||{}).cover||{},sc=scenesOf(),nb
      <button class="cv-go" data-cmd="scNext">Commencer <span>→</span></button><p class="cv-keys"><kbd>→</kbd> avancer · <kbd>Espace</kbd> lecture automatique · <kbd>L</kbd> pointeur laser · <kbd>Échap</kbd> quitter</p></div>`}
 function showCover(end){const sc=scenesOf();S.sceneIdx=end?sc.length:-1;S.focus=null;if(!end){stopPlay(false)}else stopPlay(false);const c=$('#cover');c.innerHTML=coverHTML(end);c.className='open'+(end?' end':'');updSceneBar();render();fit()}
 function hideCover(){const c=$('#cover');if(c.classList.contains('open')){c.classList.add('out');setTimeout(()=>{c.className='';c.innerHTML=''},450)}}
-function presentStart(){S.playing=false;if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(()=>{fsEntered=true;setTimeout(()=>scenesOf().length?showCover(false):fit(),120)}).catch(()=>{});
+function presentStart(){S.playing=false;S.presentFrom=S.cur;if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(()=>{fsEntered=true;setTimeout(()=>scenesOf().length?showCover(false):fit(),120)}).catch(()=>{});
   if(scenesOf().length)showCover(false);else fit()}
-function presentStop(){stopPlay(false);const c=$('#cover');c.className='';c.innerHTML='';setLaser(false);if(fsEntered&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});fsEntered=false}
+function presentStop(){stopPlay(false);/* retour à la page d'où l'on a lancé la présentation */if(S.presentFrom!=null&&S.presentFrom!==S.cur&&S.doc.pages[S.presentFrom])goPage(S.presentFrom);S.presentFrom=null;const c=$('#cover');c.className='';c.innerHTML='';setLaser(false);if(fsEntered&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});fsEntered=false}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsEntered&&S.present){fsEntered=false;togglePresent()}});
 function stopPlay(redraw=true){S.playing=false;clearTimeout(playT);if(redraw)updSceneBar()}
 function schedulePlay(){clearTimeout(playT);if(!S.playing||!S.present)return;const sc=scenesOf(),s=sc[S.sceneIdx];playT=setTimeout(()=>CMDX.scNext(),((s&&s.duration)||7)*1000)}
@@ -1853,7 +1900,8 @@ const TEMPLATES=[
    b.c(inet,waf,'wan',{label:'HTTPS'});b.c(waf,fw,'ethernet');b.c(fw,web,'ethernet',{route:'yx'});b.c(fw,mail,'ethernet',{route:'yx'});b.c(fw,ad,'ethernet',{route:'yx'});b.c(ad,pcs,'ethernet');
    const logs={style:'dashed',color:'#a855f7',label:'Journaux',arrow:'end',flow:true};b.c(fw,siem,'',{...logs,route:'xy'});b.c(web,siem,'',{...logs,route:'xy'});b.c(ids,siem,'',{...logs,label:'Alertes'});b.c(siem,ana,'',{color:'#a855f7',arrow:'end',route:'xy'});return b.page()}},
  {id:'vpn',name:'Multi-sites & VPN',desc:'Siège et agence reliés par un tunnel IPsec, lien de secours 4G, Wi-Fi d\'agence.',icons:['building','router','lock'],build:()=>sampleDoc().pages[1]}];
-function openTemplates(){const c=fmodal(`<h3>Nouveau — partir d'un modèle</h3><p class="tips">Chaque modèle est complet : zones avec sous-réseaux et VLANs, fiches techniques, types de liaison et débits. Ajoutez-le comme page du schéma actuel, ou créez un nouveau schéma.</p><div class="tgrid">${TEMPLATES.map(t=>`<div class="tcard"><div class="thumbs">${t.icons.map(i=>thumb(ICON_MAP[i])).join('')}</div><b>${esc(t.name)}</b><p>${esc(t.desc)}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${t.id==='blank'||S.ro||t.doc?'':`<button class="mini" data-tadd="${t.id}">Ajouter comme page</button>`}<button class="mini" data-tnew="${t.id}">${NET.on?'Nouveau schéma partagé':'Nouveau schéma'}</button></div></div>`).join('')}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`);
+function openTemplates(){const noCur=NET.on&&(HOME.isOpen()||!NET.diag);/* depuis l'accueil, aucun schéma n'est ouvert : pas d'« Ajouter comme page » */
+  const c=fmodal(`<h3>Nouveau — partir d'un modèle</h3><p class="tips">Chaque modèle est complet : zones avec sous-réseaux et VLANs, fiches techniques, types de liaison et débits. ${noCur?'Choisissez-en un pour créer un nouveau schéma.':'Ajoutez-le comme page du schéma actuel, ou créez un nouveau schéma.'}</p><div class="tgrid">${TEMPLATES.map(t=>`<div class="tcard"><div class="thumbs">${t.icons.map(i=>thumb(ICON_MAP[i])).join('')}</div><b>${esc(t.name)}</b><p>${esc(t.desc)}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${t.id==='blank'||S.ro||t.doc||noCur?'':`<button class="mini" data-tadd="${t.id}">Ajouter comme page</button>`}<button class="mini" data-tnew="${t.id}">Créer un nouveau schéma</button></div></div>`).join('')}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`);
   c.onclick=async e=>{const t=e.target.closest('[data-tadd],[data-tnew]');if(!t)return;const tp=TEMPLATES.find(x=>x.id===(t.dataset.tadd||t.dataset.tnew));
     if(t.dataset.tadd){const p=tp.build();p.name=tp.name;S.doc.pages.push(p);commit();closeModals();goPage(S.doc.pages.length-1);requestAnimationFrame(fit);return toast('Modèle ajouté : '+tp.name)}
     let doc;if(tp.doc)doc=tp.doc();else if(tp.id==='blank')doc=blankDoc();else if(tp.id==='3tiers'){const sd=sampleDoc();doc={...sd,title:tp.name,pages:[sd.pages[0]]}}else{const pg=tp.build();pg.name=tp.name;doc={v:1,title:tp.name,pages:[pg],customIcons:[]}}
@@ -1996,38 +2044,39 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
     if(!groups.has(k))groups.set(k,{key:k,vlan:useVlan?v:'',cidr:'',hosts:[]});const g=groups.get(k);g.hosts.push(h);if(!g.cidr&&ip)g.cidr=sub24(ip)}
   const gl=[...groups.values()].sort((a,b)=>a.key==='x'?1:b.key==='x'?-1:(+a.vlan||0)-(+b.vlan||0)||(ip2n((a.cidr||'').split('/')[0])??0)-(ip2n((b.cidr||'').split('/')[0])??0));
   const isGw=h=>['router','firewall'].includes(h.icon)||(/\.(1|254)$/.test((h.info||{}).ip||'')&&!['switch','wifi','printer','camera','desktop','laptop','mobile','storage','database','ad','sbc','hypervisor','mail'].includes(h.icon)),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
-  const byKey=new Map(),multi=gl.length>1,PER_ROW=4;let cx=0,cy=0,rowH=0,col=0;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
+  const byKey=new Map(),multi=gl.length>1,PER_ROW=Math.max(2,Math.ceil(Math.sqrt(gl.length))),GAP=multi?8:3,rowsY=[0];let cx=0,cy=0,rowH=0,col=0;const core=multi?mkNode('router',-7,0,{label:'Cœur de réseau',sub:'à préciser',desc:'Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.'}):null;
   const switches=[];
   gl.forEach((g,gi)=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0)),gw=gws[0]||null,realSw=g.hosts.find(h=>h!==gw&&h.icon==='switch'),rest=g.hosts.filter(h=>h!==gw&&h!==realSw);
     const cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(rest.length||1)))),rows=Math.max(1,Math.ceil(rest.length/cols)),w=cols*3+1,h=rows*3+4;
-    if(col===PER_ROW){col=0;cx=0;cy+=rowH+3;rowH=0}
+    if(col===PER_ROW){col=0;cx=0;cy+=rowH+GAP;rowsY.push(cy);rowH=0}
     const zx=cx,zy=cy,c=ZONE_COLORS[gi%ZONE_COLORS.length];
     if(g.key!=='x')items.push(mkZone(zx,zy,w,h,{label:g.vlan?'VLAN '+g.vlan:g.cidr?'Réseau '+g.cidr:'Réseau',cidr:g.cidr,color:c}));
     else items.push(mkZone(zx,zy,w,h,{label:'Sans adresse IP',color:'#64748b',dashed:true}));
     const sw=realSw?mkNode('switch',zx+Math.floor(w/2),zy+1,realSw.o):mkNode('switch',zx+Math.floor(w/2),zy+1,{label:'Switch '+(g.vlan?'VLAN '+g.vlan:g.cidr?g.cidr.split('/')[0].replace(/\.0$/,'.x'):'d\'accès'),sub:'déduit',desc:'Switch déduit de l\'import : regroupe les équipements de ce réseau.'});items.push(sw);switches.push(sw);if(realSw)byKey.set(realSw,sw);
     rest.forEach((hh,i)=>{const n=mkNode(hh.icon,zx+1+(i%cols)*3,zy+4+Math.floor(i/cols)*3,hh.o);items.push(n);byKey.set(hh,n)});
-    if(gw){const n=mkNode(gw.icon==='firewall'?'firewall':'router',zx-2,zy+1,gw.o);n.x=multi?zx+1:zx+Math.max(1,Math.floor(w/2)-3);n.y=zy+1;items.push(n);byKey.set(gw,n);link(sw,n);if(core)link(n,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'})}
-    else if(core)link(sw,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'yx'});
+    if(gw){const n=mkNode(gw.icon==='firewall'?'firewall':'router',zx-2,zy+1,gw.o);n.x=multi?zx+1:zx+Math.max(1,Math.floor(w/2)-3);n.y=zy+1;items.push(n);byKey.set(gw,n);link(sw,n);if(core)link(n,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'direct'})}
+    else if(core)link(sw,core,{media:'fibre',color:MEDIA.fibre.color,width:3,route:'direct'});
     g.sw=sw;g.gw=gw;cx+=w+3;rowH=Math.max(rowH,h);col++});
-  if(core){const xs=switches.map(n=>n.x);core.x=Math.round((Math.min(...xs)+Math.max(...xs))/2);core.y=Math.min(...switches.map(n=>n.y))-6;items.push(core)}
+  /* cœur de réseau : dans l'allée entre la 1re et la 2e rangée de zones (ou au-dessus d'une rangée unique), au milieu */
+  if(core){const xs=switches.map(n=>n.x);core.x=Math.round((Math.min(...xs)+Math.max(...xs))/2);core.y=rowsY.length>1?rowsY[1]-Math.ceil(GAP/2):Math.min(...switches.map(n=>n.y))-5;items.push(core)}
   // liens : colonne « Relié à » si elle désigne un équipement connu, sinon le switch de la zone
   const find=t=>{t=norm(String(t||'')).trim();if(!t)return null;for(const[h,n]of byKey)if(norm(n.label)===t||norm((n.info||{}).hostname||'')===t||(n.info||{}).ip===t)return n;return null};
   for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
   return{id:uid(),name,items}}
 /* depuis l'accueil (ou un schéma déjà rempli), un import crée un schéma neuf ; sinon il remplit la page vide en cours */
-function placeGenerated(pg,title){
+function placeGenerated(pg,title){FIT_MIN=.5;
   if(NET.on&&(HOME.isOpen()||!NET.diag))return NET.importDoc({v:1,title,pages:[pg],customIcons:[]},title);
   S.doc.pages.push(pg);commit();goPage(S.doc.pages.length-1);requestAnimationFrame(fit)}
 /* ---------- import : routage des fichiers ---------- */
 CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['json','Fichier Isomesh','Un schéma enregistré (.json).','files'],
   ['csv','Inventaire CSV','Crée ou met à jour des équipements depuis un tableur (Excel → CSV). Colonnes reconnues : Nom, Type, Hostname, IP, VLAN, OS, Rôle, Responsable, Statut, Notes, Relié à, Liaison, + colonnes libres. Sur une page vide, le plan (zones, switchs, liaisons) est généré.','database'],
-  ['nmap','Scan réseau Nmap','Cartographie un réseau existant : nmap -sV -O -oX scan.xml 192.168.1.0/24. Une zone par sous-réseau, switchs et passerelles déduits, icônes devinées d\'après l\'OS et les ports ouverts.','globe'],
+  ['nmap','Scan réseau Nmap','Cartographie un réseau existant à partir de :<code class="imp-cmd">nmap &#8209;sV &#8209;O &#8209;oX scan.xml 192.168.1.0/24</code>Une zone par sous-réseau, switchs et passerelles déduits, icônes devinées d\'après l\'OS et les ports ouverts.','monitoring'],
   ['dsl','Texte → schéma','Décrivez l\'architecture en quelques lignes, le placement est automatique.','block'],
   ['tpl','Modèles','LAN d\'entreprise, lab Active Directory, home lab, Kubernetes, SOC, multi-sites…','cloud'],
   ['icons','Icônes (PNG / SVG)','Ajoutez vos propres icônes, par exemple des packs isométriques sous licence libre.','server'],
   ['iconurl','Icône depuis un lien','Collez l\'adresse d\'une image (PNG, SVG, WebP…) trouvée sur le web : elle est ajoutée à « Mes icônes ».','globe'],
-  ['pack','Pack d\'icônes','Un fichier .isomesh-icons.json exporté par un collègue ou depuis un autre schéma.','files']]
+  ['pack','Pack d\'icônes','Un fichier .isomesh-icons.json exporté par un collègue ou depuis un autre schéma.','storage']]
   .map(([k,t,d,ic])=>`<div class="tcard"><div class="thumbs">${thumb(ICON_MAP[ic])}</div><b>${t}</b><p>${d}</p><button class="mini" data-imp="${k}">Choisir…</button></div>`).join('')}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`);
   c.onclick=e=>{const k=e.target.dataset.imp;if(!k)return;if(k==='dsl')return openDSL();if(k==='tpl')return openTemplates();if(k==='icons'){closeModals();return $('#fIcon').click()}if(k==='iconurl'){closeModals();return importIconUrl()}if(k==='pack'){closeModals();return importIconPack()}
     const f=$('#fAny');f.accept={json:'.json',csv:'.csv,.txt',nmap:'.xml'}[k];f.click()}};
@@ -2229,7 +2278,7 @@ const NOTIF={list:[],unread:0,timer:null,pending:null,
   render(){const ic={mention:'@',reply:'↩',comment:'💬',edit:'✎'},perm='Notification'in window&&Notification.permission==='default';
     $('#notifPop').innerHTML=`<div class="np-h"><b>Notifications</b>${this.unread?'<button class="lb" data-nall>Tout marquer comme lu</button>':''}</div>
       <div class="np-l">${this.list.map(n=>`<div class="np-i${n.read?'':' unread'}" data-nid="${n.id}"><span class="np-ic">${ic[n.type]||'•'}</span><div><div>${this.text(n)}</div>${n.text?`<q>${esc(n.text)}</q>`:''}<small>${ago(n.t)}</small></div></div>`).join('')||'<p class="tips" style="padding:14px">Rien de nouveau. Vous serez prévenu ici quand on vous répond, qu\'on vous mentionne avec @identifiant, ou qu\'un schéma que vous suivez change.</p>'}</div>
-      ${perm?'<div class="np-f"><button class="mini" data-nperm>Activer les notifications du navigateur</button></div>':''}`},
+      <div class="np-f"><small style="color:var(--muted)">Modifications d'un schéma suivi : une alerte au plus toutes les 30 minutes par schéma, et seulement si vous n'êtes pas dessus à ce moment-là.</small>${perm?'<br><button class="mini" data-nperm style="margin-top:6px">Activer les notifications du navigateur</button>':''}</div>`},
   async open(n){$('#notifPop').style.display='none';if(!n.read){n.read=true;this.unread=Math.max(0,this.unread-1);this.badge();NET.api('/api/notifications/read','POST',{ids:[n.id]}).catch(()=>{})}
     if(n.diag!==NET.diag){this.pending=n.item;NET.join(n.diag)}else if(n.item)locate(n.item)}};
 $('#notifPop').addEventListener('click',async e=>{const t=e.target;
@@ -2330,12 +2379,12 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
     const f={id:'f'+uid()+uid(),name:n.trim().slice(0,60),color:pf?pf.color:FOLD_COLORS[this.folders.length%FOLD_COLORS.length],parent:parent||null};this.folders.push(f);if(parent){this.expanded.add(parent);this.saveExp()}
     if(thenMove)this.place[thenMove]=f.id;await this.saveFolders();toast(thenMove?'Schéma rangé dans « '+f.name+' »':'Dossier « '+f.name+' » créé');return f},
   async moveTo(id,fid){const d=this.list.find(x=>x.id===id);if(!d)return;const f=this.fold(fid);
-    try{if(f&&f.team){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:fid});this.tplace[id]=fid;delete this.place[id]}
+    let shared=false;try{if(f&&f.team){shared=(await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:fid})||{}).shared;this.tplace[id]=fid;delete this.place[id];if(shared)d.team='read'}
       else if(f)this.place[id]=fid;
       else if(this.place[id]&&this.fold(this.place[id]))delete this.place[id];
       else if(this.tplace[id]){await NET.api('/api/team-folders/place','PUT',{diagram:id,folder:null});delete this.tplace[id]}}catch(e){return toast('⚠️ '+e.message)}
     await this.saveFolders();
-    toast(fid?'« '+d.title+' » rangé dans « '+this.fold(fid).name+' »':'« '+d.title+' » retiré du dossier')},
+    toast(fid?'« '+d.title+' » rangé dans « '+this.fold(fid).name+' »'+(shared?' : il était privé, toute l\'équipe peut maintenant le lire':''):'« '+d.title+' » retiré du dossier',shared?6000:undefined)},
   /* déplacer un dossier dans l'arbre (même arbre : équipe ou personnel) */
   async setParent(fid,parent){const f=this.fold(fid);if(!f||(f.parent||null)===(parent||null))return;const pf=parent?this.fold(parent):null;
     if(pf&&!!pf.team!==!!f.team)return toast(!NET.me.shareFolders?'⚠️ Seul un compte autorisé par un administrateur peut passer un dossier d\'équipe en personnel ou l\'inverse':f.team?'⚠️ Dossier d\'équipe : utilisez « Rendre personnel » dans son menu ⋯ pour le passer dans vos dossiers':'⚠️ Dossier personnel : utilisez « Partager avec l\'équipe » dans son menu ⋯ pour le mettre en équipe');
@@ -2345,7 +2394,8 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
     if(f.team){try{await NET.api('/api/team-folders/'+fid,'PATCH',{parent:parent||null})}catch(e){toast('⚠️ '+e.message)}await this.loadFolders();this.renderGrid()}
     else{f.parent=parent||null;await this.saveFolders()}
     if(parent){this.expanded.add(parent);this.saveExp()}toast('« '+f.name+' » déplacé '+(pf?'dans « '+pf.name+' »':'à la racine'))},
-  folderMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),r=btn.getBoundingClientRect(),vw=NET.me.role==='viewer';
+  folderMenu(fid,btn){const f=this.fold(fid),m=$('#hmMenu'),vw=NET.me.role==='viewer';/* le menu s'ouvre sous la tuile entière, sans en masquer le bas */
+    const br=btn.getBoundingClientRect(),tile=btn.closest('.hm-fold'),tr=tile?tile.getBoundingClientRect():br,r={left:br.left,right:br.right,top:tr.top,bottom:tr.bottom};
     const sub=this.canFill(f)?`<button data-fa="sub" data-id="${fid}">+ Nouveau sous-dossier</button>`:'',acc=this.canAccessF(f)?`<button data-fa="access" data-id="${fid}">🔒 Accès au dossier…</button>`:'';
     if(f.team&&!f.canEdit){m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button>${sub}${acc}<div class="hd" style="text-transform:none;letter-spacing:0">${this.lock(f)?`Dossier réservé${f.right?' · votre droit : '+RIGHT_LBL[f.right]:''}. Seuls ses gestionnaires ou un administrateur le modifient.`:`Dossier d'équipe créé par ${esc(f.by||'—')}. Seul son créateur ou un administrateur peut le modifier.`}</div>`;return this.place_(m,r)}
     m.innerHTML=`<button data-fa="open" data-id="${fid}">Ouvrir</button>${sub}<button data-fa="rename" data-id="${fid}">Renommer</button><button data-fa="mvf" data-id="${fid}">Déplacer vers…</button>${acc}
@@ -2488,7 +2538,9 @@ $('#hmMenu').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');
   const dup=m==='POST'&&String(u).match(/^\/api\/diagrams\/([\w-]+)\/duplicate$/),f=dup?HOME.fid({id:dup[1]}):(u==='/api/diagrams'&&m==='POST'&&HOME.isOpen()?HOME.folder:null),fo=HOME.fold(f);
   /* dossier d'équipe : le serveur range le schéma dès sa création (un dossier réservé ne le laisse jamais visible de tous) */
   if(fo&&fo.team&&!dup)b={...b,folder:f};
-  const r=await api.call(this,u,m,b);try{
+  const r=await api.call(this,u,m,b);
+  if(r&&r.id&&u==='/api/diagrams'&&m==='POST')setTimeout(()=>toast(r.reserved?'🔒 Rangé dans le dossier réservé « '+r.folder+' » : seuls ses membres le voient':r.team==='read'?'👥 Rangé dans « '+r.folder+' » : toute l\'équipe peut le lire (Partager › Gérer les accès pour changer)':'🔒 Schéma privé : vous seul le voyez. Partager › Gérer les accès pour l\'ouvrir à d\'autres',6000),900);
+  try{
   if(r&&r.id&&fo){if(fo.team)await HOME.loadFolders();else{HOME.place[r.id]=f;await api.call(this,'/api/folders','PUT',{folders:HOME.folders,place:HOME.place})}}}catch(e){}return r}}
 /* glisser une carte sur un dossier pour l'y ranger (ou sur « Tous les schémas » pour l'en sortir) */
 {let dragId=null,dragF=null;const h=$('#home');
@@ -2511,11 +2563,13 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e
 /* ---------- aperçus automatiques des schémas (vignettes de la page d'accueil) ---------- */
 const THUMB={t:null,
   schedule(delay=8000){if(!NET.on||!NET.diag||!(NET.right==='edit'||NET.right==='manage'))return;clearTimeout(this.t);this.t=setTimeout(()=>this.make(),delay)},
-  async make(){if(!NET.diag||S.preview||document.body.classList.contains('present')||S.tool==='analyze'||S.focus||S.drag||document.hidden)return this.schedule(15000);
+  async make(force){if(!NET.diag||S.preview||document.body.classList.contains('present')||S.tool==='analyze'||S.focus||S.drag||document.hidden)return this.schedule(15000);
     const id=NET.diag;try{const{w,h,svg:s}=exportSVG('theme',false),W=560,H=340,src=await svgToCanvas(s,w,h,Math.min(2,Math.max(W/w,H/h)*1.05),T().bg),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle=T().bg;x.fillRect(0,0,W,H);
       const k=Math.min(W/src.width,H/src.height)*.94,dw=src.width*k,dh=src.height*k;x.drawImage(src,(W-dw)/2,(H-dh)/2,dw,dh);
-      if(id===NET.diag)await NET.api(`/api/diagrams/${id}/thumb`,'PUT',{data:c.toDataURL('image/jpeg',.82)})}catch(e){}}};
+      if(id===NET.diag||force)await NET.api(`/api/diagrams/${id}/thumb`,'PUT',{data:c.toDataURL('image/jpeg',.82)})}catch(e){}}};
 {const sd=NET.send;NET.send=function(ops){sd.call(this,ops);THUMB.schedule()}}
+/* schéma sans aperçu (jamais modifié depuis l'interface) : vignette faite peu après l'ouverture ; aperçu en attente au moment de quitter : fait tout de suite */
+{const jn=NET.join;NET.join=function(id){if(THUMB.t&&this.diag&&this.diag!==id){clearTimeout(THUMB.t);THUMB.t=null;try{THUMB.make(true)}catch(e){}}const r=jn.call(this,id);const d=(HOME.list||[]).find(x=>x.id===id);if(d&&!d.thumb)setTimeout(()=>{if(NET.diag===id)THUMB.schedule(1500)},1500);return r}}
 {const om=NET.onMsg;NET.onMsg=function(m){const r=om.call(this,m);if(m.t==='init')THUMB.schedule(3000);return r}}
 
 /* ---------- branchement sur le rendu ---------- */
@@ -2566,7 +2620,7 @@ body.embed #embedBar{display:flex}#embedBar svg.lg{width:20px;height:20px;flex:n
 .au-tile.bad{border-color:#ef444477;background:color-mix(in srgb,#ef4444 9%,var(--panel2))}.au-tile.bad b{color:#ef4444}.au-tile.sec b{color:#f59e0b}
 .au-warn{border:1px solid #ef444477;background:color-mix(in srgb,#ef4444 8%,transparent);border-radius:9px;padding:9px 12px;font-size:12.5px;margin-bottom:10px}
 .au-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.au-cat{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:99px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}.au-cat.on{background:var(--accent,#4F6EF7);border-color:transparent;color:#fff}
-.au-list{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 4px}
+.au-list{height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 4px}
 .au-day{position:sticky;top:0;z-index:1;background:var(--panel);padding:9px 8px 5px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line)}.au-day::first-letter{text-transform:uppercase}
 .au-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:12.5px}.au-row:hover{background:var(--panel2)}
 .au-time{color:var(--muted);font-variant-numeric:tabular-nums;width:38px;flex:none}.au-ic{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--panel2);border:1px solid var(--line)}
@@ -2620,7 +2674,7 @@ const RACK={cur:null,drag:null,
   open(rid){const rs=this.racks();if(rid&&rs.some(x=>x.n.id===rid))this.cur=rid;else if(!rs.some(x=>x.n.id===this.cur))this.cur=rs[0]&&rs[0].n.id;this.draw()},
   draw(){const rs=this.racks();
     if(!rs.length){const c=fmodal(`<h3>Vue baies</h3><div class="rk-empty"><p>Ce schéma ne contient pas encore de baie.</p><p class="tips">Placez l'icône <b>Baie / Rack</b> (catégorie Calcul) sur la grille, puis rangez vos serveurs, switchs et onduleurs dedans, au U près.</p>${S.ro?'':'<button class="btn pri" data-rk="add">+ Ajouter une baie sur cette page</button>'}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`,'wide');
-      c.onclick=e=>{if(e.target.closest('[data-rk=add]')){const v=S.view,r=svg.getBoundingClientRect(),wx=(r.width/2-v.x)/v.k,wy=(r.height/2-v.y)/v.k,[gx,gy]=unW(wx,wy);const n=mkNode('rack',Math.round(gx),Math.round(gy),{label:'Baie A',info:{rackU:42}});items().push(n);commit();render();this.open(n.id)}};return}
+      c.onclick=e=>{if(e.target.closest('[data-rk=add]')){const v=S.view,r=svg.getBoundingClientRect(),wx=(r.width/2-v.x)/v.k,wy=(r.height/2-v.y)/v.k,[gx,gy]=unW(wx,wy);const[fx,fy]=rackSpot(gx,gy),n=mkNode('rack',fx,fy,{label:'Baie A',info:{rackU:42}});items().push(n);commit();render();this.open(n.id)}};return}
     const f=findItem(this.cur),rk=f.it,sz=this.size(rk),_u=(this.UH=Math.max(11,Math.min(20,Math.floor((innerHeight-260)/sz)))),pl=this.placed(rk.id),used=pl.reduce((a,{n})=>a+this.hu(n),0),cand=this.candidates(rk.id),unplaced=this.inRack(rk.id).filter(x=>!(+(x.n.info||{}).ru>0));
     const c=fmodal(`<h3>Vue baies <small class="tips" style="font-weight:500">· élévation face avant</small></h3>
       <div class="rk-tabs">${rs.map(({n,p})=>`<button class="tab${n.id===this.cur?' on':''}" data-rkt="${n.id}">🗄 ${esc(nodeName(n))} <small>${esc(p.name)}</small></button>`).join('')}</div>
@@ -2727,7 +2781,10 @@ const DOCS={t:null,
     if(ta)ta.oninput=()=>{$('#dcPrev').innerHTML=this.md(ta.value);S.doc.wiki=ta.value;clearTimeout(this.t);this.t=setTimeout(()=>commit(),700)};
     c.onchange=e=>{const s=e.target.closest('[data-dcref]');if(s&&s.value&&ta){const ins=`[[${s.value}]]`,p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+ins+ta.value.slice(ta.selectionEnd??p);ta.focus();ta.selectionStart=ta.selectionEnd=p+ins.length;s.value='';ta.oninput()}};
     c.onclick=e=>{const r=e.target.closest('[data-loc]');if(r){clearTimeout(this.t);commit();return locate(r.dataset.loc)}const b=e.target.closest('[data-dc]');if(!b)return;
-      if(b.dataset.dc==='tpl'&&ta){ta.value=this.TPL.replace('{titre}',S.doc.title||'Schéma');ta.oninput();b.remove()}
+      if(b.dataset.dc==='tpl'&&ta){/* le modèle renvoie vers des équipements qui existent vraiment dans ce schéma */
+        const ns=allNodes().map(x=>x.n),pick=re=>ns.find(n=>re.test(n.icon||'')||re.test(nodeName(n))),ref=n=>n?'[['+nodeName(n)+']]':'à compléter';
+        const fw=pick(/firewall|pare-feu|fw/i),sup=pick(/monitor|supervis|grafana|zabbix|prometheus|nagios|siem|dashboard/i);
+        ta.value=this.TPL.replace('{titre}',S.doc.title||'Schéma').replace('[[Pare-feu]]',ref(fw)).replace('[[Supervision]]',ref(sup));ta.oninput();b.remove()}
       if(b.dataset.dc==='md')download(fname(' - documentation.md'),new Blob([ta?ta.value:src],{type:'text/markdown;charset=utf-8'}))}}};
 CMDX.docs=()=>DOCS.open();
 
@@ -2735,7 +2792,7 @@ CMDX.docs=()=>DOCS.open();
 function showShareCreated(token,label,id){const u=location.origin+'/s/'+token,e=location.origin+'/e/'+token,code=`<iframe src="${e}" width="100%" height="520" style="border:0;border-radius:12px" loading="lazy" title="${(S.doc.title||'Schéma').replace(/"/g,'')}"></iframe>`;
   const c=fmodal(`<h3>Lien de consultation créé</h3><p class="tips">Pour « ${esc(label)} ». Le lien est déjà copié dans le presse-papiers. <b>Il ne sera plus affiché ensuite</b> : gardez-le maintenant.</p>
     ${F('Lien à envoyer (lecture seule, sans compte)',`<input type="text" readonly class="sh-code" value="${esc(u)}">`)}<div class="btns" style="margin-top:-4px;justify-content:flex-start"><button class="mini" data-cp="${esc(u)}">Copier le lien</button></div>
-    ${F('Intégrer dans un site, un wiki ou Notion (iframe)',`<textarea readonly rows="3" class="sh-code">${esc(code)}</textarea>`)}<div class="btns" style="margin-top:-4px;justify-content:flex-start"><button class="mini" data-cp="${esc(code)}">Copier le code d'intégration</button><a class="mini" href="${esc(e)}" target="_blank" rel="noopener" style="text-decoration:none">Aperçu ↗</a></div>
+    ${F('Intégrer dans un site, un wiki ou Notion (iframe)',`<textarea readonly rows="3" class="sh-code">${esc(code)}</textarea>`)}<div class="btns" style="margin-top:-4px;justify-content:flex-start"><button class="mini" data-cp="${esc(code)}">Copier le code d'intégration</button><a class="mini" href="${esc(e)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)">Aperçu ↗</a></div>
     <p class="tips">La version intégrée affiche le schéma en plein cadre : déplacement, zoom, pages, survol des fiches. Elle expire et se révoque avec le lien.</p><div class="btns"><button class="btn pri" data-done>Terminé</button></div>`,'wide');
   c.onclick=async ev=>{const b=ev.target.closest('[data-cp]');if(b){try{await navigator.clipboard.writeText(b.dataset.cp);toast('Copié ✓')}catch(er){}}if(ev.target.closest('[data-done]'))openShares(id)}}
 const EMBED={init(){const b=$('#embedBar'),tok=location.pathname.split('/')[2],pg=S.doc.pages;

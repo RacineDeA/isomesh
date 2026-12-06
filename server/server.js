@@ -247,9 +247,9 @@ function refreshRights() {
     else if (r !== c.right) { c.right = r; c.ws.send(JSON.stringify({ t: 'role', right: r })); }
   }
 }
-function createDiagram(user, title, doc) {
+function createDiagram(user, title, doc, team = 'none') {
   const id = uid(9), now = Date.now();
-  writeJSON(diagPath(id), { id, doc: sanitizeDoc(doc, title), created: now, createdBy: user.id, updated: now, updatedBy: user.id, access: { team: 'read', users: {} } });
+  writeJSON(diagPath(id), { id, doc: sanitizeDoc(doc, title), created: now, createdBy: user.id, updated: now, updatedBy: user.id, access: { team: ['read', 'edit'].includes(team) ? team : 'none', users: {} } });
   return id;
 }
 function openRoom(id) {
@@ -318,7 +318,22 @@ function notifEvents(room, ops) {
     if (!ex) ev.push({ type: 'comment', it: op.item, text: op.item.text });
     else if ((op.item.replies || []).length > (ex.replies || []).length) { const r = op.item.replies[op.item.replies.length - 1]; ev.push({ type: 'reply', it: op.item, ex, text: r && r.text }); }
   }
-  return { ev, edit: ops.some(op => !(op.o === 'put' && op.item && op.item.kind === 'comment') && !(op.o === 'del' && false)) };
+  /* résumé lisible de la modification (1re opération), pour la notification */
+  const eo = ops.filter(op => !(op.o === 'put' && op.item && op.item.kind === 'comment'));
+  if (!eo.length) return { ev, edit: null };
+  const KIND = { node: 'l\'élément', conn: 'une liaison', zone: 'la zone', text: 'le texte' };
+  const nm = it => it && (it.label || it.text) ? ` « ${String(it.label || it.text).slice(0, 60)} »` : '';
+  const op = eo[0], pg = room.doc.pages.find(x => x.id === op.p), ex = pg && op.item && pg.items.find(i => i.id === op.item.id);
+  let txt = 'Modification du schéma', item = null;
+  if (op.o === 'put' && op.item) { const k = op.item.kind, w = k === 'conn' ? 'une liaison' : (KIND[k] || 'un objet') + nm(op.item); txt = (ex ? 'A modifié ' : 'A ajouté ') + w; item = op.item.id; }
+  else if (op.o === 'del') { const old = pg && pg.items.find(i => i.id === op.id); txt = 'A supprimé ' + (old ? (old.kind === 'conn' ? 'une liaison' : (KIND[old.kind] || 'un objet') + nm(old)) : 'un objet'); }
+  else if (/page/i.test(op.o || '')) txt = 'A modifié les pages du schéma';
+  else if (op.o === 'meta') txt = 'A renommé le schéma';
+  else if (op.o === 'set' && op.k === 'wiki') txt = 'A modifié la documentation du schéma';
+  else if (op.o === 'icons') txt = 'A modifié les icônes du schéma';
+  if (eo.length > 1) txt += ` (et ${eo.length - 1} autre${eo.length > 2 ? 's' : ''} changement${eo.length > 2 ? 's' : ''})`;
+  if (pg && room.doc.pages.length > 1) txt += ` · page « ${String(pg.name || '').slice(0, 40)} »`;
+  return { ev, edit: { txt, item } };
 }
 function handleNotifs(room, actor, { ev, edit }) {
   const followers = users.filter(u => isFollower(room.meta, u.id)).map(u => u.id);
@@ -333,7 +348,7 @@ function handleNotifs(room, actor, { ev, edit }) {
     room.editNotif ||= {};
     const who = followers.filter(u => !here.has(u) && u !== actor.id && now - (room.editNotif[u] || 0) > 30 * 60e3);
     who.forEach(u => { room.editNotif[u] = now; });
-    if (who.length) notify(who, room, actor, 'edit', '', null);
+    if (who.length) notify(who, room, actor, 'edit', edit.txt, edit.item);
   }
 }
 
@@ -482,8 +497,8 @@ async function handle(req, res) {
         const room = loaded.get(id), src = room ? room.doc : (readJSON(diagPath(id), {}).doc || {});
         // Les commentaires restent internes à l'équipe : ils ne sont jamais montrés dans un lien de consultation
         const doc = { ...src, pages: (src.pages || []).map(pg => ({ ...pg, items: (pg.items || []).filter(i => i.kind !== 'comment') })) };
-        const own = users.find(u => u.id === meta.createdBy);
-        return send(res, 200, { doc, exp: sh_.exp, label: sh_.label, owner: own ? own.name : '', updated: meta.updated });
+        const by = users.find(u => u.id === sh_.by) || users.find(u => u.id === meta.createdBy);
+        return send(res, 200, { doc, exp: sh_.exp, label: sh_.label, owner: by ? by.name : '', updated: meta.updated });
       }
       failed('share:' + ip(req)); // liens inconnus : limite anti-balayage
       return send(res, 404, { error: 'Lien de consultation introuvable ou révoqué.' });
@@ -639,9 +654,11 @@ async function handle(req, res) {
       const tf = body.folder ? TEAMF.folders.find(x => x.id === body.folder) : null;
       if (body.folder && (!tf || !canSeeTeamF(me, tf))) return send(res, 404, { error: 'Dossier introuvable' });
       if (tf && !canFillTeamF(me, tf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
-      const t = String(body.title || 'Nouveau schéma').slice(0, 120), nid = createDiagram(me, t, body.doc);
-      if (tf) { TEAMF.place[nid] = tf.id; saveTeamF(); if (govFolder(tf.id)) privatize([nid]); }
-      audit(req, me, 'schema.creation', t); return send(res, 201, { id: nid });
+      /* privé par défaut ; dans un dossier d'équipe ouvert à tous, lisible par l'équipe ; dans un dossier réservé, accès des seuls membres */
+      const gv = tf ? govFolder(tf.id) : null, team = tf && !gv ? 'read' : 'none';
+      const t = String(body.title || 'Nouveau schéma').slice(0, 120), nid = createDiagram(me, t, body.doc, team);
+      if (tf) { TEAMF.place[nid] = tf.id; saveTeamF(); }
+      audit(req, me, 'schema.creation', t); return send(res, 201, { id: nid, team, folder: tf ? tf.name : null, reserved: !!gv });
     }
   }
   mm = p.match(/^\/api\/diagrams\/([\w-]+)\/access$/);
@@ -650,7 +667,7 @@ async function handle(req, res) {
     if (rightOn(me, meta) !== 'manage') return send(res, 403, { error: 'Vous n\'avez pas le droit de gérer les accès de ce schéma' });
     const own = users.find(u => u.id === meta.createdBy);
     const sp = govOf(id);
-    if (m === 'GET') return send(res, 200, { owner: own ? { id: own.id, name: own.name } : null, team: (meta.access && meta.access.team) || 'none', users: (meta.access && meta.access.users) || {}, space: sp ? sp.name : null });
+    if (m === 'GET') return send(res, 200, { owner: own ? { id: own.id, name: own.name } : null, team: (meta.access && meta.access.team) || 'none', users: (meta.access && meta.access.users) || {}, space: sp ? sp.name : null, spaceMembers: sp ? { ...sp.members } : null });
     if (m === 'PUT') {
       /* dans un dossier réservé, l'accès « équipe » reste à « aucun » : il ne doit pas reprendre effet si le schéma en sort */
       const team = !sp && ['none', 'read', 'edit'].includes(body.team) ? body.team : 'none', ul = {};
@@ -710,7 +727,9 @@ async function handle(req, res) {
     if (cur && !canFillTeamF(me, cur)) return send(res, 403, { error: 'Droit de modification requis dans le dossier où se trouve ce schéma' });
     if (tf && !canFillTeamF(me, tf.id)) return send(res, 403, { error: 'Droit de modification requis dans ce dossier' });
     if (!tf) delete TEAMF.place[d]; else TEAMF.place[d] = tf.id;
-    saveTeamF(); if (tf && govFolder(tf.id)) privatize([d]); refreshRights(); return send(res, 200, { ok: true });
+    let shared = false;
+    if (tf && !govFolder(tf.id) && rightOn(me, mt) === 'manage' && (!mt.access || !mt.access.team || mt.access.team === 'none')) { mt.access = { ...(mt.access || { users: {} }), team: 'read' }; saveMeta(d, mt); shared = true; audit(req, me, 'acces.modification', `${titleOf(d)} — équipe : read (rangé dans « ${tf.name} »)`); }
+    saveTeamF(); if (tf && govFolder(tf.id)) privatize([d]); refreshRights(); return send(res, 200, { ok: true, shared });
   }
   /* une branche personnelle devient un dossier d'équipe (avec ses sous-dossiers) */
   mm = p.match(/^\/api\/folders\/([\w-]+)\/to-team$/);
@@ -858,7 +877,8 @@ async function handle(req, res) {
     if (mm[2] === 'duplicate' && m === 'POST') {
       if (accRole(me) === 'viewer') return send(res, 403, { error: 'Votre compte est en lecture seule : création impossible' });
       const room = loaded.get(id), src = room ? room.doc : readJSON(diagPath(id), {}).doc;
-      const nid = createDiagram(me, (src.title || 'Schéma') + ' (copie)', { ...JSON.parse(JSON.stringify(src)), title: (src.title || 'Schéma') + ' (copie)' });
+      const sf0 = Object.prototype.hasOwnProperty.call(TEAMF.place, id) ? TEAMF.place[id] : null, keep = sf0 && canFillTeamF(me, sf0) && !govFolder(sf0);
+      const nid = createDiagram(me, (src.title || 'Schéma') + ' (copie)', { ...JSON.parse(JSON.stringify(src)), title: (src.title || 'Schéma') + ' (copie)' }, keep ? ((meta.access && meta.access.team) || 'none') : 'none');
       if (fs.existsSync(thumbPath(id))) fs.copyFileSync(thumbPath(id), thumbPath(nid)); audit(req, me, 'schema.duplication', src.title || id);
       const sf = Object.prototype.hasOwnProperty.call(TEAMF.place, id) ? TEAMF.place[id] : null;
       if (sf && canFillTeamF(me, sf)) { TEAMF.place[nid] = sf; saveTeamF(); if (govFolder(sf)) privatize([nid]); }
@@ -1049,7 +1069,7 @@ function onUpgrade(req, sock) {
     if (!room.clients.delete(cid)) return;
     writeStats();
     others({ t: 'leave', cid });
-    if (!room.clients.size && !room.gone) { if (room.snapDirty) snapshot(room, '', null); persist(room, true); loaded.delete(room.id); }
+    if (!room.clients.size && !room.gone) { if (room.snapDirty && Date.now() - (room.lastSnap || 0) > SNAP_MS) snapshot(room, '', null); /* au plus une version automatique toutes les 10 minutes, même si l'on ouvre et ferme souvent */ persist(room, true); loaded.delete(room.id); }
   });
 }
 setInterval(() => { for (const room of loaded.values()) for (const c of room.clients.values()) { if (!c.ws.alive) { c.ws.sock.destroy(); continue; } c.ws.alive = false; c.ws.frame(9, Buffer.alloc(0)); } }, 30e3).unref();
