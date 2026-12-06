@@ -55,7 +55,7 @@ const ACC_ROLES = ['admin', 'member', 'viewer'];
 const accRole = u => ACC_ROLES.includes(u.role) ? u.role : (u.admin ? 'admin' : 'member');
 /* droit de décider si un dossier est personnel ou d'équipe : toujours pour un administrateur, sur décision d'un administrateur pour un membre, jamais pour un lecteur */
 const canShareF = u => accRole(u) === 'admin' || (accRole(u) === 'member' && u.shareFolders === true);
-const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', shareFolders: canShareF(u), color: u.color });
+const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', shareFolders: canShareF(u), color: u.color, mfa: mfaOn(u), mfaRequired: mfaRequired(u) });
 /* Droits sur un schéma : none < read < edit < manage (le plus élevé s'applique) */
 const RIGHTS = ['none', 'read', 'edit', 'manage'], rank = r => Math.max(0, RIGHTS.indexOf(r));
 function rightOn(u, meta) {
@@ -81,6 +81,46 @@ function createUser({ username, name, password, admin, role }) {
   const u = { id: uid(), username, name: String(name || username).slice(0, 60), role: ACC_ROLES.includes(role) ? role : (admin ? 'admin' : 'member'), color: COLORS[users.length % COLORS.length], created: Date.now(), ...hashPw(password) };
   users.push(u); saveUsers(); return u;
 }
+
+/* ---------- double authentification (TOTP, RFC 6238) ----------
+   Facultative par défaut : chacun l'active dans « Mon compte ». Un administrateur peut l'exiger
+   pour les administrateurs ou pour tous (data/reglages.json). Codes de secours stockés hachés. */
+const SET_F = path.join(DATA, 'reglages.json'), MFA_POL = ['facultative', 'admins', 'tous'];
+const SETTINGS = Object.assign({ mfa: 'facultative' }, readJSON(SET_F, {}));
+if (!MFA_POL.includes(SETTINGS.mfa)) SETTINGS.mfa = 'facultative';
+const saveSettings = () => writeJSON(SET_F, SETTINGS);
+const mfaOn = u => !!(u && u.mfa && u.mfa.on && u.mfa.secret);
+const mfaRequired = u => SETTINGS.mfa === 'tous' || (SETTINGS.mfa === 'admins' && accRole(u) === 'admin');
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32enc(buf) { let bits = 0, val = 0, out = ''; for (const b of buf) { val = ((val << 8) | b) & 0xffff; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+function b32dec(s) { let bits = 0, val = 0; const out = []; for (const c of String(s).toUpperCase()) { const i = B32.indexOf(c); if (i < 0) continue; val = ((val << 5) | i) & 0xffff; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); }
+function totpAt(secret, counter) {
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(counter));
+  const h = crypto.createHmac('sha1', b32dec(secret)).update(msg).digest(), o = h[19] & 15;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1e6)).padStart(6, '0');
+}
+/* code à 6 chiffres accepté sur ±30 s ; un code déjà utilisé est refusé (rejeu) */
+function totpCheck(secret, code, last) {
+  code = String(code || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) return null;
+  const c0 = Math.floor(Date.now() / 30e3);
+  for (const c of [c0 - 1, c0, c0 + 1]) if (c > (last || 0) && crypto.timingSafeEqual(Buffer.from(totpAt(secret, c)), Buffer.from(code))) return c;
+  return null;
+}
+const newSecret = () => b32enc(crypto.randomBytes(20));
+const otpUri = (u, secret) => `otpauth://totp/${encodeURIComponent('Isomesh:' + u.username)}?secret=${secret}&issuer=Isomesh`;
+const normCode = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function newRecovery(u) { const codes = Array.from({ length: 10 }, () => { const h = crypto.randomBytes(5).toString('hex'); return h.slice(0, 5) + '-' + h.slice(5); }); u.mfa.codes = codes.map(c => sha(normCode(c))); return codes; }
+/* vérifie un code (6 chiffres ou code de secours) ; renvoie 'totp', 'secours' ou null */
+function mfaVerify(u, code) {
+  const c = totpCheck(u.mfa.secret, code, u.mfa.last); if (c != null) { u.mfa.last = c; saveUsers(); return 'totp'; }
+  const h = sha(normCode(code)), i = normCode(code).length === 10 ? (u.mfa.codes || []).indexOf(h) : -1;
+  if (i >= 0) { u.mfa.codes.splice(i, 1); saveUsers(); return 'secours'; }
+  return null;
+}
+function mfaEnable(u, secret, counter) { u.mfa = { on: true, secret, since: Date.now(), last: counter }; delete u.mfaPending; const codes = newRecovery(u); saveUsers(); return codes; }
+/* étape intermédiaire de connexion : mot de passe correct, code attendu (5 minutes, 5 essais) */
+const MFA_T = new Map();
+function mfaTicket(u) { for (const [k, t] of MFA_T) if (t.exp < Date.now()) MFA_T.delete(k); const t = crypto.randomBytes(24).toString('base64url'); MFA_T.set(sha(t), { uid: u.id, exp: Date.now() + 5 * 60e3, tries: 0 }); return t; }
 
 /* ---------- schémas ---------- */
 const diagPath = id => path.join(DIAG_DIR, id + '.json');
@@ -461,13 +501,80 @@ async function handle(req, res) {
     const u = users.find(x => x.username.toLowerCase() === String(body.username || '').toLowerCase());
     if (!u) checkPw(DUMMY_USER, body.password);
     if (!u || !checkPw(u, body.password)) { failed(ip(req)); audit(req, null, 'connexion.echec', String(body.username || '').slice(0, 40)); STATS.fail++; STATS.lastFail = Date.now(); writeStats(); return send(res, 401, { error: 'Identifiant ou mot de passe incorrect' }); }
+    if (mfaOn(u) || mfaRequired(u)) return send(res, 200, { mfa: mfaOn(u) ? 'code' : 'setup', ticket: mfaTicket(u) });
     fails.delete(ip(req)); audit(req, u, 'connexion'); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u);
+  }
+  /* 2e étape de connexion : code de l'application d'authentification (ou code de secours) */
+  mm0b: if (p === '/api/login/mfa' || p === '/api/login/mfa/setup') {
+    if (m !== 'POST') break mm0b;
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    const k = sha(String(body.ticket || '')), tk = MFA_T.get(k), u = tk && users.find(x => x.id === tk.uid);
+    if (!tk || tk.exp < Date.now() || !u) { MFA_T.delete(k); return send(res, 401, { error: 'Connexion expirée : saisissez à nouveau votre mot de passe', restart: true }); }
+    if (p === '/api/login/mfa/setup') { if (mfaOn(u)) return send(res, 400, { error: 'Déjà activée' }); tk.secret = tk.secret || newSecret(); return send(res, 200, { secret: tk.secret, uri: otpUri(u, tk.secret) }); }
+    let codes = null, how = null;
+    if (mfaOn(u)) how = mfaVerify(u, body.code);
+    else if (tk.secret) { const c = totpCheck(tk.secret, body.code, 0); if (c != null) { codes = mfaEnable(u, tk.secret, c); how = 'activation'; } }
+    if (!how) {
+      tk.tries++; failed(ip(req)); audit(req, u, 'mfa.echec', 'Code incorrect à la connexion');
+      if (tk.tries >= 5) { MFA_T.delete(k); return send(res, 401, { error: 'Trop de codes incorrects : recommencez la connexion', restart: true }); }
+      return send(res, 401, { error: 'Code incorrect' });
+    }
+    MFA_T.delete(k); fails.delete(ip(req));
+    if (how === 'activation') audit(req, u, 'mfa.activation', 'À la connexion (exigée par l\'administrateur)');
+    audit(req, u, 'connexion', how === 'secours' ? `avec un code de secours (${u.mfa.codes.length} restant(s))` : 'double authentification');
+    STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u, codes ? { codes } : how === 'secours' ? { codesLeft: u.mfa.codes.length } : null);
   }
   if (p === '/api/logout' && m === 'POST') {
     if (me) audit(req, me, 'deconnexion'); const t = parseCookies(req.headers.cookie).isomesh_sid; if (t) { delete sessions[sha(t)]; saveSessions(); }
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
   }
   if (!me) return send(res, 401, { error: 'Non connecté' });
+  if (mfaRequired(me) && !mfaOn(me) && !(p === '/api/me' || p.startsWith('/api/me/mfa')))
+    return send(res, 403, { error: 'Votre administrateur exige la double authentification : activez-la dans « Mon compte »', mfaSetup: true });
+  /* double authentification de son propre compte */
+  if (p.startsWith('/api/me/mfa') && (m === 'GET' || m === 'POST')) {
+    const pwOk = () => { if (tooMany(ip(req))) return 429; if (!checkPw(me, body.password)) { failed(ip(req)); return 403; } return 0; };
+    const pwErr = c => send(res, c, { error: c === 429 ? 'Trop de tentatives, réessayez dans 10 minutes' : 'Mot de passe incorrect' });
+    if (p === '/api/me/mfa' && m === 'GET') return send(res, 200, { on: mfaOn(me), required: mfaRequired(me), policy: SETTINGS.mfa, since: mfaOn(me) ? me.mfa.since : null, codesLeft: mfaOn(me) ? (me.mfa.codes || []).length : 0 });
+    if (p === '/api/me/mfa/start' && m === 'POST') {
+      if (mfaOn(me)) return send(res, 400, { error: 'La double authentification est déjà active' });
+      const e = pwOk(); if (e) return pwErr(e);
+      me.mfaPending = { secret: newSecret(), exp: Date.now() + 15 * 60e3 }; saveUsers(); return send(res, 200, { secret: me.mfaPending.secret, uri: otpUri(me, me.mfaPending.secret) });
+    }
+    if (p === '/api/me/mfa/confirm' && m === 'POST') {
+      const pd = me.mfaPending; if (!pd || pd.exp < Date.now()) return send(res, 400, { error: 'Activation expirée : recommencez' });
+      if (tooMany(ip(req))) return pwErr(429);
+      const c = totpCheck(pd.secret, body.code, 0); if (c == null) { failed(ip(req)); return send(res, 400, { error: 'Code incorrect : vérifiez l\'heure de votre téléphone et réessayez' }); }
+      const codes = mfaEnable(me, pd.secret, c); audit(req, me, 'mfa.activation', 'Depuis « Mon compte »');
+      const cur = sha(parseCookies(req.headers.cookie).isomesh_sid || ''); for (const k in sessions) if (sessions[k].uid === me.id && k !== cur) delete sessions[k]; saveSessions();
+      return send(res, 200, { codes });
+    }
+    if (p === '/api/me/mfa/disable' && m === 'POST') {
+      if (!mfaOn(me)) return send(res, 200, { ok: true });
+      if (mfaRequired(me)) return send(res, 400, { error: 'Votre administrateur exige la double authentification : impossible de la désactiver' });
+      const e = pwOk(); if (e) return pwErr(e);
+      delete me.mfa; saveUsers(); audit(req, me, 'mfa.desactivation', 'Depuis « Mon compte »'); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/me/mfa/codes' && m === 'POST') {
+      if (!mfaOn(me)) return send(res, 400, { error: 'Double authentification inactive' });
+      const e = pwOk(); if (e) return pwErr(e);
+      const codes = newRecovery(me); saveUsers(); audit(req, me, 'mfa.codes', 'Nouveaux codes de secours'); return send(res, 200, { codes });
+    }
+  }
+  /* réglages du serveur (administrateurs) */
+  if (p === '/api/settings') {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    if (m === 'GET') return send(res, 200, { mfa: SETTINGS.mfa });
+    if (m === 'PUT') {
+      if (body.mfa !== undefined) {
+        if (!MFA_POL.includes(body.mfa)) return send(res, 400, { error: 'Valeur invalide' });
+        /* l'administrateur qui l'exige doit l'avoir lui-même, pour ne pas se bloquer */
+        if (body.mfa !== 'facultative' && !mfaOn(me)) return send(res, 400, { error: 'Activez d\'abord la double authentification sur votre propre compte (« Mon compte »)' });
+        if (body.mfa !== SETTINGS.mfa) { audit(req, me, 'reglages.mfa', { facultative: 'facultative', admins: 'obligatoire pour les administrateurs', tous: 'obligatoire pour tous' }[body.mfa]); SETTINGS.mfa = body.mfa; saveSettings(); }
+      }
+      return send(res, 200, { mfa: SETTINGS.mfa });
+    }
+  }
 
   if (p === '/api/me/password' && m === 'POST') {
     if (!checkPw(me, body.old)) return send(res, 403, { error: 'Mot de passe actuel incorrect' });
@@ -509,7 +616,8 @@ async function handle(req, res) {
         u.role = body.role; delete u.admin;
       }
       if (body.shareFolders !== undefined) { if (typeof body.shareFolders !== 'boolean') return send(res, 400, { error: 'Valeur invalide' }); if (body.shareFolders) u.shareFolders = true; else delete u.shareFolders; }
-      saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}${body.shareFolders !== undefined ? ' · partage des dossiers ' + (body.shareFolders ? 'autorisé' : 'retiré') : ''}`); return send(res, 200, publicUser(u));
+      if (body.mfaReset === true) { if (u.id === me.id) return send(res, 400, { error: 'Pour votre propre compte, passez par « Mon compte »' }); delete u.mfa; delete u.mfaPending; for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions(); }
+      saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}${body.shareFolders !== undefined ? ' · partage des dossiers ' + (body.shareFolders ? 'autorisé' : 'retiré') : ''}${body.mfaReset === true ? ' · double authentification réinitialisée' : ''}`); return send(res, 200, publicUser(u));
     }
   }
   if (p === '/api/icon-from-url' && m === 'POST') {
@@ -833,12 +941,12 @@ function writeStats(now) {
   if (now) go(); else statsT = setTimeout(go, 1000);
 }
 
-function login(res, u) {
+function login(res, u, extra) {
   const token = crypto.randomBytes(32).toString('base64url');
   sessions[sha(token)] = { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 };
   for (const k in sessions) if (sessions[k].exp < Date.now()) delete sessions[k];
   saveSessions();
-  send(res, 200, publicUser(u), { 'Set-Cookie': cookie(token, SESSION_DAYS * 86400) });
+  send(res, 200, { ...publicUser(u), ...(extra || {}) }, { 'Set-Cookie': cookie(token, SESSION_DAYS * 86400) });
 }
 
 function commentOpAllowed(d, op, user) {
@@ -898,6 +1006,7 @@ function onUpgrade(req, sock) {
   let oh = null; try { oh = new URL(origin).host; } catch { }
   if (!oh || !host || oh !== host) return bad('403 Forbidden');
   if (!user) return bad('401 Unauthorized');
+  if (mfaRequired(user) && !mfaOn(user)) return bad('403 Forbidden');
   if (!validId(id)) return bad('404 Not Found');
   const room = openRoom(id); if (!room) return bad('404 Not Found');
   const right = rightOn(user, room.meta);

@@ -211,6 +211,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 - Page d'accueil des projets : aperçus automatiques, recherche, filtres, favoris
 - Historique des versions : instantanés automatiques, versions nommées, aperçu et restauration
 - Liens de consultation sans compte (expiration, révocation, compteur de vues) et **intégration iframe**
+- **Double authentification** (code à 6 chiffres d'une application comme Google Authenticator) : facultative, ou exigée par l'administrateur pour les administrateurs ou pour tous
 - **Journal d'audit** pour les administrateurs : connexions, échecs, comptes, droits, liens, suppressions (export CSV)
 </details>
 
@@ -272,6 +273,7 @@ Isomesh est pensé pour être exposé sur Internet par une petite équipe :
 - mots de passe **scrypt** (12 caractères minimum), sessions `HttpOnly` + `SameSite=Strict`, rotation à chaque changement de mot de passe ;
 - **CSP stricte** par empreintes SHA-256 : aucun script injecté ne peut s'exécuter, même via un schéma piégé ;
 - assainissement des documents côté serveur et client (couleurs, images, clés prototype) ;
+- **double authentification** (TOTP, RFC 6238) avec 10 codes de secours à usage unique. Chacun l'active dans « Mon compte » ; l'administrateur choisit dans « Équipe et droits » si elle reste facultative ou devient obligatoire, et peut la réinitialiser pour un compte qui a perdu son téléphone ;
 - protection CSRF, limitation des tentatives, temps de réponse constant (pas d'énumération des comptes) ;
 - import d'icônes par lien protégé contre le SSRF (adresses internes refusées, taille et format vérifiés) ;
 - **journal d'audit** consultable par les administrateurs.
