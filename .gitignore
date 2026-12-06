@@ -7,3 +7,6 @@ node_modules/
 docs/raw/
 notes-perso/
 sauvegardes/
+
+# Guide en cours de fabrication (captures, vidéos, HTML) — seul le PDF final est versionné, dans docs/
+guide/

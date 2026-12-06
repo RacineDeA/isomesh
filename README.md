@@ -140,6 +140,8 @@ En ligne de commande : `node server/server.js adduser <login> [--admin|--viewer]
 
 ## 🎞 Les fonctionnalités en images
 
+📘 **Guide complet (PDF, 59 pages)** : chaque fonctionnalité expliquée avec des captures, à travers l'exemple d'une ESN fictive et de ses clients : dossiers réservés par client, droits, partage, import CSV et Nmap, journal d'audit, double authentification. → [docs/Guide-Isomesh.pdf](docs/Guide-Isomesh.pdf)
+
 ### 🗺 Vue ISO ou 2D
 Le même schéma en isométrique pour présenter, ou **à plat** pour un plan réseau d'entreprise classique : un clic sur **ISO / 2D** (ou la touche `D`). Le choix est enregistré par page et partagé avec l'équipe ; on édite normalement dans les deux vues.
 
