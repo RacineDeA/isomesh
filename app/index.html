@@ -254,6 +254,7 @@ body.ro [data-ladd],body.ro .lyr [data-ld],body.ro .lyr [data-lm]{display:none}
 #uiDlg .dlg-f input.bad{border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.15)}
 #uiDlg .dlg-e{min-height:16px;margin-top:6px;font-size:12px;color:#ef4444}
 #uiDlg .dlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#uiDlg .dlg.x3{width:min(520px,94vw)}.dlg.x3 .dlg-b{flex-wrap:wrap}.dlg.x3 .dlg-b .btn{white-space:nowrap}.dlg.x3 .dlg-k{display:none}
 #uiDlg .dlg-b .btn{min-width:96px;border-radius:10px;padding:9px 16px;white-space:nowrap}
 #uiDlg .dlg-b .btn.pri:hover{filter:brightness(1.08)}
 #uiDlg .dlg-b .btn.dng{background:#ef4444;border-color:#ef4444;color:#fff}
@@ -933,17 +934,17 @@ const QR={ECC:[0,10,16,26,18,24,16,18,22,22],BLK:[0,1,1,1,2,2,4,4,4,5],
 /* Boîte de dialogue de l'app : uiConfirm(titre, message, {danger, ok}) et uiPrompt(titre, valeur, {message, placeholder, validate}) → Promise */
 const DLG_ICONS={question:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',danger:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',edit:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M14 6l4 4"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',plus:'<path d="M12 5v14M5 12h14"/>',restore:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>'};
 function uiDialog(o){return new Promise(res=>{const el=$('#uiDlg'),hasIn=o.input!==undefined&&o.input!==null,prev=document.activeElement;
-  el.innerHTML=`<div class="dlg"><div class="dlg-h"><span class="dlg-i${o.danger?' danger':''}"><svg viewBox="0 0 24 24">${DLG_ICONS[o.icon||(o.danger?'danger':hasIn?'edit':'question')]}</svg></span><div style="flex:1;min-width:0"><h3 id="uiDlgT">${esc(o.title)}</h3>${o.message?`<p class="dlg-m">${esc(o.message)}</p>`:''}</div></div>
+  el.innerHTML=`<div class="dlg${o.alt?' x3':''}"><div class="dlg-h"><span class="dlg-i${o.danger?' danger':''}"><svg viewBox="0 0 24 24">${DLG_ICONS[o.icon||(o.danger?'danger':hasIn?'edit':'question')]}</svg></span><div style="flex:1;min-width:0"><h3 id="uiDlgT">${esc(o.title)}</h3>${o.message?`<p class="dlg-m">${esc(o.message)}</p>`:''}</div></div>
     ${hasIn?`<div class="dlg-f"><input id="uiDlgIn" type="${o.type==='password'?'password':'text'}" value="${esc(o.input)}" placeholder="${esc(o.placeholder||'')}" spellcheck="false" autocomplete="${o.type==='password'?'current-password':'off'}"${o.readonly?' readonly':''}><div class="dlg-e" id="uiDlgE"></div></div>`:''}
-    <div class="dlg-b"><span class="dlg-k">${hasIn&&!o.readonly?'Entrée pour valider · Échap pour annuler':'Échap pour annuler'}</span>${o.cancel===false?'':`<button class="btn" type="button" data-dlg="0">${esc(o.cancel||'Annuler')}</button>`}<button class="btn ${o.danger?'dng':'pri'}" type="button" data-dlg="1">${esc(o.ok||'OK')}</button></div></div>`;
+    <div class="dlg-b"><span class="dlg-k">${hasIn&&!o.readonly?'Entrée pour valider · Échap pour annuler':'Échap pour annuler'}</span>${o.cancel===false?'':`<button class="btn" type="button" data-dlg="0">${esc(o.cancel||'Annuler')}</button>`}${o.alt?`<button class="btn" type="button" data-dlg="2">${esc(o.alt)}</button>`:''}<button class="btn ${o.danger?'dng':'pri'}" type="button" data-dlg="1">${esc(o.ok||'OK')}</button></div></div>`;
   const inp=$('#uiDlgIn'),err=$('#uiDlgE');
   const done=v=>{el.classList.remove('open');el.innerHTML='';el.onclick=el.onkeydown=null;if(prev&&prev.focus)prev.focus();res(v)};
   const valider=()=>{if(!hasIn)return done(true);const v=o.type==='password'?inp.value:inp.value.trim();if(!o.readonly){const e=!v&&o.required!==false?'Ce champ ne peut pas être vide.':o.validate?o.validate(v):'';if(e){err.textContent=e;inp.classList.add('bad');inp.focus();return}}done(o.readonly?true:v)};
-  el.onclick=e=>{if(e.target===el)return done(hasIn?null:false);const b=e.target.closest('[data-dlg]');if(b)b.dataset.dlg==='1'?valider():done(hasIn?null:false)};
+  el.onclick=e=>{if(e.target===el)return done(hasIn?null:false);const b=e.target.closest('[data-dlg]');if(b)b.dataset.dlg==='1'?valider():b.dataset.dlg==='2'?done('alt'):done(hasIn?null:false)};
   el.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();done(hasIn?null:false)}else if(e.key==='Enter'&&(!inp||e.target===inp)){e.preventDefault();valider()}};
   if(inp)inp.oninput=()=>{err.textContent='';inp.classList.remove('bad')};
   el.classList.add('open');const v0=inp?inp.value:'',fo=()=>{if(inp){if(document.activeElement!==inp)inp.focus();if(inp.value===v0)inp.select()}else el.querySelector(o.danger?'[data-dlg="0"]':'[data-dlg="1"]').focus()};fo();requestAnimationFrame(fo)})}
-const uiConfirm=(title,message,o={})=>uiDialog({title,message,ok:o.ok||'Confirmer',danger:!!o.danger,icon:o.icon});
+const uiConfirm=(title,message,o={})=>uiDialog({title,message,ok:o.ok||'Confirmer',danger:!!o.danger,icon:o.icon,alt:o.alt});
 const uiPrompt=(title,value='',o={})=>uiDialog({title,input:value??'',ok:o.ok||'Valider',...o});
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),ms||Math.max(2200,Math.min(7000,String(t).length*55)))}
 
@@ -2494,9 +2495,20 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
       const r=await tapi('POST',{},'/api/team-folders/'+fid+'/to-personal');if(r)toast(`« ${f.name} » est maintenant dans vos dossiers personnels`);return}
     if(a==='rename'){const n=await uiPrompt('Renommer le dossier',f.name,{ok:'Renommer'});if(!n||!n.trim())return;if(f.team)return tapi('PATCH',{name:n.trim()});f.name=n.trim().slice(0,60);return this.saveFolders()}
     if(a==='color'){$('#hmMenu').style.display='none';if(f.team)return tapi('PATCH',{color:el.dataset.c});f.color=el.dataset.c;return this.saveFolders()}
-    if(a==='del'){const k=Object.values(f.team?this.tplace:this.place).filter(x=>x===fid).length,ch=this.kids(fid,f.team).length,up=f.parent?'« '+this.fold(f.parent).name+' »':'l\'accueil';
-      if(!await uiConfirm('Supprimer le dossier « '+f.name+' » ?',(k||ch?`Rien n'est perdu : ${[k?k+' schéma(s)':'',ch?ch+' sous-dossier(s)':''].filter(Boolean).join(' et ')} remontent dans ${up}.`:'Le dossier est vide.')+(f.team?' Le dossier disparaît pour toute l\'équipe.':''),{ok:'Supprimer le dossier'}))return;
-      if(this.folder===fid)this.folder=f.parent||null;
+    if(a==='del'){const ids=this.sub(fid),inTree=this.list.filter(d=>ids.has(this.fid(d))),mine=inTree.filter(d=>d.right==='manage'),others=inTree.length-mine.length,ch=ids.size-1,up=f.parent?'« '+this.fold(f.parent).name+' »':'l\'accueil',pl=(n,w)=>n+' '+w+(n>1?'s':'');
+      let mode=true;
+      if(!inTree.length&&!ch){if(!await uiConfirm('Supprimer le dossier « '+f.name+' » ?','Le dossier est vide.'+(f.team?' Il disparaît pour toute l\'équipe.':''),{ok:'Supprimer le dossier'}))return}
+      else{const what=[inTree.length?pl(inTree.length,'schéma'):'',ch?pl(ch,'sous-dossier'):''].filter(Boolean).join(' et ');
+        mode=await uiConfirm('Supprimer le dossier « '+f.name+' » ?',`Il contient ${what}.\n\n« Supprimer avec son contenu » : ${mine.length?pl(mine.length,'schéma')+' part'+(mine.length>1?'ent':'')+' dans la corbeille (restaurable'+(mine.length>1?'s':'')+' 30 jours)':'aucun schéma ne part à la corbeille'}${ch?', les sous-dossiers sont supprimés':''}.${others?` ${pl(others,'schéma')} que vous ne pouvez pas supprimer remonte${others>1?'nt':''} dans ${up}.`:''}${f.team?' Pour toute l\'équipe.':''}\n\n« Garder le contenu » : tout remonte dans ${up}.`,{ok:'Supprimer avec son contenu',alt:'Garder le contenu',danger:true});
+        if(!mode)return}
+      const withContent=mode===true&&(inTree.length||ch);
+      if(this.folder&&ids.has(this.folder))this.folder=f.parent||null;
+      if(withContent){let gone=0;for(const d of mine){try{await NET.api('/api/diagrams/'+d.id,'DELETE');gone++;if(d.id===NET.diag){NET.diag=null;NET.leave()}}catch(e){toast('⚠️ '+e.message)}}
+        const order=[...ids].map(id=>this.fold(id)).filter(Boolean),depth=x=>{let n=0;while(x&&x.parent&&n<20){x=this.fold(x.parent);n++}return n};order.sort((x,y)=>depth(y)-depth(x));
+        if(f.team){for(const x of order.filter(x=>x===f||x.canEdit)){try{await NET.api('/api/team-folders/'+x.id,'DELETE')}catch(e){toast('⚠️ '+e.message)}}}
+        else{for(const d in this.place)if(ids.has(this.place[d])){if(f.parent)this.place[d]=f.parent;else delete this.place[d]}this.folders=this.folders.filter(x=>!ids.has(x.id));await this.saveFolders()}
+        try{this.list=await NET.api('/api/diagrams');this.trash=await NET.api('/api/trash')}catch(e){}await this.loadFolders();this.render();
+        return toast(`Dossier « ${f.name} » supprimé`+(gone?` · ${pl(gone,'schéma')} dans la corbeille (30 jours pour restaurer)`:'')+(others?` · ${others} conservé${others>1?'s':''} dans ${up}`:''),6000)}
       if(f.team)return tapi('DELETE');
       for(const x of this.folders)if(x.parent===fid)x.parent=f.parent||null;
       this.folders=this.folders.filter(x=>x.id!==fid);for(const d in this.place)if(this.place[d]===fid){if(f.parent)this.place[d]=f.parent;else delete this.place[d]}return this.saveFolders()}},
@@ -2573,7 +2585,7 @@ const HOME={list:[],filter:'all',sort:'updated',q:'',timer:null,folders:[],place
     if(this.filter==='trash'){this.renderFolders();const q=norm(this.q),l=this.trash.filter(d=>!q||norm(d.title+' '+d.deletedBy).includes(q));
       g.innerHTML=`<div class="hm-empty" style="padding:0 0 4px;text-align:left">Les schémas supprimés restent ici ${30} jours, avec leur historique, puis sont effacés automatiquement. Seules les personnes qui pouvaient gérer un schéma le voient dans la corbeille.</div>`+l.map(d=>this.trashCard(d)).join('')+(l.length?'':`<div class="hm-empty">${this.q?'Rien ne correspond dans la corbeille.':'La corbeille est vide.'}</div>`);return}
     const l=this.items();this.renderFolders();
-    g.innerHTML=(NET.me.role==='viewer'||this.filter!=='all'||this.q||this.folder?'':`<article class="hm-card hm-new" data-hm="new" tabindex="0"><div class="hm-plus">+</div><b>Nouveau schéma</b><small>Vierge, modèle ou tutoriel</small></article>`)+l.map(d=>this.card(d)).join('')
+    g.innerHTML=(NET.me.role==='viewer'||this.filter!=='all'||this.q||this.folder||l.length?'':`<article class="hm-card hm-new" data-hm="new" tabindex="0"><div class="hm-plus">+</div><b>Nouveau schéma</b><small>Vierge, modèle ou tutoriel</small></article>`)+l.map(d=>this.card(d)).join('')
       +(l.length?'':`<div class="hm-empty">${this.q?'Aucun schéma ne correspond à « '+esc(this.q)+' ».':this.folder?(this.kids(this.folder,(this.fold(this.folder)||{}).team).length?(NET.me.role==='viewer'||!this.canFill(this.fold(this.folder))?'Aucun schéma directement dans ce dossier : ouvrez un sous-dossier.':'Aucun schéma directement dans ce dossier : ouvrez un sous-dossier, ou glissez-y des schémas.'):(NET.me.role==='viewer'||!this.canFill(this.fold(this.folder))?'Ce dossier est vide pour l\'instant.':'Ce dossier est vide : glissez-y des schémas, ou utilisez « Ranger dans un dossier… » dans le menu ⋯ d\'un schéma.')):this.filter==='all'?(this.list.length?'Tous vos schémas sont rangés dans des dossiers.':'Aucun schéma pour l\'instant : créez le premier, ou commencez par le tutoriel.'):'Aucun schéma dans cette catégorie.'}</div>`)},
   open(id){this.hide();if(id!==NET.diag)NET.join(id)},
   menu(id,btn){const d=this.list.find(x=>x.id===id),m=$('#hmMenu'),r=btn.getBoundingClientRect(),ed=d.right==='edit'||d.right==='manage',mg=d.right==='manage';

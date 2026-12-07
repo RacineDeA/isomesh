@@ -14,9 +14,21 @@ const ready = (page, id) => page.waitForFunction(i => NET.diag && (!i || NET.dia
 test('accueil : connexion, salutation et actions de création', async ({ openAs }) => {
   const page = await openAs();
   await expect(page.locator('#home')).toBeVisible();
-  await expect(page.locator('#home')).toContainText('Bonjour Alex');
+  await expect(page.locator('#home')).toContainText(/Bon(jour|soir) Alex/);
   await expect(page.locator('[data-hm="new"]').first()).toBeVisible();
   await expect(page.locator('[data-hm="import"]')).toBeVisible();
+});
+
+test('la grande tuile « Nouveau schéma » n\'apparaît que tant qu\'il n\'y a aucun schéma', async ({ openAs, srv }) => {
+  const thomas = await srv.user('thomas', 'Thomas Roy');
+  const page = await openAs(thomas);
+  await expect(page.locator('#home .hm-new')).toBeVisible();
+  await createDiagram(thomas, 'Premier schéma');
+  await page.reload();
+  await page.waitForFunction(() => typeof NET !== 'undefined' && NET.me && HOME.isOpen());
+  await expect(page.locator('#home')).toContainText('Premier schéma');
+  await expect(page.locator('#home .hm-new')).toHaveCount(0);
+  await expect(page.locator('[data-hm="new"]')).toHaveCount(1);
 });
 
 test('créer un schéma vierge depuis l\'accueil', async ({ openAs, srv }) => {
