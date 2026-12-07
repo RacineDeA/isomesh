@@ -76,11 +76,14 @@ Choisissez **une** méthode. Toutes affichent un lien de première installation 
 
 ```bash
 docker run -d --name isomesh -p 8080:8080 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -v isomesh-data:/data ghcr.io/racinedea/isomesh
 docker logs isomesh
 ```
 
 Ou, depuis ce dépôt : `docker compose up -d`. Le lien de première installation s'affiche dans les logs.
+
+L'image est **distroless** (ni shell ni outils système, seulement Node et l'application) et tourne sans droits root. Les options ci-dessus, déjà présentes dans `docker-compose.yml`, verrouillent le conteneur : seul le volume `/data` est inscriptible et aucune capacité Linux n'est accordée.
 
 ### 🪟 Windows
 
