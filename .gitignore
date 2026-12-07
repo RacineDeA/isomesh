@@ -10,3 +10,7 @@ sauvegardes/
 
 # Guide en cours de fabrication (captures, vidéos, HTML) — seul le PDF final est versionné, dans docs/
 guide/
+
+# Résultats des tests de bout en bout (rapports, captures, traces)
+test-results/
+playwright-report/

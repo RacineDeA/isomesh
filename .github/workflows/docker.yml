@@ -1,15 +1,47 @@
-# Construit et publie l'image Docker (amd64 + arm64, ex. Raspberry Pi) sur ghcr.io à chaque push sur main ou tag v*
+# Tests de non-régression (navigateur headless + image Docker), puis construction et publication de l'image
+# (amd64 + arm64, ex. Raspberry Pi) sur ghcr.io à chaque push sur main ou tag v*. L'image n'est publiée que si les tests passent.
 name: Image Docker
 on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
 jobs:
+  e2e:
+    name: Tests de bout en bout (Chromium headless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-tests
+          path: test-results/
+          retention-days: 7
+
+  smoke:
+    name: Test de l'image Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/docker/smoke.sh
+
   docker:
+    needs: [e2e, smoke]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

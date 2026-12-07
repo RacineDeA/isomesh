@@ -321,6 +321,7 @@ installation/   → installeurs en une ligne (macOS/Linux, Windows), lanceurs do
 bin/            → lanceur npx
 exemples/       → schéma de démonstration, tutoriel, modèle d'inventaire CSV, inventaire et scan Nmap fictifs à importer
 docs/           → sécurité, identité graphique, GIFs et bannière du README
+tests/          → tests de non-régression : parcours dans Chromium headless (tests/e2e) et contrôle de l'image Docker (tests/docker)
 Dockerfile, docker-compose.yml → image Docker (amd64 + arm64)
 ```
 
@@ -331,6 +332,15 @@ La synchronisation repose sur des opérations (`put`, `del`, `order`, `pages`…
 ## 🤝 Contribuer
 
 Les issues et pull requests sont les bienvenues : nouvelles icônes, traductions, intégrations. Gardez l'esprit du projet : **zéro dépendance** et **un seul fichier** pour l'app.
+
+**Tests de non-régression.** Avant de proposer une modification, lancez :
+
+```bash
+npm install && npx playwright install chromium
+npm test
+```
+
+Les tests ouvrent l'application dans Chromium headless et rejouent les parcours essentiels : édition en mode local (équipements, liaisons, zones, annuler/rétablir, vues ISO et 2D, export, sauvegarde automatique, contrôles), serveur (création, synchronisation, persistance), imports JSON, CSV et Nmap par bouton et par glisser-déposer, collaboration à deux navigateurs, droits des comptes et liens de consultation. Chaque lancement démarre un serveur jetable avec des comptes fictifs, puis efface tout. `npm run test:docker` construit l'image et vérifie qu'elle tourne verrouillée (sonde de santé, aucun shell, système de fichiers en lecture seule). Ces tests ne servent qu'au développement : Playwright n'est jamais installé avec l'application. La CI les exécute à chaque push et pull request, et l'image Docker n'est publiée que s'ils passent.
 
 ## 📄 Licence
 
