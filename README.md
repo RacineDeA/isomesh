@@ -9,6 +9,7 @@
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
   <img alt="Node.js 18+" src="https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-A78BFA?style=for-the-badge">
+  <a href="https://github.com/sponsors/RacineDeA"><img alt="Soutenir le projet" src="https://img.shields.io/badge/soutenir-GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -341,6 +342,12 @@ npm test
 ```
 
 Les tests ouvrent l'application dans Chromium headless et rejouent les parcours essentiels : édition en mode local (équipements, liaisons, zones, annuler/rétablir, vues ISO et 2D, export, sauvegarde automatique, contrôles), serveur (création, synchronisation, persistance), imports JSON, CSV et Nmap par bouton et par glisser-déposer, collaboration à deux navigateurs, droits des comptes et liens de consultation. Chaque lancement démarre un serveur jetable avec des comptes fictifs, puis efface tout. `npm run test:docker` construit l'image et vérifie qu'elle tourne verrouillée (sonde de santé, aucun shell, système de fichiers en lecture seule). Ces tests ne servent qu'au développement : Playwright n'est jamais installé avec l'application. La CI les exécute à chaque push et pull request, et l'image Docker n'est publiée que s'ils passent.
+
+## 💜 Soutenir le projet
+
+Isomesh est gratuit, open source et le restera. Si l'outil vous fait gagner du temps, vous pouvez soutenir son développement via **[GitHub Sponsors](https://github.com/sponsors/RacineDeA)**, en un don ponctuel ou mensuel.
+
+Vous pouvez aussi l'aider sans rien dépenser : une ⭐ sur le dépôt, un partage à un collègue, un retour ou une idée dans les [issues](../../issues).
 
 ## 📄 Licence
 
