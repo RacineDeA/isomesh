@@ -94,6 +94,16 @@ const NS = 'http://www.w3.org/2000/svg';
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// langue : le même choix que l'application (isomesh.lang), sinon celle du navigateur
+let EN = false; try { const l = localStorage.getItem('isomesh.lang'); EN = l ? l === 'en' : !/^fr/i.test(navigator.language || 'fr'); } catch { }
+const T = (fr, en) => EN ? en : fr;
+if (EN) {
+  document.documentElement.lang = 'en'; document.title = '404 — Packet lost · Isomesh';
+  $('header a').setAttribute('aria-label', 'Isomesh — home'); $('#hero').setAttribute('aria-label', '404 in isometric blocks');
+  $('h1').innerHTML = 'Error 404: <em>packet lost</em>'; $('.term .bar span').textContent = 'network diagnostics — isomesh';
+  const L = (sel, t) => { $(sel).lastChild.textContent = t; }; L('.acts .pri', 'Back to home'); L('#retry', 'Run diagnostics again'); L('#reboot', 'Turn it off and on again');
+  $('footer').innerHTML = 'Internal error code: <code>PEBKAC-404</code> · No interns were harmed during this outage.';
+}
 let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2600); };
 
 /* ---------- projection isométrique 2:1 (la même que dans l'app) ---------- */
@@ -139,14 +149,14 @@ function drawHero() {
 
   // bloc tombé, posé de travers devant le socle
   if (!repaired) {
-    const lost = el('g', { id: 'lost', role: 'button', 'aria-label': 'Remettre le bloc manquant', tabindex: '0' }, svg);
+    const lost = el('g', { id: 'lost', role: 'button', 'aria-label': T('Remettre le bloc manquant', 'Put the missing block back'), tabindex: '0' }, svg);
     const w = el('g', { class: 'wob' }, lost);
     const [x, y] = P(10.6, 3.6, -1.15);
     const inner = el('g', { transform: `translate(${x - P(0, 0, 0)[0]} ${y})` }, w);
     cube(inner, 0, 0, 0, { top: '#A5B4FF', left: '#5B7BFF', right: '#2F45C9' }).style.animationDelay = (reduce ? 0 : 1300) + 'ms';
     const [hx, hy] = P(8.6, 3.4, 2.1);
-    const [tx, ty] = P(10.6, 3.6, -1.15); el('text', { x: tx + 12, y: ty + 44, 'text-anchor': 'middle', class: 'hint' }, lost).textContent = 'un bloc s\'est fait la malle : clique dessus';
-    const fix = () => { repaired = true; drawHero(); toast('Bloc remis en place ✓ … mais la page reste introuvable. Classique.'); };
+    const [tx, ty] = P(10.6, 3.6, -1.15); el('text', { x: tx + 12, y: ty + 44, 'text-anchor': 'middle', class: 'hint' }, lost).textContent = T('un bloc s\'est fait la malle : clique dessus', 'a block ran away: click it');
+    const fix = () => { repaired = true; drawHero(); toast(T('Bloc remis en place ✓ … mais la page reste introuvable. Classique.', 'Block back in place ✓ … but the page is still missing. Classic.')); };
     lost.addEventListener('click', fix);
     lost.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fix(); } });
   }
@@ -182,19 +192,19 @@ const R = el('g', {}, scene);
 box(R, -7, -0.5, 0, 2, 2, 0.8, ['#A5B4FF', '#4F6EF7', '#2A3FBF']);
 [[-6.6, -0.2], [-5.4, -0.2]].forEach(([a, b]) => { const p = Q(a, b, 0.8), t = Q(a, b, 2.2); el('line', { x1: p[0], y1: p[1], x2: t[0], y2: t[1], stroke: '#8CA0FF', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, R); });
 [0, 1, 2].forEach(i => { const p = Q(-6.6 + i * 0.5, 1.5, 0.4); el('circle', { cx: p[0], cy: p[1], r: 2, fill: i === 2 ? '#F87171' : '#22c55e', class: i === 2 ? 'spark' : '' }, R); });
-const rl = Q(-6, 1.5, -1.4); el('text', { x: rl[0], y: rl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, R).textContent = 'Routeur';
+const rl = Q(-6, 1.5, -1.4); el('text', { x: rl[0], y: rl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, R).textContent = T('Routeur', 'Router');
 // serveur (à droite) — avec un point d'interrogation
 const SV = el('g', { id: 'srv', style: 'cursor:pointer' }, scene);
 box(SV, 5, -0.5, 0, 2, 2, 3.4, ['#A5B4FF', '#4F6EF7', '#2A3FBF']);
 [0.6, 1.4, 2.2].forEach(c => { const p1 = Q(5.25, 1.5, c), p2 = Q(6.75, 1.5, c); el('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: '#0E1420', 'stroke-width': 2, opacity: .55 }, SV); });
 const qm = Q(6, 0.5, 5.3); el('text', { x: qm[0], y: qm[1], 'text-anchor': 'middle', fill: '#22D3EE', 'font-size': 34, 'font-weight': 800, class: 'qm' }, SV).textContent = '?';
-const sl = Q(6, 1.5, -1.4); el('text', { x: sl[0], y: sl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, SV).textContent = 'Serveur (la page ?)';
-SV.addEventListener('click', () => { SV.classList.remove('shake'); void SV.getBBox(); SV.classList.add('shake'); toast(['Le serveur affirme que ce n\'est pas sa faute.', 'Ping ? … Pong ! Mais toujours pas de page.', 'Le serveur vous ignore poliment.'][Math.random() * 3 | 0]); });
+const sl = Q(6, 1.5, -1.4); el('text', { x: sl[0], y: sl[1] + 14, 'text-anchor': 'middle', class: 'lbl' }, SV).textContent = T('Serveur (la page ?)', 'Server (the page?)');
+SV.addEventListener('click', () => { SV.classList.remove('shake'); void SV.getBBox(); SV.classList.add('shake'); toast((EN ? ['The server insists it is not its fault.', 'Ping? … Pong! Still no page, though.', 'The server is politely ignoring you.'] : ['Le serveur affirme que ce n\'est pas sa faute.', 'Ping ? … Pong ! Mais toujours pas de page.', 'Le serveur vous ignore poliment.'])[Math.random() * 3 | 0]); });
 // compteur de paquets perdus
 const cnt = el('text', { id: 'counter', x: 0, y: -92, 'text-anchor': 'middle' }, scene);
-let lostN = 0; const setCnt = () => cnt.textContent = `Paquets perdus : ${lostN}`; setCnt();
-const cl = Q(0, 0.5, 0); el('text', { x: cl[0] - 24, y: cl[1] + 32, 'text-anchor': 'middle', class: 'lbl' }, scene).textContent = 'câble débranché';
-el('text', { x: cl[0] - 24, y: cl[1] + 46, 'text-anchor': 'middle', class: 'lbl', opacity: .7 }, scene).textContent = '(pour charger un téléphone)';
+let lostN = 0; const setCnt = () => cnt.textContent = (EN ? `Packets lost: ${lostN}` : `Paquets perdus : ${lostN}`); setCnt();
+const cl = Q(0, 0.5, 0); el('text', { x: cl[0] - 24, y: cl[1] + 32, 'text-anchor': 'middle', class: 'lbl' }, scene).textContent = T('câble débranché', 'unplugged cable');
+el('text', { x: cl[0] - 24, y: cl[1] + 46, 'text-anchor': 'middle', class: 'lbl', opacity: .7 }, scene).textContent = T('(pour charger un téléphone)', '(to charge a phone)');
 
 // les paquets : ils partent du routeur, arrivent à la coupure et tombent dans le trou
 const packets = [];
@@ -223,7 +233,18 @@ function tick(now) {
 if (!reduce) requestAnimationFrame(tick); else { lostN = 404; setCnt(); }
 
 /* ---------- blagues tournantes ---------- */
-const JOKES = [
+const JOKES = EN ? [
+  'The page was moved to a VLAN nobody documented.',
+  'The intern swears they touched nothing. The intern is lying.',
+  'It is not DNS. It is never DNS. … It was DNS.',
+  'This page is working from home today. Its camera is off.',
+  'The firewall said no. The firewall always says no.',
+  'TTL expired: the page got lost somewhere between two routers.',
+  'We looked everywhere, even behind the patch panel.',
+  'This page was migrated to the cloud. Someone else\'s cloud.',
+  'Layer 8 error detected: the one between the chair and the keyboard.',
+  'The page has been under maintenance since 2019. Ticket still "in progress".'
+] : [
   'La page a été déplacée dans un VLAN que personne n\'a documenté.',
   'Le stagiaire jure qu\'il n\'a touché à rien. Le stagiaire ment.',
   'Ce n\'est pas le DNS. Ce n\'est jamais le DNS. … C\'était le DNS.',
@@ -244,16 +265,16 @@ setInterval(nextJoke, 5200);
 const host = location.host || 'isomesh';
 const path = decodeURIComponent(location.pathname + location.search).slice(0, 80);
 const SCRIPT = [
-  ['p', `vous@isomesh:~$ `, 0], ['', `traceroute ${host}${path}`, 22, true],
-  ['dim', `traceroute vers ${host}, 30 sauts max`, 300],
-  ['ok', ' 1  routeur-maison (192.168.1.1)        0.42 ms', 380],
-  ['ok', ' 2  box-fibre (10.0.0.1)                 1.87 ms', 380],
-  ['ok', ' 3  coeur-de-reseau.isomesh            3.11 ms', 380],
-  ['ko', ' 4  * * *   (câble débranché)', 650],
-  ['ko', ' 5  * * *   (toujours débranché)', 650],
-  ['dim', ' 6  pause-café.local                  ∞ ms', 500],
-  ['ko', `✗ 404 — « ${path} » introuvable : 100 % de paquets perdus`, 500],
-  ['p', `vous@isomesh:~$ `, 400]
+  ['p', T('vous', 'you') + `@isomesh:~$ `, 0], ['', `traceroute ${host}${path}`, 22, true],
+  ['dim', T(`traceroute vers ${host}, 30 sauts max`, `traceroute to ${host}, 30 hops max`), 300],
+  ['ok', T(' 1  routeur-maison (192.168.1.1)        0.42 ms', ' 1  home-router (192.168.1.1)           0.42 ms'), 380],
+  ['ok', T(' 2  box-fibre (10.0.0.1)                 1.87 ms', ' 2  fiber-box (10.0.0.1)                 1.87 ms'), 380],
+  ['ok', T(' 3  coeur-de-reseau.isomesh            3.11 ms', ' 3  core-network.isomesh               3.11 ms'), 380],
+  ['ko', T(' 4  * * *   (câble débranché)', ' 4  * * *   (unplugged cable)'), 650],
+  ['ko', T(' 5  * * *   (toujours débranché)', ' 5  * * *   (still unplugged)'), 650],
+  ['dim', T(' 6  pause-café.local                  ∞ ms', ' 6  coffee-break.local                ∞ ms'), 500],
+  ['ko', T(`✗ 404 — « ${path} » introuvable : 100 % de paquets perdus`, `✗ 404 — "${path}" not found: 100% packet loss`), 500],
+  ['p', T('vous', 'you') + `@isomesh:~$ `, 400]
 ];
 let run = 0;
 async function play() {
@@ -274,7 +295,7 @@ $('#retry').addEventListener('click', () => { play(); nextJoke(); });
 $('#reboot').addEventListener('click', () => {
   document.body.style.transition = 'filter .5s, opacity .5s';
   document.body.style.filter = 'brightness(0)';
-  setTimeout(() => { document.body.style.filter = ''; toast('Redémarrage effectué. Résultat : toujours 404. Mais c\'était bien essayé.'); repaired = false; drawHero(); play(); }, 900);
+  setTimeout(() => { document.body.style.filter = ''; toast(T('Redémarrage effectué. Résultat : toujours 404. Mais c\'était bien essayé.', 'Reboot complete. Result: still 404. Nice try, though.')); repaired = false; drawHero(); play(); }, 900);
 });
 })();
 </script>

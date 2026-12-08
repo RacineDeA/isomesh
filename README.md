@@ -3,6 +3,10 @@
 </p>
 
 <p align="center">
+  🇫🇷 Français · <a href="README.en.md">🇬🇧 English</a>
+</p>
+
+<p align="center">
   <a href="#-nouveautés-de-la-version-21"><img alt="Version 2.1" src="https://img.shields.io/badge/version-2.1-F59E0B?style=for-the-badge"></a>
   <a href="#-installation-en-30-secondes"><img alt="Installation" src="https://img.shields.io/badge/installation-30_secondes-22D3EE?style=for-the-badge"></a>
   <img alt="Zéro dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-0-4F6EF7?style=for-the-badge">
@@ -63,6 +67,7 @@ Déjà installé ? Voir [Mettre à jour](#-mettre-à-jour) : vos comptes et vos 
 | 🔎 **Vraiment utile** | Fiches CMDB, plan d'adressage IP, contrôles automatiques, analyse des points uniques de défaillance et simulation de pannes. |
 | 🎬 **Présentable** | Scènes, mode présentation cinématique, pointeur laser, liens de consultation sans compte, intégration en iframe. |
 | 🔐 **Sérieux sur la sécurité** | CSP stricte, scrypt, CSRF, journal d'audit, droits par schéma, anti-SSRF. Voir [docs/SECURITE.md](docs/SECURITE.md). |
+| 🌐 **Français ou anglais** | Toute l'interface, les modèles et le tutoriel, dans la langue du navigateur ; le bouton 🌐 permet de changer. |
 | 📦 **Zéro dépendance** | Aucun `npm install`. Fonctionne même sans serveur : ouvrez `app/index.html`. |
 
 ---

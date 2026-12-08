@@ -1089,17 +1089,17 @@ async function cli(args) {
   const [cmd, login] = args;
   if (cmd === 'users') { users.forEach(u => console.log(`${accRole(u).padEnd(7)} ${u.username.padEnd(20)} ${u.name}`)); return; }
   if (cmd === 'adduser') {
-    if (!login) return console.log('Usage : node server/server.js adduser <identifiant> [--admin]');
-    const name = await ask('Nom affiché : ') || login, pw = await ask('Mot de passe (12 caractères min.) : ', true);
-    try { createUser({ username: login, name, password: pw, role: args.includes('--admin') ? 'admin' : args.includes('--viewer') ? 'viewer' : 'member' }); console.log('✓ Compte créé : ' + login); } catch (e) { console.log('✗ ' + e.message); process.exitCode = 1; }
+    if (!login) return console.log('Usage : node server/server.js adduser <identifiant|login> [--admin]');
+    const name = await ask('Nom affiché / Display name : ') || login, pw = await ask('Mot de passe / Password (12+) : ', true);
+    try { createUser({ username: login, name, password: pw, role: args.includes('--admin') ? 'admin' : args.includes('--viewer') ? 'viewer' : 'member' }); console.log('✓ Compte créé / Account created : ' + login); } catch (e) { console.log('✗ ' + e.message); process.exitCode = 1; }
     return;
   }
   if (cmd === 'passwd') {
-    const u = users.find(x => x.username === login); if (!u) return console.log('✗ Compte introuvable');
-    const pw = await ask('Nouveau mot de passe : ', true); if (!validPw(pw)) return console.log('✗ 12 caractères minimum');
-    Object.assign(u, hashPw(pw)); saveUsers(); for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; writeJSON(SESS_F, sessions); console.log('✓ Mot de passe modifié (sessions fermées)'); return;
+    const u = users.find(x => x.username === login); if (!u) return console.log('✗ Compte introuvable / Account not found');
+    const pw = await ask('Nouveau mot de passe / New password : ', true); if (!validPw(pw)) return console.log('✗ 12 caractères minimum / 12 characters minimum');
+    Object.assign(u, hashPw(pw)); saveUsers(); for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; writeJSON(SESS_F, sessions); console.log('✓ Mot de passe modifié (sessions fermées) / Password changed (sessions closed)'); return;
   }
-  console.log('Commandes : adduser <login> [--admin] | passwd <login> | users');
+  console.log('Commandes / Commands : adduser <login> [--admin] | passwd <login> | users');
 }
 
 function openBrowser(u) {
@@ -1109,7 +1109,7 @@ function openBrowser(u) {
 if (process.argv[2]) cli(process.argv.slice(2));
 else {
   if (process.env.ISOMESH_BACKGROUND === '1') process.on('SIGHUP', () => { }); // lancé en arrière-plan : fermer le terminal ne l'arrête pas
-  process.on('uncaughtException', e => console.error('Erreur inattendue (le serveur continue) :', e && e.stack || e));
+  process.on('uncaughtException', e => console.error('Erreur inattendue (le serveur continue) / Unexpected error (server keeps running) :', e && e.stack || e));
   const handler = (req, res) => handle(req, res).catch(e => { if (!res.headersSent) send(res, e.code || 500, { error: e.code ? e.message : 'Erreur serveur' }); if (!e.code) console.error(e); });
   const server = TLS ? https.createServer({ cert: fs.readFileSync(process.env.TLS_CERT), key: fs.readFileSync(process.env.TLS_KEY) }, handler) : http.createServer(handler);
   server.on('upgrade', onUpgrade);
@@ -1117,14 +1117,14 @@ else {
   server.listen(PORT, HOST, () => {
     writeStats(true);
     let nets = []; try { nets = Object.values(require('os').networkInterfaces()).flat().filter(n => n && n.family === 'IPv4' && !n.internal).map(n => n.address); } catch { /* interfaces illisibles (bac à sable systemd) */ }
-    console.log(`\n  Isomesh — serveur de collaboration`);
+    console.log(`\n  Isomesh — serveur de collaboration / collaboration server`);
     console.log(`  ${TLS ? 'https' : 'http'}://localhost:${PORT}` + nets.map(a => `\n  ${TLS ? 'https' : 'http'}://${a}:${PORT}`).join(''));
-    console.log(`  Données : ${DATA}`);
+    console.log(`  Données / Data : ${DATA}`);
     const base = (process.env.PUBLIC_URL || `${TLS ? 'https' : 'http'}://localhost:${PORT}`).replace(/\/$/, '');
     if (!users.length) {
       const link = `${base}/#setup=${SETUP_CODE}`;
-      console.log(`\n  ➜ Première installation : ouvrez ce lien pour créer le compte administrateur\n\n      ${link}\n\n    (ou ouvrez l'adresse ci-dessus et saisissez le code ${SETUP_CODE})`);
-      try { fs.writeFileSync(path.join(DATA, 'code-installation.txt'), `Code d'installation Isomesh : ${SETUP_CODE}\nLien direct : ${link}\n`, { mode: 0o600 }); } catch { }
+      console.log(`\n  ➜ Première installation : ouvrez ce lien pour créer le compte administrateur\n    First install: open this link to create the administrator account\n\n      ${link}\n\n    (ou ouvrez l'adresse ci-dessus et saisissez le code / or open the address above and enter the code ${SETUP_CODE})`);
+      try { fs.writeFileSync(path.join(DATA, 'code-installation.txt'), `Code d'installation Isomesh : ${SETUP_CODE}\nLien direct / Direct link : ${link}\n`, { mode: 0o600 }); } catch { }
       if (process.env.OPEN_BROWSER === '1') openBrowser(link);
     } else if (process.env.OPEN_BROWSER === '1') openBrowser(base);
     console.log('');

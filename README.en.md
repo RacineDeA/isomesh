@@ -1,0 +1,363 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Isomesh — isometric, collaborative, self-hosted infrastructure diagrams" width="100%">
+</p>
+
+<p align="center">
+  🇬🇧 English · <a href="README.md">🇫🇷 Français</a>
+</p>
+
+<p align="center">
+  <a href="#-whats-new-in-21"><img alt="Version 2.1" src="https://img.shields.io/badge/version-2.1-F59E0B?style=for-the-badge"></a>
+  <a href="#-install-in-30-seconds"><img alt="Install" src="https://img.shields.io/badge/install-30_seconds-22D3EE?style=for-the-badge"></a>
+  <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-4F6EF7?style=for-the-badge">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
+  <img alt="Node.js 18+" src="https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-A78BFA?style=for-the-badge">
+  <a href="https://github.com/sponsors/RacineDeA"><img alt="Support the project" src="https://img.shields.io/badge/support-GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <b>Draw your infrastructure in isometric 3D, together, in real time.</b><br>
+  Network, servers, racks, cloud, Kubernetes: a diagram that looks good <i>and</i> is useful — device sheets, IP plan, failure analysis, runbook.<br>
+  One HTML file, a small dependency-free Node.js server, and your data stays with you.
+</p>
+
+<p align="center">
+  <img src="docs/gifs/hero.gif" alt="Projects home, opening a diagram and moving between pages" width="92%">
+</p>
+
+> The interface is available in **English and French**. It follows your browser's language, and the 🌐 button switches between them. The screenshots and GIFs below show the French interface.
+
+---
+
+## 🆕 What's new in 2.1
+
+- 👥 **Livelier collaboration**: when someone moves an element, everyone else sees it move during the drag, and its sheet says "… is editing this element"
+- 🔎 **Readable overviews**: zone titles always readable, IP addresses hidden from afar and shown again as you zoom in, tooltips no longer pop up on a simple hover
+- 🛰 **More compact generated plans** from an Nmap scan or a CSV inventory
+- 🧰 **Tools at hand** in the right panel: inventory, IP plan, racks, documentation, scenes, network analysis; the checks button shows the real count
+- 🗄 **Richer demo** with a rack and linked documentation
+
+## 🆕 What's new in 2.0
+
+- 🛰 **Plan generated automatically** from an Nmap scan or a CSV inventory
+- 🗺 **Flat 2D view**, on top of the isometric view
+- 📁 **Folders and subfolders**, personal or shared with the team, and **restricted folders** visible only to their members
+- 👥 **"Team and permissions"** page to manage roles and access; a new diagram is private by default
+- 🔑 **Two-factor authentication** (TOTP and backup codes), optional or required by the administrator
+- 📜 Clearer **audit log**, **notifications** that say what changed
+- 🗑 30-day **trash**
+- 📘 **[Full PDF guide](docs/Guide-Isomesh-en.pdf)** (55 pages) · [version française](docs/Guide-Isomesh.pdf)
+- 🧹 About thirty fixes after a complete test run with a fictional IT services company
+
+Already installed? See [Updating](#-updating): your accounts and diagrams are kept.
+
+---
+
+## ✨ At a glance
+
+| | |
+|---|---|
+| 🧊 **Isometric and alive** | Nearly 70 3D icons (network, servers, cloud, security, Kubernetes…), VLAN/DMZ zones, typed links (fiber, Ethernet, Wi-Fi, VPN, 4G/5G) with animated packets. |
+| 👥 **Real-time collaboration** | Colleagues' named cursors, shared selections, "follow" mode, avatars, notifications, comments. |
+| 🗺 **ISO or 2D view** | Each page shows in isometric or flat (classic network plan), with one click on **ISO / 2D** or the `D` key. |
+| 📁 **Folders and trash** | A tree of folders and subfolders (panel shown or hidden as you like), personal or team, switchable at any time by authorized accounts, organized by drag and drop. **Restricted folders** (one per customer, for example): visible only to their members, whose permissions apply to everything inside. A deleted diagram stays 30 days in the trash, restorable in one click. |
+| 🛰 **Plan generated automatically** | Import an **Nmap** scan or a **CSV** inventory: zones per VLAN or subnet, switches, gateways and links are inferred. To try it: fictional [CSV inventory](exemples/inventaire-fictif.csv) and [Nmap scan](exemples/scan-nmap-fictif.xml). |
+| 🗄 **Rack view** | Rack elevation down to the U: drag and drop, fill rate, overlap detection. |
+| 🔌 **Switch ports** | 8 to 96 ports + SFP, a front panel showing what is plugged into each port, duplicate ports flagged. |
+| 📘 **Linked documentation** | One Markdown runbook per diagram, with clickable `[[references]]` to devices. |
+| 🔎 **Actually useful** | CMDB sheets, IP addressing plan, automatic checks, single-point-of-failure analysis and failure simulation. |
+| 🎬 **Presentable** | Scenes, cinematic presentation mode, laser pointer, view links without an account, iframe embedding. |
+| 🔐 **Serious about security** | Strict CSP, scrypt, CSRF, audit log, per-diagram permissions, anti-SSRF. See [docs/SECURITE.md](docs/SECURITE.md) (in French). |
+| 🌐 **English or French** | The whole interface, the templates and the tutorial, in the language of your browser. |
+| 📦 **Zero dependencies** | No `npm install`. Even works without a server: open `app/index.html`. |
+
+---
+
+## 🚀 Install in 30 seconds
+
+Pick **one** method. They all print a first-install link that creates your administrator account in one click.
+
+<p align="center"><img src="docs/gifs/installation.gif" alt="docker compose up then the first-install link" width="78%"></p>
+
+### 🐳 Docker <sub>(recommended, all platforms)</sub>
+
+```bash
+docker run -d --name isomesh -p 8080:8080 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  -v isomesh-data:/data ghcr.io/racinedea/isomesh
+docker logs isomesh
+```
+
+Or, from this repository: `docker compose up -d`. The first-install link shows up in the logs.
+
+The image is **distroless** (no shell or system tools, only Node and the app) and runs without root. The options above, already set in `docker-compose.yml`, lock the container down: only the `/data` volume is writable and no Linux capability is granted.
+
+### 🪟 Windows
+
+In **PowerShell**:
+
+```powershell
+irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 |
+  iex
+```
+
+Installs Node.js if needed (winget), creates an **Isomesh** shortcut (with its logo) on the Desktop and opens the browser. Isomesh then runs **in the background, without a window**: closing the browser doesn't stop it, and the shortcut simply reopens the app. To stop it: Start menu › Isomesh › **Arrêter Isomesh** (Stop Isomesh).
+
+### 🍎 macOS · 🐧 Linux
+
+```bash
+curl -fsSL \
+  https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
+```
+
+Also creates the icons: **Isomesh** and **Arrêter Isomesh** (Stop Isomesh) apps in `~/Applications` on macOS (Launchpad, Spotlight, Dock), and an **Isomesh** entry in the applications menu on Linux.
+
+Isomesh then runs **in the background**: you can close the terminal. Useful commands:
+
+| Command | Effect |
+|---|---|
+| `isomesh` | opens Isomesh (starts it if needed) |
+| `isomesh stop` | stops it |
+| `isomesh status` | tells whether it is running |
+| `isomesh logs` | shows the log |
+
+### 📦 Without installing anything
+
+- **Local mode**: download the ZIP and open `app/index.html`. Everything is saved in the browser (no collaboration).
+- **Double-click**: `installation/Isomesh.command` (macOS, runs in the background) or `installation/Isomesh.bat` (Windows, runs as long as its window stays open; prefer the PowerShell command above to run in the background).
+- **npx**: `npx github:RacineDeA/isomesh`
+
+### 🔄 Updating
+
+Your accounts and diagrams are **always kept**: only the app's code is replaced, and a backup copy of the data is made right before (`sauvegardes` folder, the last 5 are kept).
+
+| Installation | To update |
+|---|---|
+| 🪟 Windows | Start menu › Isomesh › **Mettre à jour Isomesh** (Update Isomesh), or run the PowerShell command again |
+| 🍎 🐧 macOS · Linux | `isomesh update` |
+| 🐳 Docker | `docker pull ghcr.io/racinedea/isomesh`, then `docker rm -f isomesh` and run the `docker run` command above again: the data is in the `isomesh-data` volume.<br>With Compose (from this repository): `git pull && docker compose up -d --build` |
+| 🌍 Online server | in the cloned folder: `git pull`, then `sudo bash installation/serveur-linux.sh your-domain` (see below) |
+| 📦 Without installing anything | replace the files **in the same place**: diagrams live in the browser, tied to the location of `app/index.html`. To be safe, export them first (File › Export). |
+
+<details>
+<summary><b>🌍 Put Isomesh online for your team (HTTPS, domain name)</b></summary>
+
+On a Debian or Ubuntu server, with a domain name pointing to it (a free DuckDNS subdomain is enough):
+
+```bash
+git clone https://github.com/RacineDeA/isomesh && cd isomesh
+sudo bash installation/serveur-linux.sh my-team.duckdns.org
+```
+
+The script installs Node.js and Caddy if needed, creates a hardened systemd service (dedicated user, writes limited to the data), and gets a Let's Encrypt HTTPS certificate automatically. **Running the script again = updating**, without losing accounts or diagrams.
+
+With Docker behind a reverse proxy (Traefik, Caddy, nginx): set `COOKIE_SECURE=1`, `TRUST_PROXY=1` and `PUBLIC_URL=https://your-domain`.
+</details>
+
+<details>
+<summary><b>⚙️ Environment variables</b></summary>
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `8080` | Listening port |
+| `HOST` | `0.0.0.0` | Listening address (`127.0.0.1` behind a reverse proxy) |
+| `ISOMESH_DATA` | `server/data` | Folder for accounts, diagrams, versions and the audit log |
+| `PUBLIC_URL` | `http://localhost:PORT` | Address shown in the first-install link |
+| `COOKIE_SECURE` | — | `1` behind HTTPS: `Secure` cookie and HSTS header |
+| `TRUST_PROXY` | — | `1` to read the real IP from `X-Forwarded-For` (anti-bruteforce, audit) |
+| `OPEN_BROWSER` | — | `1` to open the browser at startup |
+| `TLS_CERT` / `TLS_KEY` | — | Direct HTTPS, without a reverse proxy |
+
+Command line: `node server/server.js adduser <login> [--admin|--viewer]`, `passwd <login>`, `users`.
+</details>
+
+---
+
+## 🎞 Features in pictures
+
+📘 **Full guide (PDF, 55 pages)**: every feature explained with screenshots, through the example of a fictional IT services company and its customers: restricted folders per customer, permissions, sharing, CSV and Nmap import, audit log, two-factor authentication. → [docs/Guide-Isomesh-en.pdf](docs/Guide-Isomesh-en.pdf) (French version: [docs/Guide-Isomesh.pdf](docs/Guide-Isomesh.pdf))
+
+### 🗺 ISO or 2D view
+The same diagram in isometric to present, or **flat** for a classic corporate network plan: one click on **ISO / 2D** (or the `D` key). The choice is saved per page and shared with the team; you edit normally in both views.
+
+<p align="center"><img src="docs/gifs/vue-2d.gif" alt="A corporate network switching from isometric to 2D, moving a switch, then back to ISO" width="88%"></p>
+
+### 👥 Real-time collaboration
+Each colleague has a named, colored cursor, their selections appear dotted, and changes arrive instantly. Click an avatar to **follow** their view.
+
+<p align="center"><img src="docs/gifs/collab.gif" alt="A colleague's cursor moves a device live" width="88%"></p>
+
+### 🗄 Rack elevation
+Place servers, switches and UPSs **down to the U**. Drag to rearrange, double-click to find the device on the diagram. Overlaps and overflows are flagged by the automatic checks.
+
+Click a switch to see **its front panel**: each connected port takes the color of its link (copper, fiber), with the device and port on the other end. The number of ports (8, 16, 24, 48…) and the SFP ports are set in the sheet, the port at each end is picked on the link, and "Number" assigns the free ports in one go. A port used twice is flagged by the checks.
+
+<p align="center"><img src="docs/gifs/racks.gif" alt="Elevation of a 42U rack, then a switch's port panel" width="88%"></p>
+
+### 📘 Documentation linked to the diagram
+One Markdown runbook per diagram: procedures, access, checklists. Type `[[Device name]]`: the reference shows its status and IP, and a click takes you to it.
+
+<p align="center"><img src="docs/gifs/documentation.gif" alt="Writing a runbook with clickable references to devices" width="88%"></p>
+
+### 🧩 Icons: Kubernetes, packs and import from a link
+Pods, Deployments, Services, Ingress, volumes… drawn in the same style. Add your own icons by drag and drop, **from a web link**, or share them as a **pack** with your colleagues.
+
+<p align="center"><img src="docs/gifs/icones.gif" alt="Placing Kubernetes icons and importing an icon from a link" width="88%"></p>
+
+### 🎬 Presentation mode
+Title screen, transitions between scenes, autoplay, focus on elements, laser pointer (`L`). Great for a thesis defense, an architecture review or a customer demo.
+
+<p align="center"><img src="docs/gifs/presentation.gif" alt="Scene-by-scene presentation of a 3-tier architecture" width="88%"></p>
+
+### 🔗 Embed in a wiki, Notion or a website
+Create a **view link** (read-only, no account needed, with expiry) and copy the `<iframe>` code: the diagram shows full-frame, always up to date.
+
+<p align="center"><img src="docs/gifs/integration.gif" alt="A diagram embedded in a wiki page, navigable" width="88%"></p>
+
+---
+
+## 🧰 Everything inside
+
+<details open>
+<summary><b>Drawing</b></summary>
+
+- 2:1 isometric view, snapping grid, smooth zoom and pan, minimap, full screen
+- Library: network, compute, data, workstations, security, services, cloud, campus, **Kubernetes** + your own icons
+- Typed links (Ethernet, fiber, Wi-Fi, 4G/5G, VPN, WAN, serial) with speed, flow direction and animated packets
+- Zones (VLAN, DMZ, sites), texts, colors, labels with `{ip}` `{os}` `{vlan}` variables, status dots
+- Multiple pages, layers, copy/paste, undo/redo, `⌘K` command palette
+</details>
+
+<details>
+<summary><b>Infrastructure documentation</b></summary>
+
+- A device sheet per device: hostname, IP, VLAN, OS, role, owner, model, free fields
+- **Rack view**: position and height in U, fill rate, automatic placement of connected devices
+- **Network ports**: number of ports and SFP per device, a front panel with what is plugged into each port, port picked at both ends of a link, automatic numbering, duplicates detected
+- **Markdown documentation** for the diagram with `[[device]]` references
+- Inventory, IP addressing plan, detection of conflicts and inconsistent subnets
+- Network analysis: paths, single points of failure, failure simulation
+</details>
+
+<details>
+<summary><b>Collaboration and sharing</b></summary>
+
+- Individual accounts, **admin / member / viewer** roles, per-diagram permissions (view, edit, manage)
+- **Restricted folders**: a team folder can have its own members (view, edit, manage); it, its subfolders and its diagrams are invisible to other accounts, ideal to manage several customer estates on one server
+- Simultaneous editing: cursors, selections, avatars, "follow" mode, pinned comments, notifications
+- Projects home page: automatic previews, search, filters, favorites
+- Version history: automatic snapshots, named versions, preview and restore
+- View links without an account (expiry, revocation, view counter) and **iframe embedding**
+- **Two-factor authentication** (6-digit code from an app like Google Authenticator): optional, or required by the administrator for administrators or for everyone
+- **Audit log** for administrators: sign-ins, failures, accounts, permissions, links, deletions (CSV export)
+</details>
+
+<details>
+<summary><b>Import / export</b></summary>
+
+- **Import**: JSON, CSV (inventory), **Nmap** scan, text "as code", templates, icons (file, link, pack). From the home page, a CSV or a scan creates a complete diagram; extra CSV columns: `VLAN`, `Linked to`, `Link` (ethernet, fiber, wifi…)
+- **Organization**: a tree up to 8 levels deep, a "Tree" panel to show or hide, folders and diagrams movable by drag and drop; a branch can switch from personal to team (and back) with its subfolders, a decision reserved for administrators and the members they allow ("Can organize team folders" box in "Team & permissions"); personal folders (invisible to colleagues) and team folders (only their creator or an admin edits them; filing a diagram there requires edit permission), 30-day trash
+- **Export**: PNG, SVG, multi-page PDF, HTML technical report, Markdown, **Mermaid**, **draw.io**, CSV, JSON
+- Ready-made templates: home lab, Active Directory lab, 3-tier, SOC, multi-site VPN, cloud & Kubernetes
+- Built-in interactive tutorial
+</details>
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| `V` `H` | Select / hand | `C` `Z` `T` | Connector / zone / text |
+| `F` | Fit to screen | `G` | Grid |
+| `A` | Network analysis | `I` | Inventory and IP plan |
+| `L` | Layers (laser in presentation) | `M` | Comment |
+| `P` | Presentation | `⌘K` | Command palette |
+| `⌘D` | Duplicate | `⇧⌘H` | Projects home |
+</details>
+
+---
+
+## 📥 Importing a CSV inventory
+
+Start from the **[empty template](exemples/modele-inventaire.csv)** (the columns, nothing else), or from the [filled example](exemples/inventaire-fictif.csv) to see the result. Both use French column names, but English ones work just as well. The file opens in Excel; save it as **CSV UTF-8** (separator `;`, `,` or tab, detected automatically). From the home page, **Import › CSV inventory** creates a complete diagram.
+
+One row = one device. Only one of the first three identity columns is **required**; the others are **recommended** for a complete plan, and all are optional.
+
+| Column | | What it brings | Recognized values |
+|---|---|---|---|
+| `Name` | required* | The label shown under the icon | free text |
+| `Hostname` | required* | DNS name, copied into the sheet | `dc01.domain.local`… |
+| `IP` | required* | Places the device in its subnet and feeds the addressing plan | `10.0.10.20` |
+| `Type` | recommended | Picks the icon (otherwise: server) | `Firewall`, `Router`, `Switch`, `Access point`, `Server`, `Virtual machine`, `Hypervisor`, `Storage`, `Database`, `Domain controller`, `Workstation`, `Laptop`, `Printer`, `Smartphone`, `Tablet`, `IP phone`, `Camera`, `UPS`, `Rack`… (name of a library icon) |
+| `VLAN` | recommended | One zone per VLAN, with its switch; without a VLAN, one zone per /24 subnet | `10`, `20`… |
+| `OS` | recommended | Device sheet | `Windows Server 2022`, `Debian 12`… |
+| `Role` | recommended | Device sheet | `Active Directory, DNS`… |
+| `Model` | optional | Device sheet (model, serial number) | free text |
+| `Owner` | optional | Device sheet | a team or a person |
+| `Status` | optional | Colored dot | `In service`, `Degraded`, `Out of service`, `Maintenance`, `Planned` |
+| `Linked to` | optional | Connects the device to another one instead of its zone's switch | the `Name`, `Hostname` or `IP` of another row |
+| `Link` | optional | Link type | `ethernet`, `fiber`, `wifi`, `4g`/`5g`, `vpn`, `wan`, `serial` |
+| `Notes` | optional | Description shown on hover | free text |
+
+\* at least one of the three. Column names ignore case and accents, and a few synonyms are accepted (`IP address`, `System`, `Uplink`, `Connected to`…). **Any other column** becomes a custom field of the sheet (for example `Asset number` or `Warranty`). An inventory exported from the English interface uses English headers and imports back as is.
+
+---
+
+## 🔐 Security
+
+Isomesh is designed to be exposed on the Internet by a small team:
+
+- **scrypt** passwords (12 characters minimum), `HttpOnly` + `SameSite=Strict` sessions, rotated on every password change;
+- **strict CSP** with SHA-256 hashes: no injected script can run, even through a booby-trapped diagram;
+- document sanitization on the server and the client (colors, images, prototype keys);
+- **two-factor authentication** (TOTP, RFC 6238) with 10 single-use backup codes. Everyone turns it on in "My account"; the administrator decides in "Team and permissions" whether it stays optional or becomes required, and can reset it for an account that lost its phone;
+- CSRF protection, rate limiting, constant response time (no account enumeration);
+- icon import from a link protected against SSRF (internal addresses refused, size and format checked);
+- **audit log** available to administrators.
+
+The details of the audit and fixes are in [docs/SECURITE.md](docs/SECURITE.md) (in French). Found a vulnerability? Report it privately through the repository's "Security" tab rather than in a public issue.
+
+---
+
+## 🏗 Architecture
+
+```
+app/            → the web app: index.html (HTML + CSS + JS, no framework, no CDN) and the animated 404 page
+server/         → server.js, dependency-free Node.js server: API, WebSocket (RFC 6455), accounts, versions, audit
+installation/   → one-line installers (macOS/Linux, Windows), double-click launchers, HTTPS Linux server
+bin/            → npx launcher
+exemples/       → demo diagram, tutorial, CSV inventory template, fictional inventory and Nmap scan to import
+docs/           → security, visual identity, README GIFs and banner
+tests/          → regression tests: journeys in headless Chromium (tests/e2e) and a check of the Docker image (tests/docker)
+Dockerfile, docker-compose.yml → Docker image (amd64 + arm64)
+```
+
+Sync relies on operations (`put`, `del`, `order`, `pages`…) broadcast over WebSocket, with regular snapshots on disk. No database: plain JSON files, easy to back up.
+
+---
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome: new icons, translations, integrations. Keep the spirit of the project: **zero dependencies** and **a single file** for the app. The code and its comments are written in French; the English interface is a translation layer on top of it.
+
+**Regression tests.** Before proposing a change, run:
+
+```bash
+npm install && npx playwright install chromium
+npm test
+```
+
+The tests open the app in headless Chromium and replay the essential journeys: editing in local mode (devices, links, zones, undo/redo, ISO and 2D views, export, autosave, checks), server (creation, sync, persistence), JSON, CSV and Nmap imports by button and by drag and drop, two-browser collaboration, account permissions, view links, and the English interface. Each run starts a throwaway server with fictional accounts, then wipes everything. `npm run test:docker` builds the image and checks that it runs locked down (health check, no shell, read-only file system). These tests are for development only: Playwright is never installed with the app. CI runs them on every push and pull request, and the Docker image is only published if they pass.
+
+## 💜 Support the project
+
+Isomesh is free, open source and will stay that way. If the tool saves you time, you can support its development through **[GitHub Sponsors](https://github.com/sponsors/RacineDeA)**, with a one-time or monthly donation.
+
+You can also help without spending anything: a ⭐ on the repository, sharing it with a colleague, feedback or an idea in the [issues](../../issues).
+
+## 📄 License
+
+[MIT](LICENSE) — use, modify, share.
+
+<p align="center"><sub>Isomesh is an independent project. The icons are original drawings; product names mentioned in the example sheets belong to their owners.</sub></p>
