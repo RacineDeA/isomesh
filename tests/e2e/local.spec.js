@@ -112,3 +112,70 @@ test('documentation : brouillon de runbook déduit du schéma', async ({ localPa
   const md2 = await page.inputValue('#dcSrc');
   expect(md2.startsWith('Notes perso\n\n---\n\n# Runbook')).toBe(true);
 });
+
+test('bulles : étiquettes des équipements et des liaisons ne se recouvrent jamais, sur tous les modèles, en ISO et en 2D', async ({ localPage: page }) => {
+  const bad = await page.evaluate(() => {
+    closeModals(); const out = [];
+    for (const tp of TEMPLATES) {
+      if (tp.id === 'blank') continue;
+      const doc = tp.doc ? tp.doc() : tp.id === '3tiers' ? sampleDoc() : { v: 1, title: tp.name, pages: [tp.build()], customIcons: [] };
+      for (const flat of [false, true]) {
+        S.doc = JSON.parse(JSON.stringify(doc));
+        S.doc.pages.forEach((pg, pi) => {
+          if (flat) pg.flat = true; else delete pg.flat;
+          S.cur = pi; render();
+          const b = [...document.querySelectorAll('#gLabels rect[rx="6"], #gConns rect[rx="10"]')].map(r => r.getBBox());
+          for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
+            const x = b[i], y = b[j];
+            if (x.x < y.x + y.width - 1 && y.x < x.x + x.width - 1 && x.y < y.y + y.height - 1 && y.y < x.y + x.height - 1) out.push(`${tp.id} p${pi} ${flat ? '2D' : 'ISO'}`);
+          }
+        });
+      }
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});
+
+test('câble : coudes libres ajoutés en 2D, identiques en ISO, retirés par double-clic, annulables', async ({ localPage: page }) => {
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  const cid = await page.evaluate(() => {
+    const c = page().items.find(i => i.kind === 'conn' && i.from.id && i.to.id && !i.via);
+    const [x, y] = itemCenter(c); animView(x, y, 1.4); S.sel = new Set([c.id]); render(); return c.id;
+  });
+  await page.waitForTimeout(600);
+  const plus = page.locator('[data-handle="vianew"]').first();
+  const b = await plus.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x - 120, b.y - 80, { steps: 8 }); await page.mouse.up();
+  const via = await page.evaluate(id => byId(id).via, cid);
+  expect(via.length).toBeGreaterThan(0);
+  await expect(page.locator('[data-field="route"]')).toHaveValue('free');
+  // le tracé est stocké en cases de la grille : le même en ISO
+  await page.getByRole('button', { name: 'ISO', exact: true }).click();
+  expect(await page.evaluate(id => connPath(byId(id)).length, cid)).toBe(via.length + 2);
+  // double-clic sur un coude : retiré ; Ctrl+Z : revient
+  await page.evaluate(id => { const [x, y] = itemCenter(byId(id)); animView(x, y, 1.4); }, cid);
+  await page.waitForTimeout(600);
+  const h = await page.locator('[data-handle="via"]').first().boundingBox();
+  await page.mouse.dblclick(h.x + h.width / 2, h.y + h.height / 2);
+  expect(await page.evaluate(id => (byId(id).via || []).length, cid)).toBe(via.length - 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await page.evaluate(id => byId(id).via.length, cid)).toBe(via.length);
+  // revenir à un tracé automatique efface les coudes
+  await page.evaluate(id => { S.sel = new Set([id]); S.panelKey = null; render(); }, cid);
+  await page.evaluate(() => { const el = document.querySelector('[data-field="route"]'); el.value = 'direct'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(await page.evaluate(id => byId(id).via, cid)).toBeUndefined();
+});
+
+test('zone : une passerelle hors du sous-réseau est signalée dès la saisie et dans les contrôles', async ({ localPage: page }) => {
+  await page.evaluate(() => { const z = mkZone(30, 30, 3, 3); z.label = 'TEST'; z.cidr = '10.0.4.0/24'; page().items.unshift(z); S.sel = new Set([z.id]); S.panelKey = null; render(); });
+  const gw = page.locator('[data-field="gw"]');
+  await gw.fill('10.0.3.1');
+  await expect(page.locator('[data-gwerr]')).toContainText('10.0.4.1');
+  expect(await page.evaluate(() => runChecks().some(c => c.sev === 'err' && /10\.0\.3\.1/.test(c.msg)))).toBe(true);
+  await gw.fill('10.0.4.255');
+  await expect(page.locator('[data-gwerr]')).toContainText('broadcast');
+  await gw.fill('10.0.4.1');
+  await expect(page.locator('[data-gwerr]')).toHaveCount(0);
+});

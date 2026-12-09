@@ -74,6 +74,12 @@ aside{background:var(--panel);overflow:auto}
 .dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block;margin:0 4px}
 .dot.ok{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}.dot.wait{background:#f59e0b;animation:blink 1s infinite}.dot.off{background:#ef4444}
 @keyframes blink{50%{opacity:.3}}
+/* repère « Localiser sur le schéma » : ondes, flèche et nom au-dessus de l'élément */
+#gBeacon{transition:opacity .5s}#gBeacon.out{opacity:0}.bcn-dim{opacity:.55;animation:bcnD .35s ease-out}@keyframes bcnD{from{opacity:0}}
+.bcn-r{fill:none;stroke:#22D3EE;stroke-width:4;transform-box:fill-box;transform-origin:center;animation:bcnR 1.1s ease-out 3 both}.bcn-r.d2{animation-delay:.35s}
+@keyframes bcnR{from{transform:scale(.35);opacity:1}to{transform:scale(1.9);opacity:0}}
+.bcn-a{animation:bcnA .5s ease-in-out 6 alternate}@keyframes bcnA{to{transform:translateY(-6px)}}.bcn-z{animation:pulse 1s ease-in-out 3}
+@media (prefers-reduced-motion:reduce){.bcn-r{animation:none;opacity:.9}.bcn-a{animation:none}}
 #avatars{display:flex;padding-left:6px}
 .av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;border:2px solid var(--panel);margin-left:-6px;cursor:pointer;background:var(--c);flex:none}
 .av.me{margin-left:4px}
@@ -454,10 +460,11 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     <g id="world">
       <rect id="gridrect" fill="url(#gridpat)"/>
       <g id="gUnder"></g>
-      <g id="gContent"><g id="gZones"></g><g id="gTexts"></g><g id="gConns"></g><g id="gNodes"></g><g id="gLabels"></g></g>
+      <g id="gContent"><g id="gZones"></g><g id="gTexts"></g><g id="gConns"></g><g id="gNodes"></g><g id="gPills"></g><g id="gLabels"></g></g>
       <g id="gFocus" style="pointer-events:none"></g>
       <g id="gAn" style="pointer-events:none"></g>
       <g id="gPeers" style="pointer-events:none"></g>
+      <g id="gBeacon" style="pointer-events:none"></g>
       <g id="gOver"></g>
       <g id="gComments"></g>
       <g id="gGhost"></g>
@@ -1303,7 +1310,7 @@ const items=()=>page().items;
 const byId=id=>items().find(i=>i.id===id);
 const selItems=()=>[...S.sel].map(byId).filter(Boolean);
 const svg=$('#svg'),world=$('#world');
-const L={zones:$('#gZones'),texts:$('#gTexts'),conns:$('#gConns'),nodes:$('#gNodes'),labels:$('#gLabels'),under:$('#gUnder'),over:$('#gOver'),ghost:$('#gGhost')};
+const L={zones:$('#gZones'),texts:$('#gTexts'),conns:$('#gConns'),nodes:$('#gNodes'),labels:$('#gLabels'),pills:$('#gPills'),under:$('#gUnder'),over:$('#gOver'),ghost:$('#gGhost')};
 
 function mkNode(icon,x,y,o={}){return{kind:'node',id:uid(),icon,x,y,label:I18N.t(iconOf(icon).name),sub:'',desc:'',color:null,scale:1,labelH:16,showLabel:true,flip:false,tag:icon==='block'?'APP':'',...o}}
 function mkConn(from,to,o={}){return{kind:'conn',id:uid(),from,to,color:'#64748b',width:2.5,style:'solid',arrow:'end',anim:false,route:'xy',label:'',...o}}
@@ -1401,9 +1408,14 @@ function blankDoc(){return{v:1,title:CT('Nouveau schéma'),pages:[{id:uid(),name
 
 /* ---------- rendu ---------- */
 function endOf(e){if(!e)return null;if(e.id){const n=byId(e.id);return n?{x:n.x,y:n.y,node:n}:null}return{x:e.x,y:e.y}}
+/* tracé d'un câble, sans les flèches : points de passage libres s'il en a (c.via, en cases de la grille, donc identiques en ISO et en 2D),
+   sinon un coude automatique ou une ligne directe */
+function connPath(c,s,t){s=s||endOf(c.from);t=t||endOf(c.to);if(!s||!t)return null;
+  if(Array.isArray(c.via)&&c.via.length)return[[s.x,s.y],...c.via.map(v=>[+v[0],+v[1]]),[t.x,t.y]];
+  const pts=[[s.x,s.y]];if(c.route!=='direct'&&s.x!==t.x&&s.y!==t.y)pts.push(c.route==='yx'?[s.x,t.y]:[t.x,s.y]);pts.push([t.x,t.y]);return pts}
 function connGeom(c){
   const s=endOf(c.from),t=endOf(c.to);if(!s||!t)return null;
-  let pts=[[s.x,s.y]];if(c.route!=='direct'&&s.x!==t.x&&s.y!==t.y)pts.push(c.route==='yx'?[s.x,t.y]:[t.x,s.y]);pts.push([t.x,t.y]);
+  const pts=connPath(c,s,t);
   if(pts.length===2&&pts[0][0]===pts[1][0]&&pts[0][1]===pts[1][1])return null;
   const aS=c.arrow==='start'||c.arrow==='both',aE=c.arrow==='end'||c.arrow==='both',heads=[],fl=FLAT(),hs=(.7+(c.width||2)*.12)*(fl?.5:1),ed=fl?.37:.42;
   const trim=(atEnd,d)=>{const n=pts.length,i=atEnd?n-1:0,j=atEnd?n-2:1,p=pts[i],q=pts[j],dx=p[0]-q[0],dy=p[1]-q[1],Ln=Math.hypot(dx,dy);if(Ln<1e-6)return;const k=Math.min(d,Ln*.45)/Ln;pts[i]=[p[0]-dx*k,p[1]-dy*k]};
@@ -1413,9 +1425,11 @@ function connGeom(c){
   if(aS){if(s.node)trim(false,ed*(s.node.scale||1));head(false)}
   return{pts,heads}}
 function pill(text,x,y){const w=measure(text,'600 11px')+14;return`<rect x="${r2(x-w/2)}" y="${y-10}" width="${r2(w)}" height="20" rx="10" fill="#fff" stroke="#d3dae5" filter="url(#ds)"/>`+txt(text,x,y,11,'#334155',600)}
-function polyMid(sp){let tot=0;const seg=[];for(let i=1;i<sp.length;i++){const d=Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]);seg.push(d);tot+=d}
-  let half=tot/2,i=0;while(i<seg.length-1&&half>seg[i]){half-=seg[i];i++}const f=seg[i]?half/seg[i]:0;return{len:tot,x:r2(sp[i][0]+(sp[i+1][0]-sp[i][0])*f),y:r2(sp[i][1]+(sp[i+1][1]-sp[i][1])*f)}}
-function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>W(p[0],p[1])),pts=PS(sp),col=c.color||'#64748b',w=c.width||2,md=MEDIA[c.media],anim=S.anim!==false;
+function polyMid(sp){return polyAt(sp,.5)}
+function polyAt(sp,fr){let tot=0;const seg=[];for(let i=1;i<sp.length;i++){const d=Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]);seg.push(d);tot+=d}
+  let half=tot*fr,i=0;while(i<seg.length-1&&half>seg[i]){half-=seg[i];i++}const f=seg[i]?half/seg[i]:0;return{len:tot,x:r2(sp[i][0]+(sp[i+1][0]-sp[i][0])*f),y:r2(sp[i][1]+(sp[i+1][1]-sp[i][1])*f)}}
+/* part : 'line' (le câble), 'pill' (sa pastille, dessinée au-dessus des équipements pour rester lisible), ou les deux */
+function connSVG(c,part){if(typeof part!=='string')part='';const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>W(p[0],p[1])),pts=PS(sp),col=c.color||'#64748b',w=c.width||2,md=MEDIA[c.media],anim=S.anim!==false;
   const dash=c.style==='dashed'?'10 6':c.style==='dotted'?'2 6':c.anim?'10 6':'',mid=polyMid(sp);
   let s=`<g data-id="${c.id}" data-kind="conn"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="16" stroke-linejoin="round"/>`;
   if(md&&md.tube)s+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity=".16" stroke-width="${w+12}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -1426,10 +1440,11 @@ function connSVG(c){const g=connGeom(c);if(!g)return'';const sp=g.pts.map(p=>W(p
     fill=md&&md.glow?'#fff7d6':'#ffffff',dirs=c.arrow==='both'?[0,1]:c.arrow==='start'?[1]:[0];
     for(const rev of dirs)for(let i=0;i<n;i++)s+=`<circle r="${md&&md.glow?3.4:3.2}" fill="${fill}" stroke="${col}" stroke-width="1.8" pointer-events="none"><animateMotion dur="${dur}s" begin="${r2(-(i+rev*.5)*dur/n)}s" repeatCount="indefinite" path="${d}"${rev?' keyPoints="1;0" keyTimes="0;1" calcMode="linear"':''}/></circle>`}
   const text=[c.label,c.bw].filter(Boolean).join(' · ');
-  if(text||md){const tw=text?measure(text,'600 11px'):0,bw=md?20:0,W=text?tw+14+bw:20,x0=r2(mid.x-W/2);
-    s+=`<rect x="${x0}" y="${mid.y-10}" width="${r2(W)}" height="20" rx="10" fill="#fff" stroke="${md?col:'#d3dae5'}" filter="url(#ds)"/>`;
-    if(md)s+=`<g transform="translate(${r2(x0+10)},${mid.y}) scale(.95)">${mediaGlyph(c.media,col)}</g>`;
-    if(text)s+=txt(text,r2(x0+bw+7+tw/2),mid.y,11,'#334155',600)}
+  if(part==='pill')s=`<g data-id="${c.id}" data-kind="conn">`;
+  if((text||md)&&part!=='line'){const tw=text?measure(text,'600 11px'):0,bw=md?20:0,W=text?tw+14+bw:20,lp=CLP.get(c.id)||mid,x0=r2(lp.x-W/2);
+    s+=`<rect x="${x0}" y="${lp.y-10}" width="${r2(W)}" height="20" rx="10" fill="#fff" stroke="${md?col:'#d3dae5'}" filter="url(#ds)"/>`;
+    if(md)s+=`<g transform="translate(${r2(x0+10)},${lp.y}) scale(.95)">${mediaGlyph(c.media,col)}</g>`;
+    if(text)s+=txt(text,r2(x0+bw+7+tw/2),lp.y,11,'#334155',600)}
   return s+'</g>'}
 function zoneSVG(z){const a0=z.x-.5,a1=z.x+z.w-.5,b0=z.y-.5,b1=z.y+z.h-.5,c=z.color||'#4f7cf7';
   const zf=`fill="${rgba(c,z.opacity??.14)}" stroke="${c}" stroke-width="2" stroke-linejoin="round"${z.dashed?' stroke-dasharray="8 6"':''}`;
@@ -1466,6 +1481,27 @@ function labelOffsets(nodes){const placed=[],off=new Map(),hit=(a,b)=>a.x0<b.x0+
     for(let k=0;k<12;k++){const r={x0:b.x0,w:b.w,y:b.by-b.h-(b.pv?16:0),h:b.h+(b.pv?16:0)},o=placed.find(p=>hit(r,p));if(!o){placed.push(r);break}
       ex+=b.fl?(o.y+o.h+4)-r.y:r.y+r.h-o.y+4;b=labelBox(n,ex);if(k===11)placed.push({x0:b.x0,w:b.w,y:b.by-b.h,h:b.h})}
     if(ex)off.set(n.id,ex)}return off}
+/* pastilles des liaisons (type, libellé, débit) : au milieu du câble par défaut ; si elle y recouvre une étiquette, une icône,
+   une autre pastille ou un autre câble, elle glisse le long de SON câble, sans jamais approcher des extrémités
+   (une pastille collée à un équipement ne dit plus à quel câble elle appartient) ; sans place libre, la moins gênée l'emporte */
+const CLP=new Map();
+function placeConnLabels(cs,nodes,lo){CLP.clear();const obs=[],pad=3,ov=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)+pad)*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)+pad);
+  for(const n of nodes){const b=labelBox(n,lo.get(n.id)||0);if(b){const t=b.pv?16:0;obs.push({x:b.x0,y:b.by-b.h-t,w:b.w,h:b.h+t})}
+    const ic=iconOf(n.icon),s=n.scale||1,[X,Y]=W(n.x,n.y);obs.push(FLAT()?{x:X-36*s,y:Y-36*s,w:72*s,h:72*s}:{x:X-46*s,y:Y-ic.h*s,w:92*s,h:ic.h*s+22*s})}
+  const lines=new Map();for(const c of cs){const g=connGeom(c);if(g)lines.set(c.id,g.pts.map(p=>W(p[0],p[1])))}
+  /* un segment traverse-t-il le rectangle ? (test de Liang-Barsky) */
+  const segHit=(r,p,q)=>{let t0=0,t1=1;const dx=q[0]-p[0],dy=q[1]-p[1];for(const[P,Q]of[[-dx,p[0]-r.x],[dx,r.x+r.w-p[0]],[-dy,p[1]-r.y],[dy,r.y+r.h-p[1]]]){if(!P){if(Q<0)return false}else{const t=Q/P;if(P<0){if(t>t1)return false;if(t>t0)t0=t}else{if(t<t0)return false;if(t<t1)t1=t}}}return true};
+  const FR=[.5,.44,.56,.38,.62,.32,.68,.26,.74];
+  for(const c of cs){const md=MEDIA[c.media],text=[c.label,c.bw].filter(Boolean).join(' · ');if(!text&&!md)continue;const sp=lines.get(c.id);if(!sp)continue;
+    const w=text?measure(text,'600 11px')+14+(md?20:0):20,len=polyMid(sp).len,edge=(w/2+26)/Math.max(len,1);let best=null,bs=Infinity;
+    const xs=sp.map(q=>q[0]),ys=sp.map(q=>q[1]),bx0=Math.min(...xs)-w,bx1=Math.max(...xs)+w,by0=Math.min(...ys)-40,by1=Math.max(...ys)+40,
+      near=obs.filter(o=>o.x<bx1&&o.x+o.w>bx0&&o.y<by1&&o.y+o.h>by0),
+      others=[...lines].filter(([id,l])=>id!==c.id&&l.some(q=>q[0]>bx0-200&&q[0]<bx1+200&&q[1]>by0-200&&q[1]<by1+200)).map(x=>x[1]);
+    for(const f of FR){if(f!==.5&&(f<edge||f>1-edge))continue;const p=polyAt(sp,f),r={x:p.x-w/2,y:p.y-10,w,h:20};
+      let sc=Math.abs(f-.5)*120;/* rester au milieu, sauf gêne réelle */for(const o of near){sc+=ov(r,o);if(sc>=bs)break}
+      if(sc<bs){const rr={x:r.x-2,y:r.y-2,w:r.w+4,h:r.h+4};for(const l of others)for(let i=1;i<l.length;i++)if(segHit(rr,l[i-1],l[i])){sc+=150;break}}
+      if(sc<bs){bs=sc;best={p,r}}if(sc===0)break}
+    if(best){CLP.set(c.id,{x:best.p.x,y:best.p.y});obs.push(best.r)}}}
 function labelSVG(n,ex=0){const B=labelBox(n,ex);if(!B)return'';const{l1,l2,X,top,lh,st,ds,dl,w,h,by,x0}=B,cx=r2(X+(ds-dl)/2);
   let o=lh>4?`<line x1="${X}" y1="${top}" x2="${X}" y2="${by}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>`:'';
   o+=`<rect x="${x0}" y="${r2(by-h)}" width="${r2(w)}" height="${h}" rx="6" fill="#ffffff" stroke="${st?st.color:'#d3dae5'}" stroke-width="${st?1.5:1}" filter="url(#ds)"/>`;
@@ -1478,9 +1514,10 @@ const depth=(a,b)=>(a.x+a.y)-(b.x+b.y)||a.x-b.x;
 function render(){updFlat();const its=items().filter(i=>i.kind!=='comment'&&visibleIt(i)),nodes=its.filter(i=>i.kind==='node').sort(depth);
   L.zones.innerHTML=its.filter(i=>i.kind==='zone').map(zoneSVG).join('');
   L.texts.innerHTML=its.filter(i=>i.kind==='text').map(textSVG).join('');
-  const vis=new Set(its.map(i=>i.id));L.conns.innerHTML=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))).map(connSVG).join('');
+  const vis=new Set(its.map(i=>i.id)),cs=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))),lo=labelOffsets(nodes);placeConnLabels(cs,nodes,lo);
+  L.conns.innerHTML=cs.map(c=>connSVG(c,'line')).join('');L.pills.innerHTML=cs.map(c=>connSVG(c,'pill')).join('');
   L.nodes.innerHTML=nodes.map(n=>nodeSVG(n)).join('');
-  const lo=labelOffsets(nodes);L.labels.innerHTML=nodes.map(n=>labelSVG(n,lo.get(n.id)||0)).join('');
+  L.labels.innerHTML=nodes.map(n=>labelSVG(n,lo.get(n.id)||0)).join('');
   renderSel();renderGhost();syncPanel();renderLegend();renderExtras()}
 function renderLegend(){const el=$('#legend'),used={};for(const c of items())if(c.kind==='conn'&&MEDIA[c.media])used[c.media]=(used[c.media]||0)+1;
   const ks=Object.keys(MEDIA).filter(k=>used[k]);$('#bLegend').classList.toggle('on',S.legend);$('#bAnim').classList.toggle('on',S.anim);
@@ -1491,7 +1528,12 @@ function renderLegend(){const el=$('#legend'),used={};for(const c of items())if(
 function renderSel(){const acc=T().acc;let u='',o='';
   for(const it of selItems()){
     if(it.kind==='node')u+=`<polygon points="${PS([W(it.x-.5,it.y-.5),W(it.x+.5,it.y-.5),W(it.x+.5,it.y+.5),W(it.x-.5,it.y+.5)])}" fill="${rgba(acc,.18)}" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>`;
-    else if(it.kind==='conn'){const g=connGeom(it);if(g)u+=`<polyline points="${PS(g.pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="${(it.width||2)+9}" stroke-linecap="round" stroke-linejoin="round"/>`}
+    else if(it.kind==='conn'){const g=connGeom(it);if(g)u+=`<polyline points="${PS(g.pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="${(it.width||2)+9}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      /* câble seul sélectionné : un rond par coude (glisser pour le déplacer, double-clic pour le retirer) et un « + » au milieu de chaque tronçon (glisser pour créer un coude) */
+      const P=S.sel.size===1&&!S.ro&&!S.present&&!it.locked&&!layerLocked(it)&&connPath(it);if(P){const nv=Array.isArray(it.via)?it.via.length:-1;
+        for(let i=1;i<P.length;i++){const[a,b]=W((P[i-1][0]+P[i][0])/2,(P[i-1][1]+P[i][1])/2);if(Math.hypot(...W(P[i][0],P[i][1]).map((v,k)=>v-W(P[i-1][0],P[i-1][1])[k]))<36)continue;
+          o+=`<g data-handle="vianew" data-id="${it.id}" data-i="${i}" style="cursor:copy"><circle cx="${a}" cy="${b}" r="7" fill="${acc}" fill-opacity=".85" stroke="#fff" stroke-width="1.5"/><path d="M${a-3.5} ${b}h7M${a} ${b-3.5}v7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><title>${FE('Glisser pour ajouter un coude','Drag to add a bend')}</title></g>`}
+        if(nv>0)for(let i=0;i<nv;i++){const[a,b]=W(P[i+1][0],P[i+1][1]);o+=`<circle data-handle="via" data-id="${it.id}" data-i="${i}" cx="${a}" cy="${b}" r="6.5" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:move"><title>${FE('Glisser pour déplacer · double-clic pour retirer ce coude','Drag to move · double-click to remove this bend')}</title></circle>`}}}
     else if(it.kind==='zone'){const a0=it.x-.5,a1=it.x+it.w-.5,b0=it.y-.5,b1=it.y+it.h-.5,[hx,hy]=W(a1,b1);
       o+=`<polygon class="noev" points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/><circle data-handle="resize" data-id="${it.id}" cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:nwse-resize"/>`}
     else if(it.kind==='text'){const el=L.texts.querySelector(`[data-id="${it.id}"]`);if(el){const b=el.getBBox();o+=`<rect class="noev" x="${r2(b.x-4)}" y="${r2(b.y-4)}" width="${r2(b.width+8)}" height="${r2(b.height+8)}" rx="4" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/>`}}}
@@ -1642,10 +1684,17 @@ svg.addEventListener('pointerdown',e=>{hideTip();
   if(S.tool==='comment'){if(tgt&&tgt.dataset.kind==='comment'){S.sel=new Set([tgt.dataset.id]);S.draft=null}else{S.sel.clear();S.draft={x:tile[0],y:tile[1]}}S.panelKey=null;render();if(S.draft)requestAnimationFrame(()=>{const t=$('#cText');if(t)t.focus()});return}
   if(S.placing){addNode(S.placing,tile);if(!e.shiftKey){S.placing=null;hint();document.querySelectorAll('.tile.on').forEach(x=>x.classList.remove('on'))}return}
   if(S.tool==='select'){
+    if(handle&&!S.ro&&handle.dataset.handle==='via'){const c=byId(handle.dataset.id),i=+handle.dataset.i,now=performance.now(),k=handle.dataset.id+':'+i;
+      /* double-clic sur un coude (détecté ici : la poignée est redessinée entre les deux clics) : il est retiré */
+      if(c&&S.viaClick&&S.viaClick.k===k&&now-S.viaClick.t<400){S.viaClick=null;c.via.splice(i,1);if(!c.via.length)delete c.via;S.panelKey=null;commit();render();return}
+      S.viaClick={k,t:now};if(c)S.drag={type:'via',c,i,moved:false};return}
+    if(handle&&!S.ro&&handle.dataset.handle==='vianew'){const c=byId(handle.dataset.id),P=c&&connPath(c);if(!P)return;const i=+handle.dataset.i;
+      /* le premier coude ajouté fige d'abord le tracé actuel (coude automatique compris), pour que rien ne saute */
+      c.via=P.slice(1,-1).map(q=>[q[0],q[1]]);c.via.splice(i-1,0,[(P[i-1][0]+P[i][0])/2,(P[i-1][1]+P[i][1])/2]);S.drag={type:'via',c,i:i-1,moved:false,added:true};render();return}
     if(handle&&!S.ro){const z=byId(handle.dataset.id);S.drag={type:'resize',z};return}
     if(tgt&&!e.altKey){const id=tgt.dataset.id;
       if(e.shiftKey||e.metaKey){if(S.sel.has(id)){S.sel.delete(id);render();return}S.sel.add(id)}else if(!S.sel.has(id))S.sel=new Set([id]);
-      const orig={};for(const it of selItems()){if(it.locked||layerLocked(it))continue;orig[it.id]=it.kind==='conn'?JSON.parse(JSON.stringify({from:it.from,to:it.to})):{x:it.x,y:it.y}}
+      const orig={};for(const it of selItems()){if(it.locked||layerLocked(it))continue;orig[it.id]=it.kind==='conn'?JSON.parse(JSON.stringify({from:it.from,to:it.to,via:it.via||null})):{x:it.x,y:it.y}}
       for(const z of selItems())if(z.kind==='zone'&&z.carry!==false&&orig[z.id])for(const it of items())if(!orig[it.id]&&!S.sel.has(it.id)&&it.kind!=='conn'&&!it.locked&&!layerLocked(it)&&inZone(it,z))orig[it.id]={x:it.x,y:it.y};
       S.drag=S.ro?null:{type:'move',start:tile,orig,moved:false}}
     else{if(!e.shiftKey)S.sel.clear();S.drag={type:'marquee',sx:e.clientX,sy:e.clientY,base:new Set(S.sel)}}
@@ -1658,8 +1707,10 @@ svg.addEventListener('pointermove',e=>{if(NET.on)NET.pointer(toWorld(e));const t
   if(!d){if(ch)renderGhost();tipFor(e);return}
   if(d.type==='pan'){S.view.x=d.vx+e.clientX-d.sx;S.view.y=d.vy+e.clientY-d.sy;applyView()}
   else if(d.type==='move'){const dx=tile[0]-d.start[0],dy=tile[1]-d.start[1];if(!ch&&!d.moved)return;
-    for(const id in d.orig){const it=byId(id),o=d.orig[id];if(!it)continue;if(it.kind==='conn'){for(const k of['from','to'])if(!o[k].id)it[k]={x:o[k].x+dx,y:o[k].y+dy}}else{it.x=o.x+dx;it.y=o.y+dy}}d.moved=dx||dy||d.moved;d.off=[dx,dy];render()}
+    for(const id in d.orig){const it=byId(id),o=d.orig[id];if(!it)continue;if(it.kind==='conn'){for(const k of['from','to'])if(!o[k].id)it[k]={x:o[k].x+dx,y:o[k].y+dy};if(o.via)it.via=o.via.map(v=>[v[0]+dx,v[1]+dy])}else{it.x=o.x+dx;it.y=o.y+dy}}d.moved=dx||dy||d.moved;d.off=[dx,dy];render()}
   else if(d.type==='resize'){const z=d.z;z.w=Math.max(1,tile[0]-z.x+1);z.h=Math.max(1,tile[1]-z.y+1);render()}
+  else if(d.type==='via'){const[a,b]=unW(...toWorld(e)),q=[Math.round(a*2)/2,Math.round(b*2)/2],v=d.c.via&&d.c.via[d.i];/* au demi-case près */
+    if(v&&(v[0]!==q[0]||v[1]!==q[1])){v[0]=q[0];v[1]=q[1];d.moved=true;render()}}
   else if(d.type==='marquee'){const m=$('#marquee'),x=Math.min(d.sx,e.clientX),y=Math.min(d.sy,e.clientY),w=Math.abs(e.clientX-d.sx),h=Math.abs(e.clientY-d.sy);
     Object.assign(m.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
     const r=svg.getBoundingClientRect(),v=S.view,inR=(a,b)=>{const px=a*v.k+v.x+r.left,py=b*v.k+v.y+r.top;return px>=x&&px<=x+w&&py>=y&&py<=y+h};
@@ -1669,6 +1720,7 @@ svg.addEventListener('pointermove',e=>{if(NET.on)NET.pointer(toWorld(e));const t
 svg.addEventListener('pointerup',e=>{const d=S.drag;S.drag=null;if(!d)return;
   if(d.type==='move'&&d.moved)commit();
   else if(d.type==='resize'){commit();S.panelKey=null}
+  else if(d.type==='via'){if(d.moved||d.added){S.panelKey=null;commit()}}
   else if(d.type==='marquee'){$('#marquee').style.display='none';syncPanel()}
   else if(d.type==='connect'){const tile=toTile(e),el=document.elementFromPoint(e.clientX,e.clientY),ne=el&&el.closest('#gNodes [data-kind="node"],#gLabels [data-kind="node"]');
     const n=ne?byId(ne.dataset.id):nodeAt(tile),to=n?{id:n.id}:{x:tile[0],y:tile[1]},same=d.from.id?d.from.id===to.id:(!to.id&&d.from.x===to.x&&d.from.y===to.y);
@@ -1678,7 +1730,7 @@ svg.addEventListener('pointerup',e=>{const d=S.drag;S.drag=null;if(!d)return;
   render()});
 svg.addEventListener('pointermove',e=>{if(S.drag&&S.drag.type==='zone'){S.drag.cur=toTile(e);renderGhost()}});
 svg.addEventListener('pointerleave',()=>{NET.pointer(null);if(!S.drag){S.hover=null;renderGhost()}hideTip()});
-svg.addEventListener('dblclick',()=>{if(S.sel.size===1&&!S.present)focusMain()});
+svg.addEventListener('dblclick',e=>{if(e.target.closest&&e.target.closest('[data-handle]'))return;if(S.sel.size===1&&!S.present)focusMain()});
 svg.addEventListener('wheel',e=>{e.preventDefault();if(S.following)stopFollow();if(e.ctrlKey||e.metaKey)zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.01));else{S.view.x-=e.deltaX;S.view.y-=e.deltaY;applyView()}},{passive:false});
 svg.addEventListener('dragover',e=>{e.preventDefault();S.hover=toTile(e);renderGhost()});
 svg.addEventListener('dragleave',()=>{S.hover=null;renderGhost()});
@@ -1796,10 +1848,11 @@ function buildPanel(){const its=selItems();let h='';
       ${inCk('flow',it.flow,'Échanges de données animés (paquets)')}
       ${F('Notes (au survol)',inArea('desc',it.desc,'ex. Synchro AD, sauvegarde nocturne…'))}
       ${sec('clook','Apparence',`${F('Couleur',inColor(it.color,'#64748b'))}<div class="row2">${F('Style',inSel('style',it.style,[['solid','Plein'],['dashed','Tirets'],['dotted','Pointillés']]))}${F('Flèches',inSel('arrow',it.arrow,[['end','→ Fin'],['start','← Début'],['both','↔ Les deux'],['none','Aucune']]))}</div>
-      <div class="row2">${F('Tracé',inSel('route',it.route,[['xy','Coude ↘↙'],['yx','Coude ↙↘'],['direct','Direct']]))}${F('Épaisseur',inRange('width',it.width||2,1,8,.5))}</div>${inCk('anim',it.anim,'Trait animé')}`)}
+      <div class="row2">${F('Tracé',inSel('route',it.via&&it.via.length?'free':it.route,[...(it.via&&it.via.length?[['free',FE(`Libre (${it.via.length} coude${it.via.length>1?'s':''})`,`Free (${it.via.length} bend${it.via.length>1?'s':''})`)]]:[]),['xy','Coude ↘↙'],['yx','Coude ↙↘'],['direct','Direct']]))}${F('Épaisseur',inRange('width',it.width||2,1,8,.5))}</div>${inCk('anim',it.anim,'Trait animé')}`)}
+      <p class="tips">${FE('Pour contourner un élément : sélectionnez le câble et tirez sur un <b>+</b> pour créer un coude ; double-cliquez sur un coude pour le retirer.','To route around something: select the cable and drag a <b>+</b> to create a bend; double-click a bend to remove it.')}</p>
       ${layerField(it)}${acts('<button class="mini" data-act="swap">Inverser le sens</button>')}`}
     else if(it.kind==='zone'){h=`<div class="ph"><b>Zone</b><span class="kind">Groupe${it.locked?' · 🔒':''}</span></div>${F('Libellé',inText('label',it.label))}
-      <div class="row2">${F('Sous-réseau (CIDR)',inText('cidr',it.cidr,'10.0.1.0/24'))}${F('VLAN',inText('vlan',it.vlan,'ex. '+(((it.label||'').match(/VLAN\s*(\d+)/i)||[])[1]||'10')))}</div>${F('Passerelle',inText('gw',it.gw,'ex. '+(()=>{const c=parseCidr(it.cidr);return c?n2ip(c.net+1):'10.0.1.1'})()))}${zoneStats(it)}
+      <div class="row2">${F('Sous-réseau (CIDR)',inText('cidr',it.cidr,'10.0.1.0/24'))}${F('VLAN',inText('vlan',it.vlan,'ex. '+(((it.label||'').match(/VLAN\s*(\d+)/i)||[])[1]||'10')))}</div>${F('Passerelle',inText('gw',it.gw,'ex. '+(()=>{const c=parseCidr(it.cidr);return c?n2ip(c.net+1):'10.0.1.1'})()))}<div data-zstats>${zoneStats(it)}</div>
       ${sec('zlook','Apparence',`${F('Couleur',inColor(it.color,'#4f7cf7'))}${F('Opacité',inRange('opacity',it.opacity??.14,0,.6,.02))}<div class="row2">${F('Largeur (cases)',inNum('w',it.w,1))}${F('Profondeur (cases)',inNum('h',it.h,1))}</div>${inCk('dashed',it.dashed,'Bordure en tirets')}`)}
       ${inCk('carry',it.carry!==false,'Déplacer le contenu avec la zone')}${layerField(it)}
       ${acts(lockBtn(it)+'<button class="mini" data-act="front">Premier plan</button><button class="mini" data-act="back">Arrière-plan</button>')}`}
@@ -1816,7 +1869,9 @@ const props=$('#props');
 function valOf(el){if(el.type==='checkbox')return el.checked;if(el.dataset.num!==undefined){const v=parseFloat(el.value);return isNaN(v)?0:v}return el.value}
 function applyField(f,v){for(const it of selItems()){if(FIELD_HOOK[f]){FIELD_HOOK[f](it,v);continue}if(f==='color'||f==='layer'||S.sel.size===1){if((f==='w'||f==='h')&&it.kind==='zone')v=Math.max(1,Math.round(v));if(f.startsWith('info.')){it.info={...(it.info||{}),[f.slice(5)]:v};continue}it[f]=v}}}
 props.addEventListener('input',e=>{const el=e.target;if(el.dataset.cf!==undefined){const it=selItems()[0];if(it&&it.custom&&it.custom[+el.dataset.cf]){it.custom[+el.dataset.cf][+el.dataset.cfi]=el.value;render()}return}if(el.dataset.pf){page()[el.dataset.pf]=el.value;buildPages();return}const f=el.dataset.field;if(!f||el.type==='checkbox'||el.tagName==='SELECT')return;
-  applyField(f,valOf(el));const o=el.parentNode.querySelector('output');if(o)o.textContent=el.value;render()});
+  applyField(f,valOf(el));const o=el.parentNode.querySelector('output');if(o)o.textContent=el.value;render();
+  /* zone : occupation, prochaine IP libre et contrôle de la passerelle suivent la saisie */
+  if(f==='gw'||f==='cidr'){const zs=props.querySelector('[data-zstats]'),z=selItems()[0];if(zs&&z&&z.kind==='zone')zs.innerHTML=zoneStats(z)}});
 props.addEventListener('change',e=>{const el=e.target,f=el.dataset.field;if(f&&(el.type==='checkbox'||el.tagName==='SELECT')){applyField(f,valOf(el));
     if(f==='media'){const m=MEDIA[el.value];for(const it of selItems())if(m){it.color=m.color;it.width=m.width;it.style=m.style;it.flow=true}S.panelKey=null}render()}commit();if(f==='icon'){const n=selItems()[0];if(n.icon==='block'&&!n.tag)n.tag='APP';S.panelKey=null;render()}});
 props.addEventListener('click',e=>{const b=e.target.closest('[data-sw],[data-act]');if(!b)return;e.preventDefault();
@@ -1825,7 +1880,7 @@ props.addEventListener('click',e=>{const b=e.target.closest('[data-sw],[data-act
   if(PANEL_ACTS[a])return PANEL_ACTS[a](b,its);
   if(a==='delete')delSel();else if(a==='dup')dup();else if(a==='front')reorder(true);else if(a==='back')reorder(false);
   else if(a==='resetColor'){its.forEach(i=>i.color=null);commit();S.panelKey=null;render()}
-  else if(a==='swap'){its.forEach(i=>{if(i.kind==='conn'){[i.from,i.to]=[i.to,i.from]}});commit();render()}
+  else if(a==='swap'){its.forEach(i=>{if(i.kind==='conn'){[i.from,i.to]=[i.to,i.from];if(Array.isArray(i.via))i.via.reverse()}});commit();render()}
   else if(a==='alignA'||a==='alignB'){const pos=its.filter(i=>i.kind!=='conn');if(!pos.length)return;const k=a==='alignA'?'y':'x',v=pos[0][k];pos.forEach(i=>i[k]=v);commit();render()}});
 props.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec)S.secOpen[d.dataset.sec]=d.open},true);
 function focusMain(){requestAnimationFrame(()=>{const el=props.querySelector('[data-field="label"],[data-field="text"]');if(el){el.focus();el.select()}})}
@@ -2107,6 +2162,8 @@ let pr={};try{pr=JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){}
    modèles · schéma en texte · import CSV / Nmap · dossier technique · PDF
    ===================================================================== */
 const CMDX={},EXPORTX={},PANEL_ACTS={},FIELD_HOOK={};
+/* choisir un tracé automatique efface les coudes libres ; « Libre » ne change rien */
+FIELD_HOOK.route=(c,v)=>{if(c.kind!=='conn'||v==='free')return;c.route=v;delete c.via;S.panelKey=null};
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const fCard=$('#fCard');
 function fmodal(html,cls='xwide'){fCard.className='card '+cls;fCard.innerHTML=html;fCard.onclick=fCard.oninput=fCard.onchange=fCard.onkeydown=null;openModal('mF');return fCard}
@@ -2120,7 +2177,28 @@ function animView(cx,cy,k,ms=450){const r=svg.getBoundingClientRect(),k0=S.view.
   const step=t=>{let u=Math.min(1,(t-t0)/ms);u=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const kk=k0+(k-k0)*u,x=c0[0]+(cx-c0[0])*u,y=c0[1]+(cy-c0[1])*u;
     S.view.k=kk;S.view.x=r.width/2-x*kk;S.view.y=r.height/2-y*kk;applyView();if(u<1)S._anim=requestAnimationFrame(step)};S._anim=requestAnimationFrame(step)}
 function locate(id){const f=findItem(id);if(!f)return;closeModals();closePalette();if(f.pi!==S.cur)goPage(f.pi);if(f.it.kind!=='comment'&&!visibleIt(f.it))toast('Cet élément est dans un calque masqué');
-  S.sel=new Set([id]);S.panelKey=null;render();const[x,y]=itemCenter(f.it);animView(x,y,Math.max(S.view.k,.9))}
+  S.sel=new Set([id]);S.panelKey=null;render();const[x,y]=itemCenter(f.it);animView(x,y,Math.max(S.view.k,1.1));beacon(f.it)}
+/* Repère temporaire bien visible sur l'élément localisé : deux ondes, une flèche qui rebondit et son nom, puis tout s'efface */
+function beacon(it){const g=$('#gBeacon');if(!g)return;clearTimeout(beacon.t);clearTimeout(beacon.t2);g.classList.remove('out');
+  const flat=FLAT(),big='x="-100000" y="-100000" width="200000" height="200000"';let cx,cy,top,hole,rings='',name;
+  if(it.kind==='node'){const ic=iconOf(it.icon),s=it.scale||1,rx=50*s,ry=(flat?50:25)*s;[cx,cy]=W(it.x,it.y);name=nodeName(it);
+    rings=`<ellipse class="bcn-r" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse class="bcn-r d2" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+    /* ISO : l'étiquette est au-dessus de l'icône, la flèche passe au-dessus d'elle ; 2D : l'étiquette est dessous */
+    if(flat){top=cy-46*s;hole=`<ellipse cx="${cx}" cy="${r2(cy+16*s)}" rx="${r2(95*s)}" ry="${r2(88*s)}" fill="#000"/>`}
+    else{const it2=W(it.x,it.y,ic.h*s)[1];top=it2-48;const hc=(cy+top)/2,hy=(cy-top)/2+ry+18;hole=`<ellipse cx="${cx}" cy="${r2(hc)}" rx="${r2(Math.max(rx*1.7,95))}" ry="${r2(hy)}" fill="#000"/>`}}
+  else if(it.kind==='zone'){/* W() donne le centre des cases : les bords de la zone sont à une demi-case */
+    const cc=[W(it.x-.5,it.y-.5),W(it.x+it.w-.5,it.y-.5),W(it.x+it.w-.5,it.y+it.h-.5),W(it.x-.5,it.y+it.h-.5)];
+    const pts=cc.map(q=>q.join(',')).join(' ');hole=`<polygon points="${pts}" fill="#000" stroke="#000" stroke-width="24" stroke-linejoin="round"/>`;
+    cx=r2((Math.min(...cc.map(q=>q[0]))+Math.max(...cc.map(q=>q[0])))/2);top=Math.min(...cc.map(q=>q[1]))-14;name=it.label||'';
+    rings=`<polygon class="bcn-z" points="${pts}" fill="none" stroke="#22D3EE" stroke-width="4" stroke-linejoin="round"/>`}
+  else{[cx,cy]=itemCenter(it);const r=40;top=cy-r;name=it.label||it.text||'';hole=`<ellipse cx="${cx}" cy="${cy}" rx="${r*1.8}" ry="${r*1.8}" fill="#000"/>`;
+    rings=`<ellipse class="bcn-r" cx="${cx}" cy="${cy}" rx="${r}" ry="${flat?r:r/2}"/>`}
+  /* petite flèche discrète + nom de l'élément au-dessus */
+  const ay=top-4,lw=Math.min(320,String(name).length*7.6+26),ly=ay-44;
+  g.innerHTML=`<defs><mask id="bcnM"><rect ${big} fill="#fff"/>${hole}</mask></defs><rect class="bcn-dim" ${big} fill="#05080f" mask="url(#bcnM)"/>`+rings
+    +`<g class="bcn-a"><path d="M${cx-4} ${ay-15}h8v7h5L${cx} ${ay}L${cx-9} ${ay-8}h5z" fill="#22D3EE" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`
+    +(name?`<rect x="${r2(cx-lw/2)}" y="${ly}" width="${r2(lw)}" height="24" rx="12" fill="#0E1420" stroke="#22D3EE" stroke-width="2"/>${txt(String(name).slice(0,40),cx,ly+12,13,'#fff',700)}`:'')+'</g>';
+  beacon.t=setTimeout(()=>g.classList.add('out'),3400);beacon.t2=setTimeout(()=>{g.innerHTML='';g.classList.remove('out')},3950)}
 function inZone(it,z){if(it.kind==='zone')return it.x>=z.x&&it.y>=z.y&&it.x+it.w<=z.x+z.w&&it.y+it.h<=z.y+z.h;return it.x>=z.x&&it.x<z.x+z.w&&it.y>=z.y&&it.y<z.y+z.h}
 
 /* ---------- fiche technique, statuts, variables ---------- */
@@ -2154,9 +2232,15 @@ function zoneUsage(z,p){const c=parseCidr(z.cidr);if(!c)return null;const used=n
   const gw=ip2n(z.gw),small=c.bits>=31,cap=small?c.size:c.size-2;let free=null;
   for(let ip=c.net+(small?0:1),end=c.net+c.size-(small?0:1),n=0;ip<end&&free==null&&n<70000;ip++,n++)if(!used.has(ip)&&ip!==gw)free=ip;
   return{c,used,cap,free,count:used.size+(gw!=null&&inCidr(gw,c)&&!used.has(gw)?1:0)}}
+/* passerelle d'une zone : elle doit être une adresse d'hôte de son sous-réseau ; sinon, on dit pourquoi et ce qu'on attendait */
+function gwProblem(z,c){if(!z.gw||!c)return'';const g=ip2n(z.gw),first=n2ip(c.bits>=31?c.net:c.net+1),last=n2ip(c.bits>=31?c.net+c.size-1:c.net+c.size-2);
+  if(g==null)return FE(`Passerelle invalide « ${z.gw} » (format attendu : ${first})`,`Invalid gateway "${z.gw}" (expected format: ${first})`);
+  if(!inCidr(g,c))return FE(`La passerelle ${z.gw} n'est pas dans ${z.cidr} : choisissez une adresse entre ${first} et ${last} (souvent ${first}).`,`Gateway ${z.gw} is not in ${z.cidr}: pick an address between ${first} and ${last} (usually ${first}).`);
+  if(c.bits<31&&(g===c.net||g===((c.net+c.size-1)>>>0)))return FE(`La passerelle ${z.gw} est l'adresse ${g===c.net?'réseau':'de broadcast'} de ${z.cidr} : choisissez entre ${first} et ${last}.`,`Gateway ${z.gw} is the ${g===c.net?'network':'broadcast'} address of ${z.cidr}: pick between ${first} and ${last}.`);
+  return''}
 function zoneStats(z){if(!z.cidr)return'<p class="tips">Renseignez le sous-réseau pour obtenir le taux d\'occupation, la prochaine IP libre et les contrôles d\'adressage.</p>';
-  const u=zoneUsage(z,page());if(!u)return'<p class="err">CIDR invalide (format attendu : 10.0.1.0/24)</p>';const pct=u.cap?Math.min(100,u.count/u.cap*100):0;
-  return`<div style="margin:-4px 0 12px"><div class="bar"><i style="width:${pct}%;background:${pct>85?'#ef4444':pct>60?'#f59e0b':'#22c55e'}"></i></div><small class="tips">${u.count} / ${u.cap} adresses utilisées · prochaine libre : <b>${u.free!=null?n2ip(u.free):'—'}</b></small></div>`}
+  const u=zoneUsage(z,page());if(!u)return'<p class="err">CIDR invalide (format attendu : 10.0.1.0/24)</p>';const pct=u.cap?Math.min(100,u.count/u.cap*100):0,gp=gwProblem(z,u.c);
+  return`${gp?`<p class="err" data-gwerr>⚠️ ${esc(gp)}</p>`:''}<div style="margin:-4px 0 12px"><div class="bar"><i style="width:${pct}%;background:${pct>85?'#ef4444':pct>60?'#f59e0b':'#22c55e'}"></i></div><small class="tips">${u.count} / ${u.cap} adresses utilisées · prochaine libre : <b>${u.free!=null?n2ip(u.free):'—'}</b></small></div>`}
 
 /* ---------- calques ---------- */
 const BASE_LAYER={id:'base',name:I18N.t('Principal'),visible:true,locked:false};
@@ -2310,6 +2394,7 @@ function runChecks(){const out=[],byIp=new Map();
   for(const p of S.doc.pages){const ids=new Set(p.items.map(i=>i.id)),zs=p.items.filter(z=>z.kind==='zone'&&z.cidr);
     for(const c of p.items)if(c.kind==='conn'&&((c.from.id&&!ids.has(c.from.id))||(c.to.id&&!ids.has(c.to.id))))out.push({sev:'err',msg:'Connecteur orphelin (une extrémité a été supprimée)',p,fix:'orphan'});
     zs.forEach((a,i)=>{const ca=parseCidr(a.cidr);if(!ca)return out.push({sev:'err',msg:`Zone « ${a.label} » : sous-réseau invalide « ${a.cidr} »`,id:a.id,p});
+      const gp=gwProblem(a,ca);if(gp)out.push({sev:'err',msg:FE(`Zone « ${a.label} » : `,`Zone "${a.label}": `)+gp,id:a.id,p});
       for(const b of zs.slice(i+1)){const cb=parseCidr(b.cidr);if(cb&&(inCidr(ca.net,cb)||inCidr(cb.net,ca)))out.push({sev:'warn',msg:`Les sous-réseaux de « ${a.label} » (${a.cidr}) et « ${b.label} » (${b.cidr}) se chevauchent`,id:b.id,p})}});
     const{ap}=articulation(p);for(const id of ap){const n=p.items.find(i=>i.id===id);if(n)out.push({sev:'info',msg:`Point de défaillance unique : ${nodeName(n)} (sa panne isole une partie du réseau)`,id,p})}}
   const o={err:0,warn:1,info:2};return out.sort((a,b)=>o[a.sev]-o[b.sev])}
