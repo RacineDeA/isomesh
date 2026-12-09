@@ -3595,8 +3595,57 @@ const DOCS={t:null,
 - [ ] Apply the security updates
 - [x] Renew the certificates
 `)},
+  /* Brouillon de runbook déduit du schéma : tout ce qu'Isomesh sait déjà (zones, adressage, fiches, points critiques, statuts) est écrit,
+     l'utilisateur ne complète que les lignes ✏️ (le « comment faire »). */
+  draft(){const T2=FE,todo=FE('✏️ à compléter','✏️ to be completed'),C=FE(' : ',': '),L=[],pages=S.doc.pages,all=allNodes(),I=n=>n.info||{},
+      cnt=new Map();for(const x of all){const k=norm(nodeName(x.n));cnt.set(k,(cnt.get(k)||0)+1)}
+      /* deux équipements du même nom : la référence passe par l'IP ou le nom d'hôte, que la recherche sait aussi retrouver */
+      const R=n=>'[['+(cnt.get(norm(nodeName(n)))>1&&(I(n).ip||I(n).hostname)||nodeName(n))+']]',
+      det=n=>{const i=I(n),sub=n.sub&&!/\{/.test(n.sub)?n.sub:'',role=i.role||sub;return[i.os,role&&!(i.os||'').toLowerCase().startsWith(role.toLowerCase())&&role,i.owner&&T2('resp. ','owner: ')+i.owner].filter(Boolean).join(' · ')},
+      zoneHead=z=>[z.vlan&&'VLAN '+z.vlan,z.cidr,z.gw&&T2('passerelle ','gateway ')+z.gw].filter(Boolean).join(' · ');
+    const nZ=pages.reduce((a,p)=>a+p.items.filter(i=>i.kind==='zone').length,0),nC=pages.reduce((a,p)=>a+p.items.filter(i=>i.kind==='conn').length,0);
+    L.push(`# Runbook — ${S.doc.title||T2('Schéma','Diagram')}`,'',
+      `> ${T2(`Brouillon généré depuis le schéma le ${new Date().toLocaleDateString(I18N.loc)}. Il reprend ce que le schéma sait déjà : complétez seulement les lignes ✏️, puis supprimez ce qui ne sert pas.`,`Draft generated from the diagram on ${new Date().toLocaleDateString(I18N.loc)}. It reuses what the diagram already knows: only fill in the ✏️ lines, then delete what you don't need.`)}`,'',
+      `## ${T2('Vue d\'ensemble','Overview')}`,
+      `- ${T2(`${all.length} équipement(s), ${nZ} zone(s), ${nC} liaison(s) sur ${pages.length} page(s)`,`${all.length} device(s), ${nZ} zone(s), ${nC} link(s) across ${pages.length} page(s)`)}`,
+      `- ${T2('Rôle de cette infrastructure','Purpose of this infrastructure')}${C}${todo}`,'');
+    /* adressage, zone par zone */
+    L.push(`## ${T2('Zones et adressage','Zones and addressing')}`);
+    for(const p of pages){const ns=p.items.filter(i=>i.kind==='node');if(!ns.length)continue;
+      if(pages.length>1)L.push('',`### ${p.name}`);const groups=new Map();
+      for(const n of ns){const z=zoneOfNode(n,p);if(!groups.has(z))groups.set(z,[]);groups.get(z).push(n)}
+      const zs=[...groups.keys()].sort((a,b)=>(a?0:1)-(b?0:1));
+      for(const z of zs){const h=z?(z.label||T2('Zone','Zone'))+(zoneHead(z)?' — '+zoneHead(z):''):T2('Hors zone','Outside any zone');
+        L.push('',`**${h}**`);for(const n of groups.get(z))L.push(`- ${R(n)}${det(n)?' — '+det(n):''}`)}}
+    L.push('');
+    /* points critiques : ce qui devient injoignable si l'élément tombe */
+    const crit=[];for(const p of pages){const{ap,bridges}=articulation(p);if(!ap.size&&!bridges.length)continue;const{ns,adj}=graphOf(p),ref=anRef(p),byId=id=>ns.find(n=>n.id===id);
+      for(const id of ap){const reach=bfsFrom(adj,ref===id?(ns.find(n=>n.id!==id)||{}).id:ref,new Set([id])),cut=ns.filter(n=>n.id!==id&&!reach.has(n.id));crit.push({n:byId(id),cut})}
+      /* une liaison vers un équipement en bout de chaîne n'apprend rien : on ne garde que celles entre deux nœuds du réseau */
+      for(const c of bridges)if(adj.get(c.from.id).length>1&&adj.get(c.to.id).length>1)crit.push({c,a:byId(c.from.id),b:byId(c.to.id)})}
+    crit.sort((x,y)=>(y.cut?y.cut.length:-1)-(x.cut?x.cut.length:-1));
+    L.push(`## ${T2('Points critiques','Critical points')}`);
+    if(!crit.length)L.push(T2('Aucun point de défaillance unique détecté : chaque élément a un chemin de secours.','No single point of failure found: every element has a backup path.'));
+    for(const x of crit){if(x.n){const cut=x.cut.slice(0,6).map(R).join(', ')+(x.cut.length>6?T2(` et ${x.cut.length-6} autre(s)`,` and ${x.cut.length-6} more`):'');
+        L.push('',`### ${T2('Si','If')} ${R(x.n)} ${T2('tombe','goes down')}`,`- ${T2('Injoignables','Unreachable')}${C}${cut||'—'}`,`- ${T2('Comment le détecter','How to spot it')}${C}${todo}`,`- ${T2('Que faire','What to do')}${C}${todo}`,`- ${T2('Qui prévenir','Who to warn')}${C}${I(x.n).owner||todo}`)}
+      else if(x.a&&x.b)L.push('',`### ${T2('Liaison sans secours','Link with no backup')}${C}${R(x.a)} — ${R(x.b)}`,`- ${T2('Que faire si elle coupe','What to do if it fails')}${C}${todo}`)}
+    L.push('');
+    /* accès aux équipements d'infrastructure */
+    const infra=all.map(x=>x.n).filter(n=>/^(firewall|router|switch|lb|vpn|nat|waf|wifi|hypervisor|server|storage|database|backup|ups|dns|ad)$/.test(n.icon));
+    if(infra.length){L.push(`## ${T2('Accès','Access')}`);L.push(T2('Comment se connecter à chaque équipement : SSH, console, interface web, bastion…','How to connect to each device: SSH, console, web UI, bastion…'));for(const n of infra.slice(0,20))L.push(`- ${R(n)}${C}${todo}`);
+      if(infra.length>20)L.push(T2(`- … et ${infra.length-20} autre(s)`,`- … and ${infra.length-20} more`));L.push('')}
+    /* équipements qui ne sont pas « en service » */
+    const odd=all.map(x=>x.n).filter(n=>['warn','down','maint'].includes(I(n).status));
+    if(odd.length){L.push(`## ${T2('À surveiller','To keep an eye on')}`);for(const n of odd)L.push(`- ${R(n)} — ${I18N.t(STATUS[I(n).status].name)}${C}${T2('cause et action en cours','cause and current action')} ${todo}`);L.push('')}
+    /* contacts : un par responsable renseigné dans les fiches */
+    const owners=[...new Set(all.map(x=>I(x.n).owner).filter(Boolean))];
+    L.push(`## ${T2('Contacts','Contacts')}`);if(owners.length)for(const o of owners)L.push(`- ${o}${C}${T2('téléphone ou canal','phone or channel')} ${todo}`);else L.push(`- ${T2('Astreinte','On call')}${C}${todo}`);L.push('');
+    const pick=re=>all.map(x=>x.n).find(n=>re.test(n.icon||'')),bk=pick(/^backup$|^storage$/),mon=pick(/^monitoring$|^siem$/);
+    L.push(`## ${T2('Checklist mensuelle','Monthly checklist')}`,`- [ ] ${T2('Vérifier les sauvegardes','Check the backups')}${bk?' ('+R(bk)+')':''}`,`- [ ] ${T2('Vérifier les alertes de la supervision','Review the monitoring alerts')}${mon?' ('+R(mon)+')':''}`,
+      `- [ ] ${T2('Appliquer les mises à jour de sécurité','Apply the security updates')}`,`- [ ] ${T2('Relire ce runbook et le schéma','Re-read this runbook and the diagram')}`,'');
+    return L.join('\n')},
   open(){const ro=S.ro||GUEST.on,src=S.doc.wiki||'',nodes=allNodes().map(x=>x.n).sort((a,b)=>nodeName(a).localeCompare(nodeName(b)));
-    const c=fmodal(`<h3>Documentation du schéma</h3>${ro?'':`<div class="dc-bar"><select data-dcref><option value="">＋ Référencer un équipement…</option>${nodes.map(n=>`<option value="${esc(nodeName(n))}">${esc(nodeName(n))}${(n.info||{}).ip?' · '+esc(n.info.ip):''}</option>`).join('')}</select>${src.trim()?'':'<button class="mini" data-dc="tpl">Partir d\'un modèle de runbook</button>'}<button class="mini" data-dc="md">Exporter en Markdown</button><span class="tips">Markdown : # titres, **gras**, listes, - [ ] cases, \`code\`, [[Nom d'équipement]]</span></div>`}
+    const c=fmodal(`<h3>Documentation du schéma</h3>${ro?'':`<div class="dc-bar"><select data-dcref><option value="">＋ Référencer un équipement…</option>${nodes.map(n=>`<option value="${esc(nodeName(n))}">${esc(nodeName(n))}${(n.info||{}).ip?' · '+esc(n.info.ip):''}</option>`).join('')}</select><button class="mini" data-dc="draft" title="${FE('Écrit tout ce que le schéma sait déjà (zones, adresses, points critiques, statuts) : il ne reste que les lignes ✏️ à compléter','Writes everything the diagram already knows (zones, addresses, critical points, statuses): only the ✏️ lines are left to fill in')}">✨ ${FE('Brouillon depuis le schéma','Draft from the diagram')}</button>${src.trim()?'':'<button class="mini" data-dc="tpl">Partir d\'un modèle de runbook</button>'}<button class="mini" data-dc="md">Exporter en Markdown</button><span class="tips">Markdown : # titres, **gras**, listes, - [ ] cases, \`code\`, [[Nom d'équipement]]</span></div>`}
       <div class="dc-wrap${ro?' ro':''}">${ro?'':`<textarea id="dcSrc" spellcheck="true" placeholder="Procédures, accès, contacts, runbook… Tapez [[ puis le nom d'un équipement pour le référencer.">${esc(src)}</textarea>`}<div class="dc-prev" id="dcPrev">${this.md(src)}</div></div>
       <div class="btns">${ro&&src.trim()?'<button class="btn" data-dc="md">Exporter en Markdown</button>':''}<button class="btn" data-close>Fermer</button></div>`,'xwide');
     const ta=$('#dcSrc');
@@ -3607,6 +3656,9 @@ const DOCS={t:null,
         const ns=allNodes().map(x=>x.n),pick=re=>ns.find(n=>re.test(n.icon||'')||re.test(nodeName(n))),ref=n=>n?'[['+nodeName(n)+']]':FE('à compléter','to be completed');
         const fw=pick(/firewall|pare-feu|fw/i),sup=pick(/monitor|supervis|grafana|zabbix|prometheus|nagios|siem|dashboard/i);
         ta.value=this.TPL.replace('{titre}',S.doc.title||FE('Schéma','Diagram')).replace('[[Pare-feu]]',ref(fw)).replace('[[Supervision]]',ref(sup));ta.oninput();b.remove()}
+      if(b.dataset.dc==='draft'&&ta){const d=this.draft(),had=ta.value.trim();ta.value=had?ta.value.replace(/\s*$/,'')+'\n\n---\n\n'+d:d;ta.oninput();ta.focus();if(!had)ta.scrollTop=0;
+        const i=ta.value.indexOf('✏️',had?ta.value.length-d.length:0);if(i>=0){ta.selectionStart=i;ta.selectionEnd=i+2}
+        const tb=c.querySelector('[data-dc="tpl"]');if(tb)tb.remove();toast(had?FE('Brouillon ajouté à la fin du document','Draft added at the end of the document'):FE('Brouillon prêt : complétez les lignes ✏️','Draft ready: fill in the ✏️ lines'))}
       if(b.dataset.dc==='md')download(fname(' - documentation.md'),new Blob([ta?ta.value:src],{type:'text/markdown;charset=utf-8'}))}}};
 CMDX.docs=()=>DOCS.open();
 

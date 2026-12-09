@@ -91,3 +91,24 @@ test('contrôles : IP invalide signalée en erreur, pastille ronde', async ({ lo
   const box = await dot.boundingBox();
   expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
 });
+
+test('documentation : brouillon de runbook déduit du schéma', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.wiki = ''; DOCS.open(); });
+  await page.click('[data-dc="draft"]');
+  const md = await page.inputValue('#dcSrc');
+  // ce que le schéma sait déjà : zones avec adressage, équipements, points critiques ; le reste est marqué ✏️
+  expect(md).toMatch(/^# Runbook — /);
+  expect(md).toContain('VLAN 10 · 10.0.1.0/24');
+  expect(md).toContain('[[Web 01]]');
+  expect(md).toMatch(/### Si \[\[.+\]\] tombe/);
+  expect(md).toContain('✏️');
+  // chaque référence renvoie vers un équipement réel, homonymes compris
+  await expect(page.locator('#dcPrev .dref').first()).toBeVisible();
+  await expect(page.locator('#dcPrev .dref.miss')).toHaveCount(0);
+  expect(await page.evaluate(() => S.doc.wiki)).toBe(md);
+  // une seconde génération s'ajoute à la fin sans effacer ce qui a été écrit
+  await page.fill('#dcSrc', 'Notes perso');
+  await page.click('[data-dc="draft"]');
+  const md2 = await page.inputValue('#dcSrc');
+  expect(md2.startsWith('Notes perso\n\n---\n\n# Runbook')).toBe(true);
+});
