@@ -3006,7 +3006,9 @@ const DEVOUT={
     const t=m[1].toLowerCase(),k=[[/^hundredgig|^hu$/,'Hu'],[/^fortygig|^fo$/,'Fo'],[/^twentyfivegig|^twe$/,'Twe'],[/^tengig|^te$/,'Te'],[/^gig|^gi$/,'Gi'],[/^fastethernet|^fa$/,'Fa'],[/^ethernet|^eth?$/,'Eth'],[/^port-channel|^po$/,'Po'],[/^vlan|^vl$/,'Vl']].find(([r])=>r.test(t));return(k?k[1]:m[1])+m[2]},
   portNo(s){const m=String(s||'').match(/(\d+)$/);return m?+m[1]:0},
   /* type d'équipement d'après les capacités annoncées (CDP : R S H P…, LLDP : B R W T…) et la plateforme */
-  icon(caps,plat){const c=' '+String(caps||'').replace(/,/g,' ')+' ',p=String(plat||'');
+  icon(caps,plat,name){const c=' '+String(caps||'').replace(/,/g,' ')+' ',p=String(plat||''),nm=String(name||'');
+    /* un pare-feu s'annonce souvent comme simple routeur : son modèle ou son nom (FW-01, PF-…, FGT-…) le trahit */
+    if(/firewall|\basa\b|fortigate|fortinet|palo ?alto|pfsense|opnsense|stormshield|sophos|check ?point|srx/i.test(p)||/^(fw|pf|fgt|asa|pa)[-_.]?\d|^(fw|firewall|pare-?feu)\b|[-_.](fw|firewall)(\b|[-_.\d])/i.test(nm))return'firewall';
     if(/AIR-|\bAP\b|access point|aironet|wlan/i.test(p)||/\sW\s|wlan/i.test(c))return'wifi';
     if(/phone|SEP[0-9A-F]{6}/i.test(p)||/\sP\s|\sT\s|telephone|phone/i.test(c))return'voip';
     if(/firewall|asa|fortigate|palo|pfsense|stormshield/i.test(p))return'firewall';
@@ -3098,21 +3100,25 @@ const DEVOUT={
     p.onchange=e=>{const t=e.target;if(t.dataset.ci!==undefined){list[+t.dataset.ci].on=t.checked;draw()}};
     p.onclick=e=>{const t=e.target;if(t.closest('[data-cmpx]'))return CMP.close();if(t.closest('[data-cmpok]'))return this.apply(list.filter(x=>x.on),src,r);
       if(t.closest('input,label'))return;const q=t.closest('[data-cloc]');if(q)locate(q.dataset.cloc)}},
-  apply(rows,src,r){const pg=src.p||page(),occ=(x,y)=>pg.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<2&&Math.abs(i.y-y)<2);let a=0,l=0,m=0;
+  apply(rows,src,r){const pg=src.p||page(),rsv=[],occ=(x,y,d=3)=>pg.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<d&&Math.abs(i.y-y)<d)||rsv.some(q=>Math.abs(q.x-x)<d&&Math.abs(q.y-y)<d);let a=0,l=0,m=0;
     let sn=src.n;if(!sn){const sp=freeSpot(pg);sn=mkNode(r.mac.length?'switch':r.neigh.length?'switch':'router',sp.x,sp.y,{label:src.name,info:{hostname:src.name}});pg.items.push(sn);a++}
     const link=(n,lp,rp,lbl)=>{const o={media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',label:lbl||''};
       const pa=this.portNo(lp),pb=this.portNo(rp);if(pa&&PORTS.isSwitch(sn)&&pa<=PORTS.total(sn)&&!PORTS.used(sn).has(pa))o.pa=pa;if(pb&&PORTS.isSwitch(n)&&pb<=PORTS.total(n)&&!PORTS.used(n).has(pb))o.pb=pb;
       pg.items.push(mkConn({id:sn.id},{id:n.id},o));l++};
-    const near=()=>{for(let i=0;i<400;i++){const x=sn.x+3+Math.floor(i/5)*3,y=sn.y-4+(i%5)*2;if(!occ(x,y))return{x,y}}return freeSpot(pg)};
+    /* disposition en étages : voisins réseau sur une rangée derrière l'équipement, machines sur une rangée devant, 5 cases d'écart */
+    const ipZone=x=>{const ip=ip2n(x.x.ip);return ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((u,v)=>u.w*u.h-v.w*v.h)[0]};
+    const lane=(n,dy)=>{const out=[];for(let i=0,k=0;out.length<n&&i<400;i++){const q={x:sn.x+(k-Math.floor((n-1)/2))*5,y:sn.y+dy};k++;if(!occ(q.x,q.y,4)){out.push(q);rsv.push(q)}else if(i>200)dy+=dy<0?-5:5}return out};
+    const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!ipZone(x)).length,6);
+    const near=up=>(up?upQ:dnQ).shift()||freeSpot(pg);
     const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
     for(const x of rows){
       if(x.t==='mod'){setF(x.n,x.f);m++;continue}
       if(x.t==='link'){setF(x.n,x.f);link(x.n,x.k==='neigh'?x.x.lport:x.port,x.k==='neigh'?x.x.rport:'',x.k==='neigh'?x.port:x.port);continue}
-      if(x.k==='neigh'){const q=near(),n=mkNode(this.icon(x.x.caps,x.x.plat),q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
+      if(x.k==='neigh'){const q=near(1),n=mkNode(this.icon(x.x.caps,x.x.plat,x.x.name),q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip&&x.x.name)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
       /* machine connue par ARP / table MAC : dans la zone de son sous-réseau, sinon près de l'équipement */
-      const ip=ip2n(x.x.ip),z=ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((u,v)=>u.w*u.h-v.w*v.h)[0];let q;
-      if(z){const cols=Math.max(1,Math.floor((z.w-1)/3));for(let i=0;;i++){q={x:z.x+1+(i%cols)*3,y:z.y+4+Math.floor(i/cols)*3};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y}else q=near();
-      const n=mkNode('desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)]]});if(x.x.ip)n.sub='{ip}';pg.items.push(n);a++;
+      const z=ipZone(x);let q;
+      if(z){const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y}else q=near(0);
+      const n=mkNode('desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)]]});pg.items.push(n);a++;
       if(x.acc)link(n,x.acc.port,'',x.acc.port);else{const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy'}))}}
     CMP.close();commit();render();requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
     toast(FE(`Sorties appliquées : ${a} équipement(s), ${l} liaison(s), ${m} complété(s) · ⌘Z pour annuler`,`Outputs applied: ${a} device(s), ${l} link(s), ${m} completed · ⌘Z to undo`))}};

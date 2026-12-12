@@ -85,7 +85,7 @@ test('sorties CDP, LLDP, ARP et table MAC : voisins, liaisons avec ports et adre
   // type deviné d'après les capacités annoncées
   expect(by('SW-ETAGE1.lab.local').icon).toBe('switch');
   expect(by('AP-HALL').icon).toBe('wifi');
-  expect(by('FW-01').icon).toBe('router');
+  expect(by('FW-01').icon).toBe('firewall'); // annoncé « R » en LLDP, mais son nom le désigne comme pare-feu
   // liaison CDP avec les deux ports, et le port 1 du switch de cœur occupé sur sa façade
   const up = C.find(c => c.to.id === by('SW-ETAGE1.lab.local').id);
   expect(up.from.id).toBe('sw'); expect(up.label).toBe('Gi1/0/1 ↔ Gi1/0/49'); expect(up.pa).toBe(1);
