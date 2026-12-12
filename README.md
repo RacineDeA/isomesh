@@ -10,6 +10,7 @@
   <a href="#-nouveautés-de-la-version-22"><img alt="Version 2.2" src="https://img.shields.io/badge/version-2.2-F59E0B?style=for-the-badge"></a>
   <a href="https://github.com/RacineDeA/isomesh/stargazers"><img alt="Étoiles sur GitHub" src="https://img.shields.io/github/stars/RacineDeA/isomesh?style=for-the-badge&logo=github&logoColor=white&label=%C3%A9toiles&color=FACC15&cacheSeconds=3600"></a>
   <a href="https://github.com/RacineDeA/isomesh/releases"><img alt="Téléchargements" src="https://img.shields.io/github/downloads/RacineDeA/isomesh/total?style=for-the-badge&logo=github&logoColor=white&label=t%C3%A9l%C3%A9chargements&color=22C55E&cacheSeconds=3600"></a>
+  <a href="https://github.com/RacineDeA/isomesh/pkgs/container/isomesh"><img alt="Téléchargements de l'image Docker" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRacineDeA%2Fisomesh%2Fcompteurs%2Fdocker.json&style=for-the-badge&logo=docker&logoColor=white&cacheSeconds=3600&label=image%20docker"></a>
   <a href="#-installation-en-30-secondes"><img alt="Installation" src="https://img.shields.io/badge/installation-30_secondes-22D3EE?style=for-the-badge"></a>
   <img alt="Zéro dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-0-4F6EF7?style=for-the-badge">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">

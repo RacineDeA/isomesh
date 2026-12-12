@@ -10,6 +10,7 @@
   <a href="#-whats-new-in-22"><img alt="Version 2.2" src="https://img.shields.io/badge/version-2.2-F59E0B?style=for-the-badge"></a>
   <a href="https://github.com/RacineDeA/isomesh/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/RacineDeA/isomesh?style=for-the-badge&logo=github&logoColor=white&label=stars&color=FACC15&cacheSeconds=3600"></a>
   <a href="https://github.com/RacineDeA/isomesh/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/RacineDeA/isomesh/total?style=for-the-badge&logo=github&logoColor=white&label=downloads&color=22C55E&cacheSeconds=3600"></a>
+  <a href="https://github.com/RacineDeA/isomesh/pkgs/container/isomesh"><img alt="Docker image downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRacineDeA%2Fisomesh%2Fcompteurs%2Fdocker.json&style=for-the-badge&logo=docker&logoColor=white&cacheSeconds=3600&label=docker%20pulls"></a>
   <a href="#-install-in-30-seconds"><img alt="Install" src="https://img.shields.io/badge/install-30_seconds-22D3EE?style=for-the-badge"></a>
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-4F6EF7?style=for-the-badge">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">

@@ -1,0 +1,50 @@
+# Compteur de téléchargements de l'image Docker (ghcr.io/racinedea/isomesh) pour le badge des READMEs.
+# GitHub n'expose ce nombre dans aucune API : il est lu une fois par jour sur la page publique du paquet,
+# puis écrit dans docker.json sur la branche « compteurs » (format « endpoint » de shields.io).
+# Aucune action tierce : seulement curl et git, avec le jeton du workflow limité à cette écriture.
+name: Compteurs
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compteurs
+  cancel-in-progress: false
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Lire le nombre de téléchargements du paquet
+        id: lire
+        run: |
+          set -euo pipefail
+          n=$(curl -fsSL --retry 3 "https://github.com/${GITHUB_REPOSITORY_OWNER}/${GITHUB_REPOSITORY#*/}/pkgs/container/isomesh" | tr -d '\n' \
+            | grep -o 'Total downloads</span>[[:space:]]*<h3 title="[0-9,]*"' | grep -o '"[0-9,]*"' | tr -d '",')
+          # page modifiée par GitHub ou erreur : on s'arrête sans toucher au dernier compteur connu
+          [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::Nombre de téléchargements introuvable sur la page du paquet"; exit 1; }
+          msg=$(awk -v n="$n" 'BEGIN{ if (n < 1000) print n; else if (n < 1e6) { s = sprintf("%.1fk", n/1000); sub(/\.0k$/, "k", s); print s } else { s = sprintf("%.1fM", n/1e6); sub(/\.0M$/, "M", s); print s } }')
+          printf '{"schemaVersion":1,"label":"docker","message":"%s","color":"2496ED","total":%s}\n' "$msg" "$n" > "$RUNNER_TEMP/docker.json"
+          echo "Téléchargements de l'image : $n"
+
+      - name: Écrire docker.json sur la branche compteurs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP" && git init -q c && cd c
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin compteurs; then git checkout -q -b compteurs FETCH_HEAD; else git switch -q --orphan compteurs; fi
+          cp "$RUNNER_TEMP/docker.json" docker.json
+          git add docker.json
+          if git diff --cached --quiet; then echo "Compteur inchangé"; exit 0; fi
+          git commit -q -m "Compteur de téléchargements de l'image Docker : $(grep -o '"total":[0-9]*' docker.json | cut -d: -f2)"
+          git push -q origin compteurs
