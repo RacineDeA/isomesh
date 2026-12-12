@@ -405,9 +405,40 @@ function secDeep(o, depth = 0) {
   return o;
 }
 function blankDoc(title) { return { v: 1, title: title || 'Nouveau schéma', pages: [{ id: uid(6), name: 'Page 1', items: [] }], customIcons: [] }; }
+/* Remise en forme d'un schéma reçu (fichier, serveur, sauvegarde) : chaque champ connu reprend le type attendu,
+   ce qui est irrécupérable est retiré. Un fichier abîmé ou piégé s'ouvre ainsi sans faire planter l'affichage. */
+const SHAPE_STR=new Set(['kind','label','sub','desc','icon','name','title','text','note','layer','media','style','arrow','route','cidr','font','align','url','shape']),
+  isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),
+  toStr=v=>typeof v==='string'?v:typeof v==='number'||typeof v==='boolean'?String(v):undefined;
+function shapeItem(i){if(!isObj(i)||typeof i.id!=='string')return null;
+  for(const k of Object.keys(i)){const v=i[k];
+    if(SHAPE_STR.has(k)){const s=toStr(v);if(s===undefined)delete i[k];else i[k]=s}
+    else if(NUM_KEYS.has(k)||k==='pa'||k==='pb'){if(typeof v!=='number'||!Number.isFinite(v))delete i[k];else i[k]=Math.max(-1e5,Math.min(1e5,v))}}
+  /* bornes : coordonnées et tailles restent dans la grille, sinon le dessin calcule des points à l'infini */
+  if(i.kind!=='conn')for(const k of['x','y'])if(typeof i[k]!=='number')i[k]=0;
+  if(i.kind==='zone')for(const k of['w','h'])i[k]=typeof i[k]==='number'?Math.max(1,Math.min(2000,i[k])):4;
+  for(const k of['scale','size','width','labelH'])if(typeof i[k]==='number')i[k]=Math.max(0,Math.min(k==='size'?400:k==='labelH'?400:50,i[k]));
+  if(typeof i.opacity==='number')i.opacity=Math.max(0,Math.min(1,i.opacity));
+  if('info' in i){if(!isObj(i.info))delete i.info;else for(const k of Object.keys(i.info)){const s=toStr(i.info[k]);if(s===undefined)delete i.info[k];else i.info[k]=s}}
+  if('custom' in i){if(!Array.isArray(i.custom))delete i.custom;else i.custom=i.custom.filter(Array.isArray).map(c=>[toStr(c[0])||'',toStr(c[1])||''])}
+  if('tags' in i&&!Array.isArray(i.tags))delete i.tags;else if(i.tags)i.tags=i.tags.map(toStr).filter(Boolean);
+  if(i.kind==='conn'){for(const e of['from','to']){const p=i[e];if(!isObj(p))return null;if(typeof p.id!=='string'){delete p.id;if(typeof p.x!=='number'||typeof p.y!=='number')return null}}
+    if('pts' in i&&!Array.isArray(i.pts))delete i.pts}
+  if(i.kind==='comment'){i.replies=Array.isArray(i.replies)?i.replies.filter(isObj):[];if('author' in i&&!isObj(i.author)&&typeof i.author!=='string')delete i.author}
+  return i}
+function shapeDoc(d){d.title=toStr(d.title)||'';
+  d.customIcons=Array.isArray(d.customIcons)?d.customIcons.filter(c=>isObj(c)&&typeof c.id==='string'&&typeof c.src==='string').map(c=>({...c,name:toStr(c.name)||c.id})):[];
+  for(const k of['scenes','flows','layers'])if(k in d&&!Array.isArray(d[k]))delete d[k];
+  if(Array.isArray(d.scenes))d.scenes=d.scenes.filter(isObj);if(Array.isArray(d.flows))d.flows=d.flows.filter(f=>isObj(f)&&typeof f.id==='string').slice(0,2000);
+  if('settings' in d&&!isObj(d.settings))delete d.settings;if('wiki' in d&&typeof d.wiki!=='string')delete d.wiki;
+  d.pages=d.pages.filter(isObj).map(p=>{p.id=typeof p.id==='string'&&p.id?p.id:uid(6);p.name=toStr(p.name)||'Page';
+    if('layers' in p&&!Array.isArray(p.layers))delete p.layers;else if(p.layers)p.layers=p.layers.filter(isObj);
+    p.items=(Array.isArray(p.items)?p.items:[]).map(shapeItem).filter(Boolean);return p});
+  if(!d.pages.length)d.pages=[{id:uid(6),name:'Page 1',items:[]}];return d}
+
 function sanitizeDoc(d, title) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.pages) || !d.pages.length) return blankDoc(title);
-  secDeep(d);
+  secDeep(d); shapeDoc(d);
   return { v: 1, title: String(d.title || title || 'Schéma').slice(0, 120), customIcons: Array.isArray(d.customIcons) ? d.customIcons : [],
     scenes: Array.isArray(d.scenes) ? d.scenes : undefined, settings: d.settings && typeof d.settings === 'object' ? d.settings : undefined, wiki: typeof d.wiki === 'string' ? d.wiki.slice(0, 2e5) : undefined,
     flows: Array.isArray(d.flows) ? d.flows.filter(f => f && typeof f === 'object' && typeof f.id === 'string').slice(0, 2000) : undefined,
@@ -596,7 +627,12 @@ function readBody(req) {
   return new Promise((ok, ko) => {
     let n = 0; const chunks = [];
     req.on('data', c => { n += c.length; if (n > MAX_BODY) { ko(Object.assign(new Error('Requête trop volumineuse'), { code: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { ko(Object.assign(new Error('JSON invalide'), { code: 400 })); } });
+    req.on('end', () => {
+      let v; try { v = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return ko(Object.assign(new Error('JSON invalide'), { code: 400 })); }
+      /* toutes les routes attendent un objet : null, un tableau, un nombre ou une chaîne sont refusés ici plutôt que de faire planter la route */
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return ko(Object.assign(new Error('Objet JSON attendu'), { code: 400 }));
+      ok(v);
+    });
     req.on('error', ko);
   });
 }

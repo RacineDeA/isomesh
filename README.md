@@ -39,6 +39,8 @@
 - 🔌 **Import de sorties d'équipements** : collez un `show cdp neighbors`, un `show lldp neighbors`, une table ARP ou une table MAC, les voisins et les liaisons sont déduits, ports compris
 - 💾 **Sauvegardes chiffrées** planifiées, vérifiables et restaurables en un clic, y compris sur un serveur neuf ([détails](#-sauvegardes-chiffrées))
 - 🔗 **Journal d'audit infalsifiable** : chaque ligne est scellée avec l'empreinte de la précédente, un bouton vérifie la chaîne
+- 🔏 **Distribution signée** : image Docker signée avec cosign, avec son SBOM ; installeurs publiés avec des empreintes SHA-256 signées ([vérifier](#-mettre-à-jour))
+- 🧪 **Imports testés avec des fichiers piégés** : des milliers de CSV, XML, JSON et sorties d'équipements abîmés à chaque version
 
 ## 🆕 Nouveautés de la version 2.1
 
@@ -149,6 +151,33 @@ Vos comptes et schémas sont **toujours conservés** : seul le code de l'app est
 | 🐳 Docker | `docker pull ghcr.io/racinedea/isomesh`, puis `docker rm -f isomesh` et relancer la commande `docker run` ci-dessus : les données sont dans le volume `isomesh-data`.<br>Avec Compose (depuis ce dépôt) : `git pull && docker compose up -d --build` |
 | 🌍 Serveur en ligne | dans le dossier cloné : `git pull`, puis `sudo bash installation/serveur-linux.sh votre-domaine` (voir ci-dessous) |
 | 📦 Sans rien installer | remplacer les fichiers **au même endroit** : les schémas sont dans le navigateur, liés à l'emplacement de `app/index.html`. Par précaution, exportez-les avant (Fichier › Exporter). |
+
+<details>
+<summary><b>🔏 Vérifier ce que vous installez (signatures, SBOM, empreintes)</b></summary>
+
+Tout ce qui est distribué est signé par le workflow GitHub qui l'a construit, avec [Sigstore](https://www.sigstore.dev/) : pas de clé secrète à garder, la signature prouve que le fichier sort de ce dépôt, de ce workflow, et n'a pas été modifié depuis.
+
+**L'image Docker** est signée avec cosign, et porte la liste de ses composants (SBOM, format SPDX) et sa provenance :
+
+```bash
+cosign verify ghcr.io/racinedea/isomesh:latest \
+  --certificate-identity-regexp '^https://github.com/RacineDeA/isomesh/\.github/workflows/docker\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/racinedea/isomesh:latest -R RacineDeA/isomesh
+```
+
+**Les installeurs et les sources** (`install.sh`, `install.ps1`, `serveur-linux.sh`, archives `.tar.gz` et `.zip`) sont joints à chaque [release](https://github.com/RacineDeA/isomesh/releases), avec un fichier `SHA256SUMS` signé et un SBOM des sources :
+
+```bash
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/RacineDeA/isomesh/\.github/workflows/docker\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum -c SHA256SUMS --ignore-missing      # macOS : shasum -a 256 -c SHA256SUMS
+gh attestation verify install.sh -R RacineDeA/isomesh
+```
+
+Sous Windows, `Get-FileHash install.ps1` donne l'empreinte à comparer à la ligne correspondante de `SHA256SUMS`.
+</details>
 
 <details>
 <summary><b>🌍 Mettre Isomesh en ligne pour votre équipe (HTTPS, nom de domaine)</b></summary>

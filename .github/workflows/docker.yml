@@ -1,5 +1,8 @@
 # Tests de non-régression (navigateur headless + image Docker), puis construction et publication de l'image
 # (amd64 + arm64, ex. Raspberry Pi) sur ghcr.io à chaque push sur main ou tag v*. L'image n'est publiée que si les tests passent.
+# Ce qui est distribué est signé sans clé à garder (Sigstore : l'identité est celle de ce workflow, certifiée par GitHub) :
+# l'image avec cosign, plus son SBOM (liste des composants) et sa provenance ; les installeurs et l'archive des sources
+# avec un fichier SHA256SUMS signé, joint à la release GitHub de chaque tag v*. Vérification : README, « Vérifier ce que vous installez ».
 name: Image Docker
 on:
   push:
@@ -43,6 +46,11 @@ jobs:
     needs: [e2e, smoke]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write      # signature Sigstore sans clé : le certificat porte l'identité de ce workflow
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -60,10 +68,88 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=match,pattern=^v(\d+\.\d+)$,group=1
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          sbom: true              # SBOM BuildKit attaché à chaque architecture
+          provenance: mode=max    # comment et à partir de quoi l'image a été construite
+      - name: Nom de l'image en minuscules
+        run: echo "IMG=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: sigstore/cosign-installer@v4
+      - name: Signer l'image (cosign, sans clé)
+        run: cosign sign --yes "$IMG@${{ steps.build.outputs.digest }}"
+      - name: SBOM de l'image (SPDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMG }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: sbom-image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attacher le SBOM signé à l'image
+        run: cosign attest --yes --type spdxjson --predicate sbom-image.spdx.json "$IMG@${{ steps.build.outputs.digest }}"
+      - name: Attestation de provenance GitHub
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMG }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-image
+          path: sbom-image.spdx.json
+          retention-days: 90
+
+  # Installeurs et sources : empreintes SHA-256 signées. Sur un tag v*, publiés dans la release GitHub ;
+  # sur main, gardés comme artefact du workflow (ce qui vérifie aussi que la chaîne fonctionne avant une release).
+  distribution:
+    needs: [e2e, smoke]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # création de la release sur un tag
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rassembler ce qui est distribué
+        run: |
+          V="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = tag ] || V="main-${GITHUB_SHA::7}"
+          mkdir dist
+          cp installation/install.sh installation/install.ps1 installation/serveur-linux.sh installation/isomesh.sh installation/isomesh-windows.ps1 dist/
+          git archive --format=tar.gz --prefix="isomesh-$V/" -o "dist/isomesh-$V.tar.gz" HEAD
+          git archive --format=zip --prefix="isomesh-$V/" -o "dist/isomesh-$V.zip" HEAD
+      - name: SBOM des sources (SPDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/sbom-sources.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Empreintes SHA-256
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - uses: sigstore/cosign-installer@v4
+      - name: Signer SHA256SUMS (cosign, sans clé)
+        working-directory: dist
+        run: cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+      - name: Attestation de provenance des fichiers
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: dist/
+          retention-days: 30
+      - if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true
