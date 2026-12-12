@@ -36,6 +36,7 @@
 - 🕓 **Compare a version**: from the history, the diagram shows what changed since a version (green, orange, red) and **who did it**
 - 🔑 **Passkeys**: password-free sign-in with the device's fingerprint, face or PIN, immune to phishing
 - 💻 **Signed-in devices**: every session listed in "My account", remote sign-out, an alert when the account signs in from an unusual address
+- 🏢 **Company sign-in (SSO OpenID Connect)**: Microsoft Entra ID, Google Workspace, Keycloak, Authentik… with permissions that follow groups ([setup](#-company-sign-in-sso))
 
 ## 🆕 What's new in 2.1
 
@@ -258,6 +259,7 @@ Create a **view link** (read-only, no account needed, with expiry) and copy the 
 - View links without an account (expiry, revocation, view counter) and **iframe embedding**
 - **Two-factor authentication** (6-digit code from an app like Google Authenticator): optional, or required by the administrator for administrators or for everyone
 - **Passkeys**: password-free sign-in with the device's fingerprint, face or PIN (HTTPS or localhost)
+- **Company sign-in (SSO OpenID Connect)**: automatic account creation, roles taken from groups, linking of existing accounts, local fallback accounts
 - **Signed-in devices** in "My account": every session with its browser and address, remote sign-out; an alert when the account signs in from an unusual address
 - **Audit log** for administrators: sign-ins, failures, accounts, permissions, links, deletions (CSV export)
 </details>
@@ -334,6 +336,33 @@ A network plan starts ageing the moment it is drawn. Isomesh checks it against t
 
 ---
 
+## 🏢 Company sign-in (SSO)
+
+Your colleagues sign in with the company account, through **OpenID Connect**: Microsoft Entra ID, Google Workspace, Keycloak, Authentik, Okta… Their company password never goes through Isomesh, and the company's two-factor authentication applies.
+
+**Setup** (administrator, **Team and permissions › Company sign-in**):
+
+1. With the provider, create a "Web" application (confidential client) and register the **redirect URI** shown by Isomesh, for example `https://isomesh.example.com/api/oidc/callback`.
+2. In Isomesh, fill in the **issuer URL**, the **client ID** and the **client secret**, then click **Test the configuration**.
+3. Optional: for **permissions to follow groups**, give the token claim that holds the groups (`groups` by default, a dotted path such as `realm_access.roles` works) and the administrator, member and viewer groups. Choose what happens with no matching group: access denied, viewer or member.
+4. Tick **Turn on company sign-in**: the sign-in screen shows "Sign in with…".
+
+| Provider | Issuer URL | Groups in the token |
+|---|---|---|
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | "Token configuration › Add groups claim" (the token then holds the group IDs) |
+| Google Workspace | `https://accounts.google.com` | not provided: leave the groups empty and pick the default role |
+| Keycloak | `https://<server>/realms/<realm>` | "Group Membership" mapper named `groups`, full path off |
+| Authentik | `https://<server>/application/o/<application>/` | `groups` claim, present by default |
+
+**How accounts behave:**
+- **First sign-in**: the Isomesh account is created automatically (option), with the role taken from the groups. It has no Isomesh password.
+- **Existing account**: everyone links it from **My account › Company account**. Isomesh never matches two accounts by name alone: a company account called `alex` cannot take over the local `alex` account.
+- **Roles**: with groups filled in, the role is recalculated at each sign-in; the last administrator is never demoted.
+- **Leavers**: their account is disabled at the provider; sessions opened through SSO only last **12 hours**, so access ends on its own.
+- **Fallback**: local accounts keep their password. If the provider is down, an administrator signs in as before.
+
+---
+
 ## 🔐 Security
 
 Isomesh is designed to be exposed on the Internet by a small team:
@@ -345,6 +374,7 @@ Isomesh is designed to be exposed on the Internet by a small team:
 - CSRF protection, rate limiting, constant response time (no account enumeration);
 - icon import from a link protected against SSRF (internal addresses refused, size and format checked);
 - **passkeys** (WebAuthn) verified by the server with no dependency: single-use challenge, origin and site checked, signature counter;
+- **OpenID Connect company sign-in** with no dependency: PKCE, state bound to the browser, nonce, token signature checked (RS, PS, ES, EdDSA; neither "none" nor a shared secret), issuer, audience and expiry checked, 12-hour SSO sessions;
 - **signed-in devices**: remote sign-out (which also cuts live collaboration) and an alert on sign-in from a new address;
 - **audit log** available to administrators.
 

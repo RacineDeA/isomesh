@@ -34,6 +34,7 @@
 - 🕓 **Comparer une version** : depuis l'historique, le schéma montre ce qui a changé depuis une version (vert, orange, rouge) et **qui l'a fait**
 - 🔑 **Clés d'accès (passkeys)** : connexion sans mot de passe avec l'empreinte, le visage ou le code PIN de l'appareil, insensible à l'hameçonnage
 - 💻 **Appareils connectés** : chaque session listée dans « Mon compte », déconnexion à distance, alerte quand le compte se connecte depuis une adresse inhabituelle
+- 🏢 **Connexion d'entreprise (SSO OpenID Connect)** : Microsoft Entra ID, Google Workspace, Keycloak, Authentik… avec des droits qui suivent les groupes ([mise en place](#-connexion-dentreprise-sso))
 
 ## 🆕 Nouveautés de la version 2.1
 
@@ -256,6 +257,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 - Liens de consultation sans compte (expiration, révocation, compteur de vues) et **intégration iframe**
 - **Double authentification** (code à 6 chiffres d'une application comme Google Authenticator) : facultative, ou exigée par l'administrateur pour les administrateurs ou pour tous
 - **Clés d'accès (passkeys)** : connexion sans mot de passe avec l'empreinte, le visage ou le code PIN de l'appareil (HTTPS ou localhost)
+- **Connexion d'entreprise (SSO OpenID Connect)** : création automatique des comptes, rôles tirés des groupes, liaison des comptes existants, comptes locaux de secours
 - **Appareils connectés** dans « Mon compte » : chaque session avec son navigateur et son adresse, déconnexion à distance ; alerte quand le compte se connecte depuis une adresse inhabituelle
 - **Journal d'audit** pour les administrateurs : connexions, échecs, comptes, droits, liens, suppressions (export CSV)
 </details>
@@ -332,6 +334,33 @@ Un plan réseau vieillit dès qu'on le dessine. Isomesh le confronte au réseau 
 
 ---
 
+## 🏢 Connexion d'entreprise (SSO)
+
+Vos collègues se connectent avec le compte de l'entreprise, par **OpenID Connect** : Microsoft Entra ID, Google Workspace, Keycloak, Authentik, Okta… Leur mot de passe d'entreprise ne passe jamais par Isomesh, et la double authentification de l'entreprise s'applique.
+
+**Mise en place** (administrateur, **Équipe et droits › Connexion d'entreprise**) :
+
+1. Chez le fournisseur, créez une application de type « Web » (client confidentiel) et déclarez l'**adresse de retour** affichée par Isomesh, par exemple `https://isomesh.exemple.fr/api/oidc/callback`.
+2. Dans Isomesh, renseignez l'**adresse de l'émetteur** (issuer), l'**identifiant client** et le **secret client**, puis cliquez **Tester la configuration**.
+3. Facultatif : pour que les **droits suivent les groupes**, indiquez le champ du jeton qui contient les groupes (`groups` par défaut, chemin pointé possible comme `realm_access.roles`) et les groupes administrateurs, membres et lecteurs. Choisissez ce qui arrive sans groupe reconnu : accès refusé, lecteur ou membre.
+4. Cochez **Activer la connexion d'entreprise** : l'écran de connexion affiche « Se connecter avec… ».
+
+| Fournisseur | Adresse de l'émetteur | Groupes dans le jeton |
+|---|---|---|
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | « Configuration du jeton › Ajouter une revendication de groupes » (le jeton contient alors les identifiants des groupes) |
+| Google Workspace | `https://accounts.google.com` | non fournis : laissez les groupes vides et choisissez le rôle par défaut |
+| Keycloak | `https://<serveur>/realms/<royaume>` | mappeur « Group Membership » nommé `groups`, chemin complet désactivé |
+| Authentik | `https://<serveur>/application/o/<application>/` | champ `groups`, présent par défaut |
+
+**Comment se comportent les comptes :**
+- **Première connexion** : le compte Isomesh est créé automatiquement (option), avec le rôle tiré des groupes. Il n'a pas de mot de passe Isomesh.
+- **Compte existant** : chacun le lie depuis **Mon compte › Compte d'entreprise**. Isomesh ne rapproche jamais deux comptes par leur seul nom : un compte d'entreprise nommé `alex` ne peut pas prendre la place du compte local `alex`.
+- **Rôles** : avec des groupes renseignés, le rôle est recalculé à chaque connexion ; le dernier administrateur n'est jamais rétrogradé.
+- **Départ d'un salarié** : son compte est désactivé chez le fournisseur ; les sessions ouvertes par le SSO ne durent que **12 heures**, l'accès s'éteint donc de lui-même.
+- **Secours** : les comptes locaux gardent leur mot de passe. Si le fournisseur est indisponible, un administrateur se connecte comme avant.
+
+---
+
 ## 🔐 Sécurité
 
 Isomesh est pensé pour être exposé sur Internet par une petite équipe :
@@ -343,6 +372,7 @@ Isomesh est pensé pour être exposé sur Internet par une petite équipe :
 - protection CSRF, limitation des tentatives, temps de réponse constant (pas d'énumération des comptes) ;
 - import d'icônes par lien protégé contre le SSRF (adresses internes refusées, taille et format vérifiés) ;
 - **clés d'accès** (WebAuthn) vérifiées par le serveur sans dépendance : défi à usage unique, origine et site contrôlés, compteur de signatures ;
+- **connexion d'entreprise OpenID Connect** sans dépendance : PKCE, état lié au navigateur, nonce, signature du jeton vérifiée (RS, PS, ES, EdDSA ; ni « none » ni secret partagé), émetteur, destinataire et expiration contrôlés, sessions SSO de 12 heures ;
 - **appareils connectés** : déconnexion à distance (qui coupe aussi la collaboration en direct) et alerte en cas de connexion depuis une nouvelle adresse ;
 - **journal d'audit** consultable par les administrateurs.
 

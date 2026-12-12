@@ -11,6 +11,7 @@ test('appareils connectés : chaque session est listée et peut être déconnect
   expect((await phone.post('/api/login', { data: { username: 'zoe', password: zoe.password } })).ok()).toBe(true);
   const page = await openAs(zoe);
   await page.evaluate(() => NET.openAccount());
+  await page.click('[data-ptab="appareils"]');
   const box = page.locator('#sessBox');
   await expect(box.locator('.ditem')).toHaveCount(2);
   await expect(box.locator('.ditem.cur')).toContainText('cet appareil');
@@ -55,11 +56,11 @@ test('clé d\'accès : ajout depuis « Mon compte », puis connexion sans mot de
   await page.goto(url + '/');
   // le formulaire place le curseur dans « Identifiant » juste après son affichage : on attend ce moment avant de saisir
   await page.waitForFunction(() => document.activeElement && document.activeElement.name === 'username');
-  await page.fill('#fLogin [name=username]', 'lea');
-  await page.fill('#fLogin [name=password]', lea.password);
-  await page.click('#fLogin .btn.pri');
+  // les deux champs remplis d'un coup : le placement automatique du curseur ne peut plus mélanger la saisie
+  await page.evaluate(pw => { const f = document.querySelector('#fLogin'); f.username.value = 'lea'; f.password.value = pw; f.requestSubmit(); }, lea.password);
   await page.waitForFunction(() => NET.me && NET.me.username === 'lea');
   await page.evaluate(() => NET.openAccount());
+  await page.click('[data-ptab="securite"]');
   await page.click('#pkBox [data-pkadd]');
   await page.fill('#uiDlgIn', 'Portable de test'); await page.click('#uiDlg [data-dlg="1"]');
   await page.fill('#uiDlgIn', lea.password); await page.click('#uiDlg [data-dlg="1"]');

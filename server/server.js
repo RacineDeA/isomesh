@@ -55,7 +55,7 @@ const ACC_ROLES = ['admin', 'member', 'viewer'];
 const accRole = u => ACC_ROLES.includes(u.role) ? u.role : (u.admin ? 'admin' : 'member');
 /* droit de décider si un dossier est personnel ou d'équipe : toujours pour un administrateur, sur décision d'un administrateur pour un membre, jamais pour un lecteur */
 const canShareF = u => accRole(u) === 'admin' || (accRole(u) === 'member' && u.shareFolders === true);
-const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', shareFolders: canShareF(u), color: u.color, mfa: mfaOn(u), mfaRequired: mfaRequired(u) });
+const publicUser = u => ({ id: u.id, username: u.username, name: u.name, role: accRole(u), admin: accRole(u) === 'admin', shareFolders: canShareF(u), color: u.color, mfa: mfaOn(u), mfaRequired: mfaRequired(u), sso: !!u.oidc, ssoOnly: !!u.ssoOnly });
 /* Droits sur un schéma : none < read < edit < manage (le plus élevé s'applique) */
 const RIGHTS = ['none', 'read', 'edit', 'manage'], rank = r => Math.max(0, RIGHTS.indexOf(r));
 function rightOn(u, meta) {
@@ -88,7 +88,7 @@ function createUser({ username, name, password, admin, role }) {
 const SET_F = path.join(DATA, 'reglages.json'), MFA_POL = ['facultative', 'admins', 'tous'];
 const SETTINGS = Object.assign({ mfa: 'facultative' }, readJSON(SET_F, {}));
 if (!MFA_POL.includes(SETTINGS.mfa)) SETTINGS.mfa = 'facultative';
-const saveSettings = () => writeJSON(SET_F, SETTINGS);
+const saveSettings = () => { writeJSON(SET_F, SETTINGS); try { fs.chmodSync(SET_F, 0o600); } catch { } }; // contient le secret client OIDC
 const mfaOn = u => !!(u && u.mfa && u.mfa.on && u.mfa.secret);
 const mfaRequired = u => SETTINGS.mfa === 'tous' || (SETTINGS.mfa === 'admins' && accRole(u) === 'admin');
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -195,6 +195,107 @@ const pkList = u => (u.passkeys || []).map(k => ({ id: k.id, name: k.name, creat
 function pkVerify(k, adRaw, cdRaw, sig) {
   const key = crypto.createPublicKey({ key: k.jwk, format: 'jwk' }), data = Buffer.concat([adRaw, crypto.createHash('sha256').update(cdRaw).digest()]);
   try { return k.alg === -8 ? crypto.verify(null, data, key, sig) : crypto.verify('sha256', data, key, sig); } catch { return false; }
+}
+
+/* ---------- connexion d'entreprise (SSO OpenID Connect) ----------
+   Flux « authorization code » avec PKCE : le navigateur va se connecter chez le fournisseur d'identité de l'entreprise
+   (Entra ID, Google Workspace, Keycloak, Authentik…), qui le renvoie ici avec un code ; le serveur échange ce code contre
+   un jeton d'identité signé et en vérifie la signature, l'émetteur, le destinataire, l'expiration et le nonce.
+   Aucune porte d'entrée pour d'autres programmes : seul Isomesh contacte le fournisseur. Le compte local de secours reste. */
+const OIDC_DEF = { on: false, label: '', issuer: '', clientId: '', secret: '', scopes: 'openid profile email', groupsClaim: 'groups', adminGroups: [], memberGroups: [], viewerGroups: [], defaultRole: 'member', autoCreate: true };
+const oidcCfg = () => ({ ...OIDC_DEF, ...(SETTINGS.oidc || {}) });
+const oidcReady = () => { const c = oidcCfg(); return !!(c.on && c.issuer && c.clientId); };
+const SSO_HOURS = 12; // une session SSO est courte : un compte désactivé chez le fournisseur perd vite l'accès
+const trimSlash = s => String(s || '').replace(/\/+$/, '');
+/* HTTPS obligatoire pour parler au fournisseur ; http seulement en local (tests, fournisseur sur la même machine) */
+function okEndpoint(u) { let x; try { x = new URL(u); } catch { return false; } if (x.username || x.password) return false; return x.protocol === 'https:' || (x.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname)); }
+async function getJSON(u, opts = {}) {
+  if (!okEndpoint(u)) throw new Error('Adresse refusée (HTTPS obligatoire) : ' + String(u || '—').slice(0, 120));
+  let r; try { r = await fetch(u, { redirect: 'error', signal: AbortSignal.timeout(10000), ...opts }); } catch (e) { throw new Error('Fournisseur injoignable : ' + new URL(u).host); }
+  const t = await r.text(); if (t.length > 1e6) throw new Error('Réponse trop volumineuse');
+  let j; try { j = JSON.parse(t); } catch { throw new Error('Réponse illisible de ' + new URL(u).host + ' (' + r.status + ')'); }
+  if (!r.ok) throw new Error(String((j && (j.error_description || j.error)) || 'Erreur ' + r.status).slice(0, 200));
+  return j;
+}
+const OIDC_C = { key: '', conf: null, at: 0, jwks: null, jwksAt: 0 };
+async function oidcConf(force) {
+  const iss = trimSlash(oidcCfg().issuer);
+  if (!force && OIDC_C.key === iss && OIDC_C.conf && Date.now() - OIDC_C.at < 3600e3) return OIDC_C.conf;
+  const d = await getJSON(iss + '/.well-known/openid-configuration');
+  if (trimSlash(d.issuer) !== iss) throw new Error('L\'émetteur annoncé (' + String(d.issuer).slice(0, 120) + ') ne correspond pas à l\'adresse configurée');
+  for (const k of ['authorization_endpoint', 'token_endpoint', 'jwks_uri']) if (!okEndpoint(d[k])) throw new Error('Point d\'accès « ' + k + ' » absent ou non HTTPS');
+  Object.assign(OIDC_C, { key: iss, conf: d, at: Date.now(), jwks: null, jwksAt: 0 }); return d;
+}
+async function oidcKeys(kid, force) {
+  const d = await oidcConf();
+  if (force || !OIDC_C.jwks || Date.now() - OIDC_C.jwksAt > 3600e3) { const j = await getJSON(d.jwks_uri); OIDC_C.jwks = Array.isArray(j.keys) ? j.keys.slice(0, 50) : []; OIDC_C.jwksAt = Date.now(); }
+  return OIDC_C.jwks.filter(k => k && (!kid || k.kid === kid));
+}
+/* algorithmes asymétriques uniquement : « none » et HS256 (secret partagé) sont refusés */
+const JWT_ALGS = { RS256: ['sha256', 'RSA'], RS384: ['sha384', 'RSA'], RS512: ['sha512', 'RSA'], PS256: ['sha256', 'RSA', 1], PS384: ['sha384', 'RSA', 1], ES256: ['sha256', 'EC'], ES384: ['sha384', 'EC'], EdDSA: [null, 'OKP'] };
+const jwkPub = k => k.kty === 'RSA' ? { kty: 'RSA', n: k.n, e: k.e } : k.kty === 'EC' ? { kty: 'EC', crv: k.crv, x: k.x, y: k.y } : { kty: 'OKP', crv: k.crv, x: k.x };
+async function verifyIdToken(tok, nonce) {
+  const c = oidcCfg(), p = String(tok || '').split('.');
+  if (p.length !== 3 || tok.length > 16384) throw new Error('Jeton d\'identité absent ou invalide');
+  let h, pl; try { h = JSON.parse(Buffer.from(p[0], 'base64url')); pl = JSON.parse(Buffer.from(p[1], 'base64url')); } catch { throw new Error('Jeton d\'identité illisible'); }
+  const a = JWT_ALGS[h && h.alg]; if (!a) throw new Error('Algorithme de signature refusé : ' + String(h && h.alg).slice(0, 20));
+  const data = Buffer.from(p[0] + '.' + p[1]), sig = Buffer.from(p[2], 'base64url');
+  const check = keys => keys.some(k => {
+    try {
+      if (k.kty !== a[1] || (k.use && k.use !== 'sig') || (k.alg && k.alg !== h.alg)) return false;
+      const key = crypto.createPublicKey({ key: jwkPub(k), format: 'jwk' });
+      const o = a[1] === 'EC' ? { key, dsaEncoding: 'ieee-p1363' } : a[2] ? { key, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST } : key;
+      return crypto.verify(a[0], data, o, sig);
+    } catch { return false; }
+  });
+  /* clé inconnue : le fournisseur a peut-être changé de clé, on recharge la liste une fois */
+  if (!check(await oidcKeys(h.kid)) && !check(await oidcKeys(h.kid, true))) throw new Error('Signature du jeton d\'identité invalide');
+  const now = Date.now() / 1000, aud = Array.isArray(pl.aud) ? pl.aud : [pl.aud];
+  if (trimSlash(pl.iss) !== trimSlash(c.issuer)) throw new Error('Jeton émis par un autre fournisseur');
+  if (!aud.includes(c.clientId) || (aud.length > 1 && pl.azp && pl.azp !== c.clientId)) throw new Error('Jeton destiné à une autre application');
+  if (!(typeof pl.exp === 'number' && pl.exp > now - 60)) throw new Error('Jeton expiré');
+  if (typeof pl.iat === 'number' && pl.iat > now + 300) throw new Error('Jeton daté du futur : vérifiez l\'heure du serveur');
+  if (!nonce || pl.nonce !== nonce) throw new Error('Jeton rejoué ou détourné (nonce)');
+  if (typeof pl.sub !== 'string' || !pl.sub || pl.sub.length > 255) throw new Error('Identifiant de l\'utilisateur absent du jeton');
+  return pl;
+}
+async function oidcToken(code, verifier, redirectUri) {
+  const c = oidcCfg(), d = await oidcConf();
+  const body = new URLSearchParams({ grant_type: 'authorization_code', code: String(code).slice(0, 2048), redirect_uri: redirectUri, code_verifier: verifier, client_id: c.clientId });
+  const headers = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
+  const meth = Array.isArray(d.token_endpoint_auth_methods_supported) ? d.token_endpoint_auth_methods_supported : ['client_secret_basic'];
+  if (c.secret) { if (meth.includes('client_secret_basic')) headers.authorization = 'Basic ' + Buffer.from(encodeURIComponent(c.clientId) + ':' + encodeURIComponent(c.secret)).toString('base64'); else body.set('client_secret', c.secret); }
+  return getJSON(d.token_endpoint, { method: 'POST', headers, body: body.toString() });
+}
+/* groupes lus dans le jeton : nom de champ réglable, chemin pointé possible (ex. realm_access.roles pour Keycloak) */
+function claimGroups(pl) {
+  let v = pl; for (const k of String(oidcCfg().groupsClaim || 'groups').split('.')) v = v && typeof v === 'object' ? v[k] : undefined;
+  return (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\s]+/) : []).map(g => String(g).replace(/^\//, '').trim().toLowerCase()).filter(Boolean).slice(0, 500);
+}
+const oidcMapped = () => { const c = oidcCfg(); return [c.adminGroups, c.memberGroups, c.viewerGroups].some(l => (l || []).length); };
+/* rôle d'après les groupes (le plus élevé l'emporte) ; null : aucun groupe reconnu */
+function roleFromGroups(gs) {
+  const c = oidcCfg(), has = l => (l || []).some(g => gs.includes(String(g).replace(/^\//, '').toLowerCase()));
+  return has(c.adminGroups) ? 'admin' : has(c.memberGroups) ? 'member' : has(c.viewerGroups) ? 'viewer' : null;
+}
+/* identifiant Isomesh tiré du compte d'entreprise, jamais celui d'un compte existant (pas de prise de contrôle par homonymie) */
+function ssoUsername(pl) {
+  let b = String(pl.preferred_username || (pl.email || '').split('@')[0] || 'sso').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 28) || 'sso';
+  if (b.length < 2) b += '-sso';
+  let u = b, i = 2; while (users.some(x => x.username.toLowerCase() === u.toLowerCase())) u = b + '-' + i++;
+  return u;
+}
+const reqOrigin = req => {
+  const fp = TRUST_PROXY ? String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() : '', host = String(req.headers.host || '');
+  if (!/^[a-z0-9.\-]+(:\d{1,5})?$|^\[[0-9a-f:]+\](:\d{1,5})?$/i.test(host)) return null;
+  return (TLS || COOKIE_SECURE || fp === 'https' ? 'https' : 'http') + '://' + host;
+};
+const OIDC_ST = new Map(); // état (aléatoire, lié au navigateur par un cookie) -> { verifier, nonce, redirectUri, exp, link }
+const oidcCookie = (v, age) => `isomesh_oidc=${v}; Path=/api/oidc; HttpOnly; SameSite=Lax; Max-Age=${age}${COOKIE_SECURE ? '; Secure' : ''}`;
+/* fin du retour du fournisseur : petite page qui renvoie vers l'app (sans recopier le code dans un en-tête Referer) */
+function ssoDone(res, hash, cookies) {
+  send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=/${hash}"><title>Isomesh</title><p>Connexion… <a href="/${hash}">continuer</a></p>`,
+    { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'Set-Cookie': [oidcCookie('', 0), ...(cookies || [])] });
 }
 
 /* ---------- sessions : appareils connectés ---------- */
@@ -592,7 +693,7 @@ async function handle(req, res) {
       failed('share:' + ip(req)); // liens inconnus : limite anti-balayage
       return send(res, 404, { error: 'Lien de consultation introuvable ou révoqué.' });
     } }
-  if (p === '/api/status') return send(res, 200, { server: true, setup: users.length === 0, user: me ? publicUser(me) : null });
+  if (p === '/api/status') return send(res, 200, { server: true, setup: users.length === 0, user: me ? { ...publicUser(me), ...((sessions[sessKeyOf(req)] || {}).how === 'oidc' ? { mfaRequired: false } : {}) } : null, sso: oidcReady() ? { label: oidcCfg().label || '' } : null });
   if (p === '/api/setup' && m === 'POST') {
     if (users.length) return send(res, 409, { error: 'Le serveur est déjà configuré' });
     if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
@@ -632,6 +733,63 @@ async function handle(req, res) {
     if (me) audit(req, me, 'deconnexion'); const cur = sessKeyOf(req); dropSessions((x, k) => k === cur);
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
   }
+  /* SSO OIDC : 1) départ vers le fournisseur (état, nonce et PKCE à usage unique, 10 minutes) */
+  if (p === '/api/oidc/start' && m === 'GET') {
+    const back = h => send(res, 302, '', { Location: '/' + h });
+    if (!oidcReady()) return back('#sso-erreur=off');
+    if (tooMany(ip(req))) return back('#sso-erreur=limite');
+    const origin = reqOrigin(req); if (!origin) return back('#sso-erreur=erreur');
+    let d; try { d = await oidcConf(); } catch (e) { audit(req, me, 'oidc.echec', e.message); return back('#sso-erreur=injoignable'); }
+    const n = Date.now(); for (const [k, v] of OIDC_ST) if (v.exp < n) OIDC_ST.delete(k);
+    if (OIDC_ST.size > 2000) OIDC_ST.delete(OIDC_ST.keys().next().value);
+    const state = crypto.randomBytes(24).toString('base64url'), nonce = crypto.randomBytes(24).toString('base64url'), verifier = crypto.randomBytes(32).toString('base64url');
+    const link = url.searchParams.get('link') === '1' && me ? me.id : null, redirectUri = origin + '/api/oidc/callback', c = oidcCfg();
+    OIDC_ST.set(state, { verifier, nonce, redirectUri, exp: n + 10 * 60e3, link });
+    const q = new URLSearchParams({ response_type: 'code', client_id: c.clientId, redirect_uri: redirectUri, scope: String(c.scopes || 'openid').includes('openid') ? c.scopes : 'openid ' + c.scopes, state, nonce, code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' });
+    if (link) q.set('prompt', 'login');
+    return send(res, 302, '', { Location: d.authorization_endpoint + (d.authorization_endpoint.includes('?') ? '&' : '?') + q, 'Set-Cookie': oidcCookie(state, 600) });
+  }
+  /* 2) retour du fournisseur : état lié au navigateur, code échangé contre un jeton signé, compte trouvé, lié ou créé */
+  if (p === '/api/oidc/callback' && m === 'GET') {
+    const sp = url.searchParams, state = String(sp.get('state') || ''), st = OIDC_ST.get(state); OIDC_ST.delete(state);
+    let who = null;
+    const fail = (why, key) => { failed(ip(req)); audit(req, who, 'oidc.echec', String(why).slice(0, 200)); STATS.fail++; STATS.lastFail = Date.now(); writeStats(); return ssoDone(res, '#sso-erreur=' + key); };
+    if (tooMany(ip(req))) return ssoDone(res, '#sso-erreur=limite');
+    if (sp.get('error')) return fail('Refus du fournisseur : ' + (sp.get('error_description') || sp.get('error')), 'refus');
+    if (!st || st.exp < Date.now() || parseCookies(req.headers.cookie).isomesh_oidc !== state) return fail('État inconnu, expiré ou ouvert dans un autre navigateur', 'etat');
+    if (!oidcReady()) return ssoDone(res, '#sso-erreur=off');
+    let pl;
+    try { const tk = await oidcToken(sp.get('code') || '', st.verifier, st.redirectUri); pl = await verifyIdToken(tk.id_token, st.nonce); }
+    catch (e) { return fail(e.message, 'erreur'); }
+    const c = oidcCfg(), iss = trimSlash(c.issuer), gs = claimGroups(pl), mapped = oidcMapped(), gRole = roleFromGroups(gs);
+    const want = mapped ? (gRole || (c.defaultRole === 'none' ? null : c.defaultRole)) : null;
+    const linked = users.find(x => x.oidc && x.oidc.iss === iss && x.oidc.sub === pl.sub), email = String(pl.email || '').slice(0, 200);
+    let u;
+    if (st.link) {
+      u = users.find(x => x.id === st.link); who = u || null;
+      if (!u) return fail('Compte à lier introuvable', 'etat');
+      if (linked && linked !== u) return fail('Compte d\'entreprise déjà lié à ' + linked.username, 'deja-lie');
+      u.oidc = { iss, sub: pl.sub, email, since: Date.now() }; saveUsers(); audit(req, u, 'oidc.liaison', email || pl.sub);
+    } else if (linked) {
+      u = linked; who = u;
+      if (mapped && !want) return fail('Aucun groupe autorisé (' + (gs.slice(0, 8).join(', ') || 'aucun groupe') + ')', 'sans-acces');
+    } else {
+      if (!c.autoCreate) return fail('Compte d\'entreprise sans compte Isomesh : ' + (email || pl.preferred_username || pl.sub), 'inconnu');
+      const role = mapped ? want : (c.defaultRole === 'none' ? null : c.defaultRole);
+      if (!role || !ACC_ROLES.includes(role)) return fail('Aucun groupe autorisé (' + (gs.slice(0, 8).join(', ') || 'aucun groupe') + ')', 'sans-acces');
+      const username = ssoUsername(pl);
+      u = createUser({ username, name: String(pl.name || [pl.given_name, pl.family_name].filter(Boolean).join(' ') || username).slice(0, 60), password: crypto.randomBytes(24).toString('base64url'), role });
+      u.oidc = { iss, sub: pl.sub, email, since: Date.now() }; u.ssoOnly = true; saveUsers(); who = u;
+      audit(req, u, 'compte.creation', `${username} (${role}) par la connexion d'entreprise`);
+    }
+    /* les rôles suivent les groupes à chaque connexion, sans jamais retirer le dernier administrateur */
+    if (mapped && want && want !== accRole(u) && !(accRole(u) === 'admin' && admins().length <= 1)) {
+      audit(req, u, 'compte.modification', `${u.username} · rôle ${want} (groupes de l'entreprise)`); u.role = want; delete u.admin; saveUsers(); refreshRights();
+    }
+    if (email && u.oidc.email !== email) { u.oidc.email = email; saveUsers(); }
+    fails.delete(ip(req)); audit(req, u, 'connexion', `par le compte d'entreprise (${email || pl.sub})`); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats();
+    return ssoDone(res, st.link ? '#sso=lie' : '', [newSession(u, req, 'oidc', SSO_HOURS * 3600)]);
+  }
   /* Connexion par clé d'accès : 1) défi à usage unique, 2) signature de l'appareil vérifiée avec la clé publique enregistrée.
      La clé d'accès vaut à elle seule deux facteurs (l'appareil + l'empreinte, le visage ou le code PIN) : pas de code à 6 chiffres en plus. */
   if (p === '/api/login/passkey/start' && m === 'POST') {
@@ -660,7 +818,8 @@ async function handle(req, res) {
     return login(res, u, null, req, 'passkey');
   }
   if (!me) return send(res, 401, { error: 'Non connecté' });
-  if (mfaRequired(me) && !mfaOn(me) && !(p === '/api/me' || p.startsWith('/api/me/mfa')))
+  const mySess = sessions[sessKeyOf(req)] || {};
+  if (mfaRequired(me) && !mfaOn(me) && mySess.how !== 'oidc' && !(p === '/api/me' || p.startsWith('/api/me/mfa')))
     return send(res, 403, { error: 'Votre administrateur exige la double authentification : activez-la dans « Mon compte »', mfaSetup: true });
   /* double authentification de son propre compte */
   if (p.startsWith('/api/me/mfa') && (m === 'GET' || m === 'POST')) {
@@ -691,6 +850,14 @@ async function handle(req, res) {
       const e = pwOk(); if (e) return pwErr(e);
       const codes = newRecovery(me); saveUsers(); audit(req, me, 'mfa.codes', 'Nouveaux codes de secours'); return send(res, 200, { codes });
     }
+  }
+  /* délier son compte d'entreprise (seulement s'il reste un mot de passe pour se connecter) */
+  if (p === '/api/me/oidc/unlink' && m === 'POST') {
+    if (!me.oidc) return send(res, 200, publicUser(me));
+    if (me.ssoOnly) return send(res, 400, { error: 'Votre compte n\'a pas de mot de passe Isomesh : demandez-en un à un administrateur avant de délier le compte d\'entreprise' });
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    if (!checkPw(me, body.password)) { failed(ip(req)); return send(res, 403, { error: 'Mot de passe incorrect' }); }
+    audit(req, me, 'oidc.deliaison', me.oidc.email || me.oidc.sub); delete me.oidc; saveUsers(); return send(res, 200, publicUser(me));
   }
   /* clés d'accès de son propre compte : ajout et suppression demandent le mot de passe */
   if (p.startsWith('/api/me/passkeys')) {
@@ -746,7 +913,8 @@ async function handle(req, res) {
   /* réglages du serveur (administrateurs) */
   if (p === '/api/settings') {
     if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
-    if (m === 'GET') return send(res, 200, { mfa: SETTINGS.mfa });
+    const oidcOut = () => { const c = oidcCfg(), o = reqOrigin(req); return { ...c, secret: undefined, hasSecret: !!c.secret, redirectUri: o ? o + '/api/oidc/callback' : '' }; };
+    if (m === 'GET') return send(res, 200, { mfa: SETTINGS.mfa, oidc: oidcOut() });
     if (m === 'PUT') {
       if (body.mfa !== undefined) {
         if (!MFA_POL.includes(body.mfa)) return send(res, 400, { error: 'Valeur invalide' });
@@ -754,7 +922,24 @@ async function handle(req, res) {
         if (body.mfa !== 'facultative' && !mfaOn(me)) return send(res, 400, { error: 'Activez d\'abord la double authentification sur votre propre compte (« Mon compte »)' });
         if (body.mfa !== SETTINGS.mfa) { audit(req, me, 'reglages.mfa', { facultative: 'facultative', admins: 'obligatoire pour les administrateurs', tous: 'obligatoire pour tous' }[body.mfa]); SETTINGS.mfa = body.mfa; saveSettings(); }
       }
-      return send(res, 200, { mfa: SETTINGS.mfa });
+      if (body.oidc !== undefined) {
+        const b = body.oidc || {}, c = oidcCfg(), str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
+        const groups = v => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]+/)).map(g => str(g, 120)).filter(Boolean).slice(0, 50);
+        const nx = { on: b.on === true, label: str(b.label, 40), issuer: trimSlash(str(b.issuer, 300)), clientId: str(b.clientId, 200), secret: b.secret === undefined || b.secret === '' ? c.secret : str(b.secret, 500),
+          scopes: str(b.scopes, 200) || 'openid profile email', groupsClaim: str(b.groupsClaim, 80) || 'groups', adminGroups: groups(b.adminGroups), memberGroups: groups(b.memberGroups), viewerGroups: groups(b.viewerGroups),
+          defaultRole: ['none', 'viewer', 'member'].includes(b.defaultRole) ? b.defaultRole : 'member', autoCreate: b.autoCreate !== false };
+        if (b.clearSecret === true) nx.secret = '';
+        if (nx.issuer && !okEndpoint(nx.issuer)) return send(res, 400, { error: 'L\'adresse de l\'émetteur doit commencer par https://' });
+        if (nx.on && (!nx.issuer || !nx.clientId)) return send(res, 400, { error: 'Renseignez l\'adresse de l\'émetteur et l\'identifiant client avant d\'activer la connexion d\'entreprise' });
+        SETTINGS.oidc = nx; saveSettings(); OIDC_C.conf = null;
+        audit(req, me, 'reglages.oidc', `${nx.on ? 'activée' : 'désactivée'} · ${nx.issuer || '—'}`);
+      }
+      return send(res, 200, { mfa: SETTINGS.mfa, oidc: oidcOut() });
+    }
+    /* vérifie la configuration enregistrée : découverte, clés de signature */
+    if (m === 'POST' && body.test === 'oidc') {
+      try { const d = await oidcConf(true), k = await oidcKeys(null, true); return send(res, 200, { ok: true, issuer: d.issuer, authorization: d.authorization_endpoint, keys: k.length, pkce: !d.code_challenge_methods_supported || d.code_challenge_methods_supported.includes('S256') }); }
+      catch (e) { return send(res, 200, { ok: false, error: e.message }); }
     }
   }
 
@@ -790,7 +975,7 @@ async function handle(req, res) {
       return send(res, 200, { ok: true });
     }
     if (m === 'PATCH') {
-      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); dropSessions(x => x.uid === u.id); }
+      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); delete u.ssoOnly; dropSessions(x => x.uid === u.id); }
       if (body.name) u.name = String(body.name).slice(0, 60);
       if (body.role !== undefined) {
         if (!ACC_ROLES.includes(body.role)) return send(res, 400, { error: 'Rôle invalide' });
@@ -1137,9 +1322,9 @@ function writeStats(now) {
 
 /* Connexion réussie : session (avec l'appareil et l'adresse, pour « Appareils connectés »), et alerte si l'adresse IP
    n'a jamais servi pour ce compte. On ne garde que l'empreinte des 30 dernières adresses connues. */
-function login(res, u, extra, req, how) {
+function newSession(u, req, how, maxAgeS) {
   const token = crypto.randomBytes(32).toString('base64url'), n = Date.now(), a = req ? ip(req) : '';
-  sessions[sha(token)] = { uid: u.id, exp: n + SESSION_DAYS * 864e5, id: uid(6), created: n, seen: n, ip: a, ua: req ? String(req.headers['user-agent'] || '').slice(0, UA_MAX) : '', how: how || 'motdepasse' };
+  sessions[sha(token)] = { uid: u.id, exp: n + maxAgeS * 1000, id: uid(6), created: n, seen: n, ip: a, ua: req ? String(req.headers['user-agent'] || '').slice(0, UA_MAX) : '', how: how || 'motdepasse' };
   if (req && a) {
     const h = sha('ip:' + a), known = Array.isArray(u.ips) ? u.ips : [];
     if (known.length && !known.includes(h)) {
@@ -1150,8 +1335,10 @@ function login(res, u, extra, req, how) {
     u.ips = [h, ...known.filter(x => x !== h)].slice(0, 30); saveUsers();
   }
   for (const k in sessions) if (sessions[k].exp < Date.now()) delete sessions[k];
-  saveSessions();
-  send(res, 200, { ...publicUser(u), ...(extra || {}) }, { 'Set-Cookie': cookie(token, SESSION_DAYS * 86400) });
+  saveSessions(); return cookie(token, maxAgeS);
+}
+function login(res, u, extra, req, how) {
+  send(res, 200, { ...publicUser(u), ...(extra || {}) }, { 'Set-Cookie': newSession(u, req, how, SESSION_DAYS * 86400) });
 }
 
 function commentOpAllowed(d, op, user) {
@@ -1211,7 +1398,7 @@ function onUpgrade(req, sock) {
   let oh = null; try { oh = new URL(origin).host; } catch { }
   if (!oh || !host || oh !== host) return bad('403 Forbidden');
   if (!user) return bad('401 Unauthorized');
-  if (mfaRequired(user) && !mfaOn(user)) return bad('403 Forbidden');
+  if (mfaRequired(user) && !mfaOn(user) && (sessions[sessKeyOf(req)] || {}).how !== 'oidc') return bad('403 Forbidden');
   if (!validId(id)) return bad('404 Not Found');
   const room = openRoom(id); if (!room) return bad('404 Not Found');
   const right = rightOn(user, room.meta);
