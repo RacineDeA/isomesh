@@ -247,9 +247,11 @@ Create a **view link** (read-only, no account needed, with expiry) and copy the 
 - **Restricted folders**: a team folder can have its own members (view, edit, manage); it, its subfolders and its diagrams are invisible to other accounts, ideal to manage several customer estates on one server
 - Simultaneous editing: cursors, selections, avatars, "follow" mode, pinned comments, notifications
 - Projects home page: automatic previews, search, filters, favorites
-- Version history: automatic snapshots, named versions, preview and restore
+- Version history: automatic snapshots, named versions, preview and restore; **"Compare"** shows on the diagram what changed since a version (added in green, changed in orange, removed in red) and who did it
 - View links without an account (expiry, revocation, view counter) and **iframe embedding**
 - **Two-factor authentication** (6-digit code from an app like Google Authenticator): optional, or required by the administrator for administrators or for everyone
+- **Passkeys**: password-free sign-in with the device's fingerprint, face or PIN (HTTPS or localhost)
+- **Signed-in devices** in "My account": every session with its browser and address, remote sign-out; an alert when the account signs in from an unusual address
 - **Audit log** for administrators: sign-ins, failures, accounts, permissions, links, deletions (CSV export)
 </details>
 
@@ -257,6 +259,7 @@ Create a **view link** (read-only, no account needed, with expiry) and copy the 
 <summary><b>Import / export</b></summary>
 
 - **Import**: JSON, CSV (inventory), **Nmap** scan, text "as code", templates, icons (file, link, pack). From the home page, a CSV or a scan creates a complete diagram; extra CSV columns: `VLAN`, `Linked to`, `Link` (ethernet, fiber, wifi…)
+- **Compare with a new scan**: an Nmap scan or a CSV re-imported onto an existing diagram shows the new devices, the ones that changed (IP, name, OS…) and the ones that disappeared; each line is accepted or rejected before it is applied, and everything can be undone with ⌘Z
 - **Organization**: a tree up to 8 levels deep, a "Tree" panel to show or hide, folders and diagrams movable by drag and drop; a branch can switch from personal to team (and back) with its subfolders, a decision reserved for administrators and the members they allow ("Can organize team folders" box in "Team & permissions"); personal folders (invisible to colleagues) and team folders (only their creator or an admin edits them; filing a diagram there requires edit permission), 30-day trash
 - **Export**: PNG, SVG, multi-page PDF, HTML technical report, Markdown, **Mermaid**, **draw.io**, CSV, JSON
 - Ready-made templates: home lab, Active Directory lab, 3-tier, SOC, multi-site VPN, cloud & Kubernetes
@@ -314,6 +317,8 @@ Isomesh is designed to be exposed on the Internet by a small team:
 - **two-factor authentication** (TOTP, RFC 6238) with 10 single-use backup codes. Everyone turns it on in "My account"; the administrator decides in "Team and permissions" whether it stays optional or becomes required, and can reset it for an account that lost its phone;
 - CSRF protection, rate limiting, constant response time (no account enumeration);
 - icon import from a link protected against SSRF (internal addresses refused, size and format checked);
+- **passkeys** (WebAuthn) verified by the server with no dependency: single-use challenge, origin and site checked, signature counter;
+- **signed-in devices**: remote sign-out (which also cuts live collaboration) and an alert on sign-in from a new address;
 - **audit log** available to administrators.
 
 The details of the audit and fixes are in [docs/SECURITE.md](docs/SECURITE.md) (in French). Found a vulnerability? Report it privately through the repository's "Security" tab rather than in a public issue.

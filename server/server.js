@@ -122,6 +122,92 @@ function mfaEnable(u, secret, counter) { u.mfa = { on: true, secret, since: Date
 const MFA_T = new Map();
 function mfaTicket(u) { for (const [k, t] of MFA_T) if (t.exp < Date.now()) MFA_T.delete(k); const t = crypto.randomBytes(24).toString('base64url'); MFA_T.set(sha(t), { uid: u.id, exp: Date.now() + 5 * 60e3, tries: 0 }); return t; }
 
+/* ---------- clés d'accès (passkeys, WebAuthn) ----------
+   Connexion sans mot de passe, résistante à l'hameçonnage : la clé privée reste dans l'appareil (Touch ID, Windows Hello,
+   téléphone, clé USB) et ne signe que pour l'adresse exacte d'Isomesh. Le serveur ne garde que la clé publique.
+   Vérification faite ici, sans dépendance : CBOR minimal, clé COSE convertie en JWK, signature vérifiée par node:crypto. */
+function cborDecode(buf) {
+  let o = 0;
+  const need = n => { if (n < 0 || o + n > buf.length) throw new Error('CBOR'); };
+  const len = ai => {
+    if (ai < 24) return ai;
+    if (ai === 24) { need(1); return buf[o++]; }
+    if (ai === 25) { need(2); const v = buf.readUInt16BE(o); o += 2; return v; }
+    if (ai === 26) { need(4); const v = buf.readUInt32BE(o); o += 4; return v; }
+    throw new Error('CBOR');
+  };
+  const item = depth => {
+    if (depth > 8) throw new Error('CBOR'); need(1);
+    const b = buf[o++], mt = b >> 5, ai = b & 31;
+    if (mt === 7) { if (ai === 20) return false; if (ai === 21) return true; if (ai === 22 || ai === 23) return null; throw new Error('CBOR'); }
+    const n = len(ai);
+    if (mt === 0) return n;
+    if (mt === 1) return -1 - n;
+    if (mt === 2 || mt === 3) { need(n); const v = buf.subarray(o, o + n); o += n; return mt === 2 ? v : v.toString('utf8'); }
+    if (mt === 4) { if (n > 64) throw new Error('CBOR'); const a = []; for (let i = 0; i < n; i++) a.push(item(depth + 1)); return a; }
+    if (mt === 5) { if (n > 64) throw new Error('CBOR'); const m = new Map(); for (let i = 0; i < n; i++) { const k = item(depth + 1); m.set(k, item(depth + 1)); } return m; }
+    throw new Error('CBOR');
+  };
+  const v = item(0); return { v, end: o };
+}
+/* clé publique COSE → JWK : ES256 (P-256), RS256 et Ed25519, les seuls algorithmes proposés au navigateur */
+function coseToKey(m) {
+  if (!(m instanceof Map)) throw new Error('Clé illisible');
+  const kty = m.get(1), alg = m.get(3), b = k => { const v = m.get(k); if (!Buffer.isBuffer(v)) throw new Error('Clé illisible'); return v.toString('base64url'); };
+  let jwk;
+  if (kty === 2 && alg === -7 && m.get(-1) === 1) jwk = { kty: 'EC', crv: 'P-256', x: b(-2), y: b(-3) };
+  else if (kty === 3 && alg === -257) jwk = { kty: 'RSA', n: b(-1), e: b(-2) };
+  else if (kty === 1 && alg === -8 && m.get(-1) === 6) jwk = { kty: 'OKP', crv: 'Ed25519', x: b(-2) };
+  else throw new Error('Type de clé non pris en charge');
+  crypto.createPublicKey({ key: jwk, format: 'jwk' }); // clé invalide → exception
+  return { alg, jwk };
+}
+const PK_UP = 0x01, PK_UV = 0x04, PK_AT = 0x40;
+function parseAuthData(ad) {
+  if (!Buffer.isBuffer(ad) || ad.length < 37 || ad.length > 4096) throw new Error('Données d\'authentification invalides');
+  const r = { rpIdHash: ad.subarray(0, 32), flags: ad[32], count: ad.readUInt32BE(33) };
+  if (r.flags & PK_AT) {
+    if (ad.length < 55) throw new Error('Données d\'authentification invalides');
+    const l = ad.readUInt16BE(53); if (l < 16 || l > 1023 || ad.length < 55 + l) throw new Error('Identifiant de clé invalide');
+    r.credId = ad.subarray(55, 55 + l); r.cose = cborDecode(ad.subarray(55 + l)).v;
+  }
+  return r;
+}
+/* clientDataJSON : type attendu, origine = l'adresse d'Isomesh (HTTPS, ou localhost en local), jamais depuis une iframe */
+function clientData(req, b64, type) {
+  const raw = Buffer.from(String(b64 || ''), 'base64url'); if (!raw.length || raw.length > 4096) throw new Error('Réponse de l\'appareil invalide');
+  let c; try { c = JSON.parse(raw.toString('utf8')); } catch { throw new Error('Réponse de l\'appareil invalide'); }
+  if (!c || c.type !== type || typeof c.challenge !== 'string' || c.crossOrigin === true) throw new Error('Réponse de l\'appareil invalide');
+  let o; try { o = new URL(String(c.origin)); } catch { throw new Error('Origine invalide'); }
+  const local = o.hostname === 'localhost' || o.hostname.endsWith('.localhost');
+  if (o.host !== String(req.headers.host || '') || !(o.protocol === 'https:' || (o.protocol === 'http:' && local))) throw new Error('Origine invalide');
+  return { c, raw, rpId: o.hostname };
+}
+const PK_CH = new Map(); // défi (base64url) -> { kind, uid, exp } : à usage unique, 2 minutes
+function pkChallenge(kind, uid_) {
+  const n = Date.now(); for (const [k, v] of PK_CH) if (v.exp < n) PK_CH.delete(k);
+  if (PK_CH.size > 2000) PK_CH.delete(PK_CH.keys().next().value);
+  const ch = crypto.randomBytes(32).toString('base64url'); PK_CH.set(ch, { kind, uid: uid_ || null, exp: n + 2 * 60e3 }); return ch;
+}
+function takeChallenge(ch, kind, uid_) { const v = PK_CH.get(ch); PK_CH.delete(ch); return !!(v && v.kind === kind && v.exp >= Date.now() && (!uid_ || v.uid === uid_)); }
+const PK_ALGS = [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -8 }, { type: 'public-key', alg: -257 }];
+const pkList = u => (u.passkeys || []).map(k => ({ id: k.id, name: k.name, created: k.created, last: k.last || null }));
+function pkVerify(k, adRaw, cdRaw, sig) {
+  const key = crypto.createPublicKey({ key: k.jwk, format: 'jwk' }), data = Buffer.concat([adRaw, crypto.createHash('sha256').update(cdRaw).digest()]);
+  try { return k.alg === -8 ? crypto.verify(null, data, key, sig) : crypto.verify('sha256', data, key, sig); } catch { return false; }
+}
+
+/* ---------- sessions : appareils connectés ---------- */
+const UA_MAX = 300;
+const sessKeyOf = req => sha(parseCookies(req.headers.cookie).isomesh_sid || '');
+/* ferme des sessions et coupe tout de suite les connexions temps réel qui en dépendent */
+function dropSessions(pred) {
+  const gone = new Set(); for (const k in sessions) if (pred(sessions[k], k)) { delete sessions[k]; gone.add(k); }
+  if (!gone.size) return 0; saveSessions();
+  for (const r of loaded.values()) for (const c of r.clients.values()) if (gone.has(c.sk)) c.ws.close();
+  return gone.size;
+}
+
 /* ---------- schémas ---------- */
 const diagPath = id => path.join(DIAG_DIR, id + '.json');
 const THUMB_DIR = path.join(DATA, 'thumbs'); fs.mkdirSync(THUMB_DIR, { recursive: true });
@@ -191,7 +277,8 @@ function snapshot(room, name, user) {
   const dir = verDir(room.id); fs.mkdirSync(dir, { recursive: true });
   const idx = verIndex(room.id); let t = Date.now(); while (idx.some(v => v.t === t)) t++;
   writeJSON(path.join(dir, t + '.json'), room.doc);
-  idx.unshift({ t, name: String(name || '').slice(0, 80), by: user ? user.id : room.meta.updatedBy });
+  const eds = [...(room.eds || [])]; room.eds = new Set();
+  idx.unshift({ t, name: String(name || '').slice(0, 80), by: user ? user.id : room.meta.updatedBy, ...(eds.length ? { eds } : {}) });
   let autos = 0; const keep = [];
   for (const v of idx) { if (v.name || ++autos <= MAX_AUTO_VERSIONS) keep.push(v); else { try { fs.unlinkSync(path.join(dir, v.t + '.json')); } catch {} } }
   writeJSON(path.join(dir, 'index.json'), keep); room.lastSnap = Date.now(); room.snapDirty = false; return t;
@@ -357,6 +444,8 @@ function parseCookies(h) { const o = {}; (h || '').split(';').forEach(c => { con
 function userFromReq(req) {
   const t = parseCookies(req.headers.cookie).isomesh_sid; if (!t) return null;
   const s = sessions[sha(t)]; if (!s || s.exp < Date.now()) return null;
+  /* dernière activité et dernière adresse, pour la liste « Appareils connectés » (écrites au plus une fois par minute) */
+  const n = Date.now(), a = ip(req); if (n - (s.seen || 0) > 60e3 || s.ip !== a) { s.seen = n; s.ip = a; saveSessions(); }
   return users.find(u => u.id === s.uid) || null;
 }
 function cookie(token, maxAge) { return `isomesh_sid=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${COOKIE_SECURE ? '; Secure' : ''}`; }
@@ -508,7 +597,7 @@ async function handle(req, res) {
     if (users.length) return send(res, 409, { error: 'Le serveur est déjà configuré' });
     if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
     if (String(body.code || '').trim().toUpperCase() !== SETUP_CODE) { failed(ip(req)); return send(res, 403, { error: 'Code d\'installation incorrect (voir la console du serveur)' }); }
-    try { const u = createUser({ username: body.username, name: body.name, password: body.password, role: 'admin' }); audit(req, u, 'installation', 'Premier compte administrateur'); try { fs.unlinkSync(path.join(DATA, 'code-installation.txt')); } catch { } return login(res, u); }
+    try { const u = createUser({ username: body.username, name: body.name, password: body.password, role: 'admin' }); audit(req, u, 'installation', 'Premier compte administrateur'); try { fs.unlinkSync(path.join(DATA, 'code-installation.txt')); } catch { } return login(res, u, null, req); }
     catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (p === '/api/login' && m === 'POST') {
@@ -517,7 +606,7 @@ async function handle(req, res) {
     if (!u) checkPw(DUMMY_USER, body.password);
     if (!u || !checkPw(u, body.password)) { failed(ip(req)); audit(req, null, 'connexion.echec', String(body.username || '').slice(0, 40)); STATS.fail++; STATS.lastFail = Date.now(); writeStats(); return send(res, 401, { error: 'Identifiant ou mot de passe incorrect' }); }
     if (mfaOn(u) || mfaRequired(u)) return send(res, 200, { mfa: mfaOn(u) ? 'code' : 'setup', ticket: mfaTicket(u) });
-    fails.delete(ip(req)); audit(req, u, 'connexion'); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u);
+    fails.delete(ip(req)); audit(req, u, 'connexion'); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u, null, req);
   }
   /* 2e étape de connexion : code de l'application d'authentification (ou code de secours) */
   mm0b: if (p === '/api/login/mfa' || p === '/api/login/mfa/setup') {
@@ -537,11 +626,38 @@ async function handle(req, res) {
     MFA_T.delete(k); fails.delete(ip(req));
     if (how === 'activation') audit(req, u, 'mfa.activation', 'À la connexion (exigée par l\'administrateur)');
     audit(req, u, 'connexion', how === 'secours' ? `avec un code de secours (${u.mfa.codes.length} restant(s))` : 'double authentification');
-    STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u, codes ? { codes } : how === 'secours' ? { codesLeft: u.mfa.codes.length } : null);
+    STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats(); return login(res, u, codes ? { codes } : how === 'secours' ? { codesLeft: u.mfa.codes.length } : null, req, 'mfa');
   }
   if (p === '/api/logout' && m === 'POST') {
-    if (me) audit(req, me, 'deconnexion'); const t = parseCookies(req.headers.cookie).isomesh_sid; if (t) { delete sessions[sha(t)]; saveSessions(); }
+    if (me) audit(req, me, 'deconnexion'); const cur = sessKeyOf(req); dropSessions((x, k) => k === cur);
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
+  }
+  /* Connexion par clé d'accès : 1) défi à usage unique, 2) signature de l'appareil vérifiée avec la clé publique enregistrée.
+     La clé d'accès vaut à elle seule deux facteurs (l'appareil + l'empreinte, le visage ou le code PIN) : pas de code à 6 chiffres en plus. */
+  if (p === '/api/login/passkey/start' && m === 'POST') {
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    return send(res, 200, { challenge: pkChallenge('auth'), timeout: 120000 });
+  }
+  if (p === '/api/login/passkey' && m === 'POST') {
+    if (tooMany(ip(req))) return send(res, 429, { error: 'Trop de tentatives, réessayez dans 10 minutes' });
+    const bad = (why) => { failed(ip(req)); audit(req, null, 'connexion.echec', 'Clé d\'accès : ' + why); STATS.fail++; STATS.lastFail = Date.now(); writeStats(); return send(res, 401, { error: 'Clé d\'accès refusée' }); };
+    let cd, ad, adRaw, sig;
+    try {
+      cd = clientData(req, body.clientDataJSON, 'webauthn.get');
+      adRaw = Buffer.from(String(body.authenticatorData || ''), 'base64url'); ad = parseAuthData(adRaw);
+      sig = Buffer.from(String(body.signature || ''), 'base64url'); if (!sig.length || sig.length > 1024) throw new Error('Signature invalide');
+    } catch (e) { return bad(e.message); }
+    if (!takeChallenge(cd.c.challenge, 'auth')) return bad('défi inconnu ou expiré');
+    const kid = String(body.id || ''), u = users.find(x => (x.passkeys || []).some(k => k.id === kid)), k = u && u.passkeys.find(x => x.id === kid);
+    if (!k) return bad('clé inconnue');
+    if (!crypto.timingSafeEqual(ad.rpIdHash, crypto.createHash('sha256').update(cd.rpId).digest())) return bad('adresse du site différente');
+    if (!(ad.flags & PK_UP) || !(ad.flags & PK_UV)) return bad('présence ou vérification de l\'utilisateur absente');
+    if (!pkVerify(k, adRaw, cd.raw, sig)) return bad('signature incorrecte');
+    /* compteur de signatures : s'il recule, la clé a peut-être été copiée */
+    if ((ad.count || k.count) && ad.count <= (k.count || 0)) { audit(req, u, 'passkey.clone', k.name); return bad('compteur de signatures incohérent'); }
+    k.count = ad.count; k.last = Date.now(); saveUsers(); fails.delete(ip(req));
+    audit(req, u, 'connexion', `avec une clé d'accès (« ${k.name} »)`); STATS.ok++; STATS.lastLogin = { ts: Date.now(), name: u.name }; writeStats();
+    return login(res, u, null, req, 'passkey');
   }
   if (!me) return send(res, 401, { error: 'Non connecté' });
   if (mfaRequired(me) && !mfaOn(me) && !(p === '/api/me' || p.startsWith('/api/me/mfa')))
@@ -561,7 +677,7 @@ async function handle(req, res) {
       if (tooMany(ip(req))) return pwErr(429);
       const c = totpCheck(pd.secret, body.code, 0); if (c == null) { failed(ip(req)); return send(res, 400, { error: 'Code incorrect : vérifiez l\'heure de votre téléphone et réessayez' }); }
       const codes = mfaEnable(me, pd.secret, c); audit(req, me, 'mfa.activation', 'Depuis « Mon compte »');
-      const cur = sha(parseCookies(req.headers.cookie).isomesh_sid || ''); for (const k in sessions) if (sessions[k].uid === me.id && k !== cur) delete sessions[k]; saveSessions();
+      const cur = sessKeyOf(req); dropSessions((x, k) => x.uid === me.id && k !== cur);
       return send(res, 200, { codes });
     }
     if (p === '/api/me/mfa/disable' && m === 'POST') {
@@ -574,6 +690,57 @@ async function handle(req, res) {
       if (!mfaOn(me)) return send(res, 400, { error: 'Double authentification inactive' });
       const e = pwOk(); if (e) return pwErr(e);
       const codes = newRecovery(me); saveUsers(); audit(req, me, 'mfa.codes', 'Nouveaux codes de secours'); return send(res, 200, { codes });
+    }
+  }
+  /* clés d'accès de son propre compte : ajout et suppression demandent le mot de passe */
+  if (p.startsWith('/api/me/passkeys')) {
+    const pwOk = () => { if (tooMany(ip(req))) return 429; if (!checkPw(me, body.password)) { failed(ip(req)); return 403; } return 0; };
+    const pwErr = c => send(res, c, { error: c === 429 ? 'Trop de tentatives, réessayez dans 10 minutes' : 'Mot de passe incorrect' });
+    if (p === '/api/me/passkeys' && m === 'GET') return send(res, 200, pkList(me));
+    if (p === '/api/me/passkeys/start' && m === 'POST') {
+      if ((me.passkeys || []).length >= 10) return send(res, 400, { error: '10 clés d\'accès au maximum : supprimez-en une d\'abord' });
+      const e = pwOk(); if (e) return pwErr(e);
+      return send(res, 200, { challenge: pkChallenge('reg', me.id), rp: { name: 'Isomesh' }, user: { id: Buffer.from(me.id).toString('base64url'), name: me.username, displayName: me.name },
+        pubKeyCredParams: PK_ALGS, timeout: 120000, attestation: 'none', authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+        exclude: (me.passkeys || []).map(k => k.id) });
+    }
+    if (p === '/api/me/passkeys/finish' && m === 'POST') {
+      let cd, ad, key;
+      try {
+        cd = clientData(req, body.clientDataJSON, 'webauthn.create');
+        if (!takeChallenge(cd.c.challenge, 'reg', me.id)) throw new Error('Enregistrement expiré : recommencez');
+        const att = cborDecode(Buffer.from(String(body.attestationObject || ''), 'base64url')).v;
+        if (!(att instanceof Map) || !Buffer.isBuffer(att.get('authData'))) throw new Error('Réponse de l\'appareil invalide');
+        ad = parseAuthData(att.get('authData'));
+        if (!crypto.timingSafeEqual(ad.rpIdHash, crypto.createHash('sha256').update(cd.rpId).digest())) throw new Error('Adresse du site différente');
+        if (!(ad.flags & PK_UP) || !(ad.flags & PK_UV) || !ad.credId) throw new Error('L\'appareil n\'a pas vérifié votre identité (empreinte, visage ou code PIN)');
+        key = coseToKey(ad.cose);
+      } catch (e) { return send(res, 400, { error: e.message }); }
+      const id = ad.credId.toString('base64url');
+      if (users.some(u => (u.passkeys || []).some(k => k.id === id))) return send(res, 409, { error: 'Cette clé d\'accès est déjà enregistrée' });
+      const name = cleanName(body.name) || 'Clé d\'accès';
+      (me.passkeys ||= []).push({ id, name, alg: key.alg, jwk: key.jwk, count: ad.count, created: Date.now(), last: null }); saveUsers();
+      audit(req, me, 'passkey.ajout', name); return send(res, 201, pkList(me));
+    }
+    if (p === '/api/me/passkeys/delete' && m === 'POST') {
+      const k = (me.passkeys || []).find(x => x.id === String(body.id || '')); if (!k) return send(res, 404, { error: 'Clé d\'accès introuvable' });
+      const e = pwOk(); if (e) return pwErr(e);
+      me.passkeys = me.passkeys.filter(x => x !== k); if (!me.passkeys.length) delete me.passkeys; saveUsers();
+      audit(req, me, 'passkey.suppression', k.name); return send(res, 200, pkList(me));
+    }
+  }
+  /* appareils connectés : ses propres sessions, déconnexion à distance */
+  if (p.startsWith('/api/me/sessions')) {
+    const cur = sessKeyOf(req), mine = () => Object.entries(sessions).filter(([, s]) => s.uid === me.id && s.exp >= Date.now());
+    for (const [, s] of mine()) if (!s.id) { s.id = uid(6); saveSessions(); }
+    if (p === '/api/me/sessions' && m === 'GET')
+      return send(res, 200, mine().map(([k, s]) => ({ id: s.id, current: k === cur, created: s.created || null, seen: s.seen || null, ip: s.ip || '', ua: s.ua || '', how: s.how || '' })).sort((a, b) => b.current - a.current || (b.seen || 0) - (a.seen || 0)));
+    if (p === '/api/me/sessions/others' && m === 'POST') { const n = dropSessions((s, k) => s.uid === me.id && k !== cur); audit(req, me, 'session.revocation', `${n} autre(s) appareil(s)`); return send(res, 200, { closed: n }); }
+    const sm = p.match(/^\/api\/me\/sessions\/([\w-]{4,20})$/);
+    if (sm && m === 'DELETE') {
+      const e = mine().find(([, s]) => s.id === sm[1]); if (!e) return send(res, 404, { error: 'Session introuvable' });
+      if (e[0] === cur) return send(res, 400, { error: 'C\'est la session en cours : utilisez « Se déconnecter »' });
+      dropSessions((s, k) => k === e[0]); audit(req, me, 'session.revocation', e[1].ip || ''); return send(res, 200, { ok: true });
     }
   }
   /* réglages du serveur (administrateurs) */
@@ -595,7 +762,7 @@ async function handle(req, res) {
     if (!checkPw(me, body.old)) return send(res, 403, { error: 'Mot de passe actuel incorrect' });
     if (!validPw(body.password)) return send(res, 400, { error: 'Nouveau mot de passe trop court (12 caractères minimum)' });
     Object.assign(me, hashPw(body.password)); saveUsers(); audit(req, me, 'motdepasse', 'Changé par l\'utilisateur');
-    const cur = sha(parseCookies(req.headers.cookie).isomesh_sid || ''); for (const k in sessions) if (sessions[k].uid === me.id && k !== cur) delete sessions[k]; saveSessions();
+    const cur = sessKeyOf(req); dropSessions((x, k) => x.uid === me.id && k !== cur);
     return send(res, 200, { ok: true });
   }
   if (p === '/api/me' && m === 'PATCH') {
@@ -618,12 +785,12 @@ async function handle(req, res) {
       if (u.id === me.id) return send(res, 400, { error: 'Vous ne pouvez pas supprimer votre propre compte' });
       if (accRole(u) === 'admin' && admins().length <= 1) return send(res, 400, { error: 'Impossible de supprimer le dernier administrateur' });
       users = users.filter(x => x !== u); saveUsers(); audit(req, me, 'compte.suppression', u.username);
-      for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions();
+      dropSessions(x => x.uid === u.id);
       for (const room of loaded.values()) for (const c of room.clients.values()) if (c.user.id === u.id) c.ws.close();
       return send(res, 200, { ok: true });
     }
     if (m === 'PATCH') {
-      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions(); }
+      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); dropSessions(x => x.uid === u.id); }
       if (body.name) u.name = String(body.name).slice(0, 60);
       if (body.role !== undefined) {
         if (!ACC_ROLES.includes(body.role)) return send(res, 400, { error: 'Rôle invalide' });
@@ -631,7 +798,7 @@ async function handle(req, res) {
         u.role = body.role; delete u.admin;
       }
       if (body.shareFolders !== undefined) { if (typeof body.shareFolders !== 'boolean') return send(res, 400, { error: 'Valeur invalide' }); if (body.shareFolders) u.shareFolders = true; else delete u.shareFolders; }
-      if (body.mfaReset === true) { if (u.id === me.id) return send(res, 400, { error: 'Pour votre propre compte, passez par « Mon compte »' }); delete u.mfa; delete u.mfaPending; for (const k in sessions) if (sessions[k].uid === u.id) delete sessions[k]; saveSessions(); }
+      if (body.mfaReset === true) { if (u.id === me.id) return send(res, 400, { error: 'Pour votre propre compte, passez par « Mon compte »' }); delete u.mfa; delete u.mfaPending; delete u.passkeys; dropSessions(x => x.uid === u.id); }
       saveUsers(); refreshRights(); audit(req, me, 'compte.modification', `${u.username}${body.password !== undefined ? ' · nouveau mot de passe' : ''}${body.role !== undefined ? ' · rôle ' + body.role : ''}${body.shareFolders !== undefined ? ' · partage des dossiers ' + (body.shareFolders ? 'autorisé' : 'retiré') : ''}${body.mfaReset === true ? ' · double authentification réinitialisée' : ''}`); return send(res, 200, publicUser(u));
     }
   }
@@ -908,7 +1075,14 @@ async function handle(req, res) {
   if (mm && validId(mm[1])) {
     const id = mm[1], meta = getMeta(id); if (!meta) return send(res, 404, { error: 'Schéma introuvable' });
     const right = rightOn(me, meta); if (rank(right) < 1) return send(res, 404, { error: 'Schéma introuvable' });
-    if (m === 'GET' && !mm[2]) return send(res, 200, verIndex(id).map(v => ({ t: v.t, name: v.name, by: (users.find(u => u.id === v.by) || {}).name || '' })));
+    const nameOf = x => (users.find(u => u.id === x) || {}).name || '';
+    if (m === 'GET' && !mm[2]) {
+      /* eds : comptes qui ont modifié le schéma entre la version précédente et celle-ci (pour « Comparer ») */
+      const list = verIndex(id).map(v => ({ t: v.t, name: v.name, by: nameOf(v.by), eds: (v.eds || (v.by ? [v.by] : [])).map(nameOf).filter(Boolean) }));
+      if (url.searchParams.get('live') !== '1') return send(res, 200, list);
+      const room = loaded.get(id), eds = room && room.eds && room.eds.size ? [...room.eds] : (meta.updatedBy && (!list.length || (meta.updated || 0) > list[0].t) ? [meta.updatedBy] : []);
+      return send(res, 200, { list, live: { eds: eds.map(nameOf).filter(Boolean), updated: meta.updated || null } });
+    }
     if (m === 'GET') { const f = path.join(verDir(id), (+mm[2]) + '.json'); return fs.existsSync(f) ? send(res, 200, readJSON(f, null)) : send(res, 404, { error: 'Version introuvable' }); }
     if (m === 'DELETE') {
       if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
@@ -961,9 +1135,20 @@ function writeStats(now) {
   if (now) go(); else statsT = setTimeout(go, 1000);
 }
 
-function login(res, u, extra) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  sessions[sha(token)] = { uid: u.id, exp: Date.now() + SESSION_DAYS * 864e5 };
+/* Connexion réussie : session (avec l'appareil et l'adresse, pour « Appareils connectés »), et alerte si l'adresse IP
+   n'a jamais servi pour ce compte. On ne garde que l'empreinte des 30 dernières adresses connues. */
+function login(res, u, extra, req, how) {
+  const token = crypto.randomBytes(32).toString('base64url'), n = Date.now(), a = req ? ip(req) : '';
+  sessions[sha(token)] = { uid: u.id, exp: n + SESSION_DAYS * 864e5, id: uid(6), created: n, seen: n, ip: a, ua: req ? String(req.headers['user-agent'] || '').slice(0, UA_MAX) : '', how: how || 'motdepasse' };
+  if (req && a) {
+    const h = sha('ip:' + a), known = Array.isArray(u.ips) ? u.ips : [];
+    if (known.length && !known.includes(h)) {
+      audit(req, u, 'connexion.nouvelle-ip', a);
+      const nt = { id: uid(6), t: n, type: 'login', diag: null, title: '', by: u.name, text: a, ua: String(req.headers['user-agent'] || '').slice(0, UA_MAX), read: false };
+      (NOTIFS[u.id] ||= []).unshift(nt); NOTIFS[u.id].length = Math.min(NOTIFS[u.id].length, 100); saveNotifs(); pushTo(u.id, { t: 'notif', n: nt });
+    }
+    u.ips = [h, ...known.filter(x => x !== h)].slice(0, 30); saveUsers();
+  }
   for (const k in sessions) if (sessions[k].exp < Date.now()) delete sessions[k];
   saveSessions();
   send(res, 200, { ...publicUser(u), ...(extra || {}) }, { 'Set-Cookie': cookie(token, SESSION_DAYS * 86400) });
@@ -1034,7 +1219,7 @@ function onUpgrade(req, sock) {
   const acc = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`);
   const ws = new WS(sock), cid = uid(6);
-  const client = { cid, ws, user, right, cur: null, sel: [], page: null, drag: null };
+  const client = { cid, ws, user, right, cur: null, sel: [], page: null, drag: null, sk: sessKeyOf(req) };
   const peerInfo = c => ({ cid: c.cid, uid: c.user.id, name: c.user.name, color: c.user.color, cur: c.cur, sel: c.sel, page: c.page, view: c.view, drag: c.drag || null });
   const others = (msg) => { const s = JSON.stringify(msg); for (const c of room.clients.values()) if (c !== client) c.ws.send(s); };
   room.clients.set(cid, client); writeStats();
@@ -1042,7 +1227,7 @@ function onUpgrade(req, sock) {
   others({ t: 'join', peer: peerInfo(client) });
   ws.on('message', raw => {
     let msg; try { msg = JSON.parse(raw); } catch { return; }
-    if (!users.includes(user)) return ws.close();
+    if (!users.includes(user) || !sessions[client.sk]) return ws.close(); /* compte supprimé ou session fermée à distance */
     if (msg.t === 'ops' && Array.isArray(msg.ops)) {
       if (msg.ops.length > 5000) return ws.send(JSON.stringify({ t: 'denied', id: msg.id, msg: 'Modification trop volumineuse' }));
       // Lecture seule : seuls les commentaires sont autorisés (créer, répondre, résoudre, supprimer les siens)
@@ -1051,7 +1236,7 @@ function onUpgrade(req, sock) {
       const nev = notifEvents(room, msg.ops);
       applyOps(room.doc, msg.ops);
       room.seq++; room.meta.updated = Date.now(); room.meta.updatedBy = user.id; persist(room);
-      room.snapDirty = true;
+      room.snapDirty = true; (room.eds ||= new Set()).add(user.id); /* auteurs depuis la dernière version */
       if (room.lastSnap === undefined) { const i = verIndex(room.id); room.lastSnap = i.length ? i[0].t : 0; }
       if (Date.now() - room.lastSnap > SNAP_MS) snapshot(room, '', user);
       const s = JSON.stringify({ t: 'ops', from: cid, id: msg.id, ops: msg.ops, seq: room.seq, by: user.name });

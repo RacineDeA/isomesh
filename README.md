@@ -245,9 +245,11 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 - **Dossiers réservés** : un dossier d'équipe peut avoir ses propres membres (lecture, modification, gestion) ; lui, ses sous-dossiers et ses schémas sont invisibles des autres comptes, idéal pour gérer plusieurs parcs clients sur un même serveur
 - Édition simultanée : curseurs, sélections, avatars, mode « suivre », commentaires épinglés, notifications
 - Page d'accueil des projets : aperçus automatiques, recherche, filtres, favoris
-- Historique des versions : instantanés automatiques, versions nommées, aperçu et restauration
+- Historique des versions : instantanés automatiques, versions nommées, aperçu et restauration ; **« Comparer »** montre sur le schéma ce qui a changé depuis une version (ajouts en vert, modifications en orange, suppressions en rouge) et qui l'a fait
 - Liens de consultation sans compte (expiration, révocation, compteur de vues) et **intégration iframe**
 - **Double authentification** (code à 6 chiffres d'une application comme Google Authenticator) : facultative, ou exigée par l'administrateur pour les administrateurs ou pour tous
+- **Clés d'accès (passkeys)** : connexion sans mot de passe avec l'empreinte, le visage ou le code PIN de l'appareil (HTTPS ou localhost)
+- **Appareils connectés** dans « Mon compte » : chaque session avec son navigateur et son adresse, déconnexion à distance ; alerte quand le compte se connecte depuis une adresse inhabituelle
 - **Journal d'audit** pour les administrateurs : connexions, échecs, comptes, droits, liens, suppressions (export CSV)
 </details>
 
@@ -255,6 +257,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 <summary><b>Import / export</b></summary>
 
 - **Import** : JSON, CSV (inventaire), scan **Nmap**, texte « as code », modèles, icônes (fichier, lien, pack). Depuis l'accueil, un CSV ou un scan crée un schéma complet ; colonnes CSV en plus : `VLAN`, `Relié à`, `Liaison` (ethernet, fibre, wifi…)
+- **Comparer avec un nouveau scan** : un scan Nmap ou un CSV réimporté sur un schéma existant montre les nouveaux équipements, ceux qui ont changé (IP, nom, OS…) et ceux qui ont disparu ; chaque ligne s'accepte ou se refuse avant d'être appliquée, et tout s'annule avec ⌘Z
 - **Organisation** : arborescence jusqu'à 8 niveaux, panneau « Arborescence » à afficher ou masquer, dossiers et schémas déplaçables par glisser-déposer ; une branche peut passer de personnelle à équipe (et inversement) avec ses sous-dossiers, décision réservée aux administrateurs et aux membres qu'ils y autorisent (case « Partage des dossiers » dans l'administration des comptes) ; dossiers personnels (invisibles des collègues) et dossiers d'équipe (seul leur créateur ou un admin les modifie ; y ranger un schéma demande le droit de modification), corbeille de 30 jours
 - **Export** : PNG, SVG, PDF multipage, dossier technique HTML, Markdown, **Mermaid**, **draw.io**, CSV, JSON
 - Modèles prêts à l'emploi : home lab, lab Active Directory, 3-tiers, SOC, multi-sites VPN, cloud & Kubernetes
@@ -312,6 +315,8 @@ Isomesh est pensé pour être exposé sur Internet par une petite équipe :
 - **double authentification** (TOTP, RFC 6238) avec 10 codes de secours à usage unique. Chacun l'active dans « Mon compte » ; l'administrateur choisit dans « Équipe et droits » si elle reste facultative ou devient obligatoire, et peut la réinitialiser pour un compte qui a perdu son téléphone ;
 - protection CSRF, limitation des tentatives, temps de réponse constant (pas d'énumération des comptes) ;
 - import d'icônes par lien protégé contre le SSRF (adresses internes refusées, taille et format vérifiés) ;
+- **clés d'accès** (WebAuthn) vérifiées par le serveur sans dépendance : défi à usage unique, origine et site contrôlés, compteur de signatures ;
+- **appareils connectés** : déconnexion à distance (qui coupe aussi la collaboration en direct) et alerte en cas de connexion depuis une nouvelle adresse ;
 - **journal d'audit** consultable par les administrateurs.
 
 Le détail de l'audit et des corrections est dans [docs/SECURITE.md](docs/SECURITE.md). Une faille ? Signalez-la en privé via l’onglet « Security » du dépôt plutôt qu’en issue publique.

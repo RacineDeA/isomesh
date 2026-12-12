@@ -48,8 +48,11 @@ test.describe('navigateur en anglais', () => {
     const csv = await page.evaluate(async () => { let t = ''; const d = window.download; window.download = async (n, b) => { t = n + '\n' + await b.text(); }; exportCSV(); await new Promise(r => setTimeout(r, 200)); window.download = d; return t; });
     expect(csv).toMatch(/ - inventory\.csv\n/);
     expect(csv).toContain('Page,Name,Type,Subtitle,Hostname,IP,VLAN,OS,Role,Owner,Model,Status,Notes');
-    const r = await page.evaluate(() => { const p = S.doc.pages[S.cur]; const before = p.items.length;
-      importCSV('Name,Type,IP,Status\nedge-fw,Firewall,10.9.0.1,In service\nnas-01,Storage / NAS,10.9.0.5,Planned');
+    // page déjà remplie : l'import passe par la comparaison, validée dans le panneau (en anglais)
+    await page.evaluate(() => importCSV('Name,Type,IP,Status\nedge-fw,Firewall,10.9.0.1,In service\nnas-01,Storage / NAS,10.9.0.5,Planned', 'inventory.csv'));
+    await expect(page.locator('#cmpPanel')).toContainText('New devices');
+    await page.click('#cmpPanel [data-cmpok]');
+    const r = await page.evaluate(() => {
       const add = S.doc.pages[S.cur].items.filter(i => i.kind === 'node' && /edge-fw|nas-01/.test(i.label));
       return add.map(i => [i.label, i.icon, i.info.status]); });
     expect(r).toEqual(expect.arrayContaining([['edge-fw', 'firewall', 'ok'], ['nas-01', 'storage', 'plan']]));
