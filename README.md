@@ -28,6 +28,13 @@
 
 ---
 
+## 🆕 Nouveautés depuis la version 2.1
+
+- ⇄ **Comparer avec un nouveau scan** : réimportez un scan Nmap ou un inventaire CSV sur un schéma existant ; les nouveaux équipements, ceux qui ont changé (IP, nom, OS…) et ceux qui ont disparu s'affichent en couleur, à accepter ou refuser un par un ([mode d'emploi](#-garder-le-schéma-à-jour))
+- 🕓 **Comparer une version** : depuis l'historique, le schéma montre ce qui a changé depuis une version (vert, orange, rouge) et **qui l'a fait**
+- 🔑 **Clés d'accès (passkeys)** : connexion sans mot de passe avec l'empreinte, le visage ou le code PIN de l'appareil, insensible à l'hameçonnage
+- 💻 **Appareils connectés** : chaque session listée dans « Mon compte », déconnexion à distance, alerte quand le compte se connecte depuis une adresse inhabituelle
+
 ## 🆕 Nouveautés de la version 2.1
 
 - 👥 **Collaboration plus vivante** : quand quelqu'un déplace un élément, les autres le voient bouger pendant le glissement, et la fiche indique « … modifie cet élément »
@@ -163,7 +170,7 @@ Avec Docker derrière un reverse proxy (Traefik, Caddy, nginx) : définissez `CO
 | `ISOMESH_DATA` | `server/data` | Dossier des comptes, schémas, versions et du journal d'audit |
 | `PUBLIC_URL` | `http://localhost:PORT` | Adresse affichée dans le lien de première installation |
 | `COOKIE_SECURE` | — | `1` derrière HTTPS : cookie `Secure` et en-tête HSTS |
-| `TRUST_PROXY` | — | `1` pour lire l'IP réelle dans `X-Forwarded-For` (anti-bruteforce, audit) |
+| `TRUST_PROXY` | — | `1` pour lire l'IP réelle dans `X-Forwarded-For` (anti-bruteforce, audit, alerte de nouvelle adresse) |
 | `OPEN_BROWSER` | — | `1` pour ouvrir le navigateur au démarrage |
 | `TLS_CERT` / `TLS_KEY` | — | HTTPS direct, sans reverse proxy |
 
@@ -305,6 +312,26 @@ Une ligne = un équipement. Seule une des trois premières colonnes d'identité 
 
 ---
 
+## ⇄ Garder le schéma à jour
+
+Un plan réseau vieillit dès qu'on le dessine. Isomesh le confronte au réseau réel, sans agent ni connexion automatique : il suffit d'un nouveau fichier.
+
+**Comparer avec un nouveau scan.** Dans un schéma, **Fichier › Importer › Comparer avec un nouveau scan**, puis choisissez un scan Nmap (`.xml`) ou un inventaire (`.csv`). Déposer le fichier sur une page déjà remplie fait la même chose. Un panneau liste les différences, et le schéma les montre en couleur :
+
+| | Ce que c'est | Si vous acceptez |
+|---|---|---|
+| 🟢 **Nouveau** | dans le fichier, pas sur le schéma | ajouté dans la zone de son sous-réseau et relié à son switch |
+| 🟠 **Changé** | IP, nom d'hôte, OS ou adresse MAC différents (pour un CSV : aussi VLAN, rôle, responsable, modèle, statut, nom) | la fiche est mise à jour, l'ancienne valeur est affichée barrée avant de valider |
+| 🔴 **Disparu** | sur le schéma, absent du fichier | marqué « Hors service », ou retiré du schéma avec ses liaisons (au choix) |
+
+- Un équipement est reconnu par son **adresse MAC**, sinon son **nom d'hôte**, sinon son **IP** (et son **nom** pour un CSV) : un serveur qui change d'adresse reste le même serveur.
+- Seuls les **sous-réseaux présents dans le fichier** sont comparés : un scan partiel ne fait pas disparaître le reste du schéma. Les équipements déjà « Hors service » ou « Planifié » ne sont pas signalés.
+- Chaque ligne se coche ou se décoche ; cliquer une ligne centre la vue sur l'équipement. **Appliquer** fait tout en une seule étape, annulable avec ⌘Z. **Nouvelle page** garde l'ancien comportement : un plan généré à côté.
+
+**Comparer une version.** **Fichier › Historique des versions › Comparer** : le schéma passe en lecture seule et montre ce qui a changé depuis cette version, ajouts en vert, modifications en orange, suppressions en fantôme rouge. Le panneau détaille chaque changement (par exemple `IP : 10.0.0.10 → 10.0.0.20`) et indique **qui** l'a fait. Créez une version nommée avant des travaux (« Avant migration ») pour comparer ensuite.
+
+---
+
 ## 🔐 Sécurité
 
 Isomesh est pensé pour être exposé sur Internet par une petite équipe :
@@ -318,6 +345,10 @@ Isomesh est pensé pour être exposé sur Internet par une petite équipe :
 - **clés d'accès** (WebAuthn) vérifiées par le serveur sans dépendance : défi à usage unique, origine et site contrôlés, compteur de signatures ;
 - **appareils connectés** : déconnexion à distance (qui coupe aussi la collaboration en direct) et alerte en cas de connexion depuis une nouvelle adresse ;
 - **journal d'audit** consultable par les administrateurs.
+
+**Clés d'accès et appareils connectés.** Chacun ajoute ses clés d'accès dans **Mon compte › Clés d'accès** (Touch ID, Windows Hello, téléphone, clé de sécurité) ; l'écran de connexion propose alors « Se connecter avec une clé d'accès ». Les navigateurs l'exigent : le site doit être en **HTTPS** (ou ouvert sur `localhost`). Une clé d'accès vaut à elle seule deux facteurs, aucun code à 6 chiffres n'est demandé en plus. **Mon compte › Appareils connectés** liste les sessions ouvertes (navigateur, adresse, dernière activité) et permet d'en fermer une ou toutes les autres. Derrière un reverse proxy, réglez `TRUST_PROXY=1` : sans lui, toutes les connexions semblent venir du proxy et l'alerte de nouvelle adresse ne peut pas fonctionner.
+
+**Pas d'API publique, par choix.** Les routes `/api/…` et le WebSocket ne servent qu'à l'application elle-même (session, anti-CSRF, droits vérifiés à chaque appel). Il n'y a ni jeton d'accès, ni webhook entrant, ni point d'entrée destiné à d'autres programmes : les échanges avec d'autres outils passent par des fichiers (import et export), ce qui garde la surface d'attaque minimale.
 
 Le détail de l'audit et des corrections est dans [docs/SECURITE.md](docs/SECURITE.md). Une faille ? Signalez-la en privé via l’onglet « Security » du dépôt plutôt qu’en issue publique.
 

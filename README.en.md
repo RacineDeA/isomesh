@@ -30,6 +30,13 @@
 
 ---
 
+## 🆕 What's new since 2.1
+
+- ⇄ **Compare with a new scan**: re-import an Nmap scan or a CSV inventory onto an existing diagram; the new devices, the ones that changed (IP, name, OS…) and the ones that disappeared are shown in colour, to accept or reject one by one ([how it works](#-keeping-the-diagram-up-to-date))
+- 🕓 **Compare a version**: from the history, the diagram shows what changed since a version (green, orange, red) and **who did it**
+- 🔑 **Passkeys**: password-free sign-in with the device's fingerprint, face or PIN, immune to phishing
+- 💻 **Signed-in devices**: every session listed in "My account", remote sign-out, an alert when the account signs in from an unusual address
+
 ## 🆕 What's new in 2.1
 
 - 👥 **Livelier collaboration**: when someone moves an element, everyone else sees it move during the drag, and its sheet says "… is editing this element"
@@ -165,7 +172,7 @@ With Docker behind a reverse proxy (Traefik, Caddy, nginx): set `COOKIE_SECURE=1
 | `ISOMESH_DATA` | `server/data` | Folder for accounts, diagrams, versions and the audit log |
 | `PUBLIC_URL` | `http://localhost:PORT` | Address shown in the first-install link |
 | `COOKIE_SECURE` | — | `1` behind HTTPS: `Secure` cookie and HSTS header |
-| `TRUST_PROXY` | — | `1` to read the real IP from `X-Forwarded-For` (anti-bruteforce, audit) |
+| `TRUST_PROXY` | — | `1` to read the real IP from `X-Forwarded-For` (anti-bruteforce, audit, new-address alert) |
 | `OPEN_BROWSER` | — | `1` to open the browser at startup |
 | `TLS_CERT` / `TLS_KEY` | — | Direct HTTPS, without a reverse proxy |
 
@@ -307,6 +314,26 @@ One row = one device. Only one of the first three identity columns is **required
 
 ---
 
+## ⇄ Keeping the diagram up to date
+
+A network plan starts ageing the moment it is drawn. Isomesh checks it against the real network with no agent and no automatic connection: all it takes is a new file.
+
+**Compare with a new scan.** In a diagram, **File › Import › Compare with a new scan**, then pick an Nmap scan (`.xml`) or an inventory (`.csv`). Dropping the file onto a page that already has devices does the same. A panel lists the differences and the diagram shows them in colour:
+
+| | What it is | If you accept |
+|---|---|---|
+| 🟢 **New** | in the file, not on the diagram | added to its subnet's zone and linked to its switch |
+| 🟠 **Changed** | different IP, hostname, OS or MAC address (for a CSV: also VLAN, role, owner, model, status, name) | the sheet is updated; the old value is shown struck through before you apply |
+| 🔴 **Missing** | on the diagram, absent from the file | marked "Out of service", or removed from the diagram with its links (your choice) |
+
+- A device is recognised by its **MAC address**, otherwise its **hostname**, otherwise its **IP** (and its **name** for a CSV): a server that changes address is still the same server.
+- Only the **subnets present in the file** are compared: a partial scan does not make the rest of the diagram disappear. Devices already "Out of service" or "Planned" are not reported.
+- Each line can be ticked or unticked; clicking a line centres the view on the device. **Apply** does everything in one step that ⌘Z undoes. **New page** keeps the previous behaviour: a plan generated alongside.
+
+**Compare a version.** **File › Version history › Compare**: the diagram switches to read-only and shows what changed since that version, additions in green, changes in orange, removals as red ghosts. The panel details each change (for example `IP: 10.0.0.10 → 10.0.0.20`) and says **who** made it. Create a named version before any work ("Before migration") to compare afterwards.
+
+---
+
 ## 🔐 Security
 
 Isomesh is designed to be exposed on the Internet by a small team:
@@ -320,6 +347,10 @@ Isomesh is designed to be exposed on the Internet by a small team:
 - **passkeys** (WebAuthn) verified by the server with no dependency: single-use challenge, origin and site checked, signature counter;
 - **signed-in devices**: remote sign-out (which also cuts live collaboration) and an alert on sign-in from a new address;
 - **audit log** available to administrators.
+
+**Passkeys and signed-in devices.** Everyone adds their passkeys in **My account › Passkeys** (Touch ID, Windows Hello, phone, security key); the sign-in screen then offers "Sign in with a passkey". Browsers require it: the site must be served over **HTTPS** (or opened on `localhost`). A passkey counts as two factors on its own, so no 6-digit code is asked on top. **My account › Signed-in devices** lists the open sessions (browser, address, last activity) and lets you close one or all the others. Behind a reverse proxy, set `TRUST_PROXY=1`: without it, every sign-in seems to come from the proxy and the new-address alert cannot work.
+
+**No public API, by design.** The `/api/…` routes and the WebSocket only serve the application itself (session, anti-CSRF, permissions checked on every call). There is no access token, no incoming webhook and no entry point for other programs: exchanges with other tools go through files (import and export), which keeps the attack surface minimal.
 
 The details of the audit and fixes are in [docs/SECURITE.md](docs/SECURITE.md) (in French). Found a vulnerability? Report it privately through the repository's "Security" tab rather than in a public issue.
 
