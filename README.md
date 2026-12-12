@@ -92,7 +92,7 @@ Déjà installé ? Voir [Mettre à jour](#-mettre-à-jour) : vos comptes et vos 
 
 Choisissez **une** méthode. Toutes affichent un lien de première installation qui crée votre compte administrateur en un clic.
 
-<p align="center"><img src="docs/gifs/installation.gif" alt="docker compose up puis lien de première installation" width="78%"></p>
+<p align="center"><img src="docs/gifs/installation.gif" alt="Vérification de la signature de l'image (cosign, empreinte SHA-256), docker run puis lien de première installation" width="78%"></p>
 
 ### 🐳 Docker <sub>(recommandé, toutes plateformes)</sub>
 

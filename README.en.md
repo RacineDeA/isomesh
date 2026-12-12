@@ -94,7 +94,7 @@ Already installed? See [Updating](#-updating): your accounts and diagrams are ke
 
 Pick **one** method. They all print a first-install link that creates your administrator account in one click.
 
-<p align="center"><img src="docs/gifs/installation.gif" alt="docker compose up then the first-install link" width="78%"></p>
+<p align="center"><img src="docs/gifs/installation.gif" alt="Verifying the image signature (cosign, SHA-256 digest), docker run, then the first-install link" width="78%"></p>
 
 ### 🐳 Docker <sub>(recommended, all platforms)</sub>
 

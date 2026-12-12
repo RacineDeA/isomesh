@@ -14,3 +14,4 @@ guide/
 # Résultats des tests de bout en bout (rapports, captures, traces)
 test-results/
 playwright-report/
+_site/

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isomesh — schémas d'infrastructure isométriques, collaboratifs et auto-hébergés</title>
+<meta name="description" content="Dessinez votre infrastructure IT en 3D isométrique, à plusieurs et en temps réel : fiches techniques, plan IP, matrice des flux, comparaison avec un scan, analyse de pannes, runbook. Open source, auto-hébergé, zéro dépendance.">
+<meta property="og:title" content="Isomesh — votre infra en 3D isométrique">
+<meta property="og:description" content="Schémas d'infrastructure isométriques, collaboratifs et auto-hébergés. Essayez la démo dans votre navigateur.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://racinedea.github.io/isomesh/">
+<meta property="og:image" content="https://racinedea.github.io/isomesh/img/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E1420">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+:root{--nuit:#0E1420;--ardoise:#151C29;--ardoise2:#1B2433;--ligne:#263042;--texte:#E2E8F0;--doux:#94A3B8;--indigo:#4F6EF7;--indigo3:#8CA0FF;--indigo8:#2A3FBF;--cyan:#22D3EE;--ambre:#F59E0B}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--nuit);color:var(--texte);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--indigo3)}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1140px;margin:0 auto;padding:0 28px}
+/* fond : halos et grille isométrique */
+.bg{position:absolute;inset:0 0 auto 0;height:980px;pointer-events:none;z-index:-1;
+  background:radial-gradient(55% 45% at 50% 18%,rgba(79,110,247,.28),transparent 70%),radial-gradient(35% 35% at 88% 40%,rgba(34,211,238,.10),transparent 70%)}
+.bg:before{content:"";position:absolute;inset:0;opacity:.55;
+  background:repeating-linear-gradient(30deg,transparent 0 38px,rgba(124,147,255,.07) 38px 39px),repeating-linear-gradient(150deg,transparent 0 38px,rgba(124,147,255,.07) 38px 39px);
+  -webkit-mask:radial-gradient(60% 60% at 50% 25%,#000,transparent);mask:radial-gradient(60% 60% at 50% 25%,#000,transparent)}
+/* navigation */
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(14,20,32,.72);border-bottom:1px solid rgba(38,48,66,.7)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-size:20px;letter-spacing:-.3px}
+.brand svg{width:30px;height:30px}.brand b{font-weight:800}.brand span{font-weight:300}
+nav .links{display:flex;gap:22px;margin-left:auto;align-items:center}
+nav .links a{color:var(--doux);text-decoration:none;font-size:14.5px}
+nav .links a:hover{color:var(--texte)}
+.lang{background:none;border:1px solid var(--ligne);color:var(--doux);border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.lang:hover{color:var(--texte);border-color:var(--indigo3)}
+/* boutons */
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 22px;border-radius:12px;font-weight:650;font-size:15.5px;text-decoration:none;transition:transform .15s,box-shadow .15s,background .15s;border:1px solid transparent}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:linear-gradient(135deg,var(--indigo),#3D5AF0);color:#fff;box-shadow:0 8px 28px rgba(79,110,247,.38)}
+.btn.p:hover{box-shadow:0 12px 34px rgba(79,110,247,.5)}
+.btn.s{background:rgba(21,28,41,.8);color:var(--texte);border-color:var(--ligne)}
+.btn.s:hover{border-color:var(--indigo3)}
+.btn.sm{padding:8px 15px;font-size:14px;border-radius:10px}
+.btn svg{width:18px;height:18px}
+/* hero */
+.hero{text-align:center;padding:84px 0 40px}
+.pill{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--doux);border:1px solid var(--ligne);background:rgba(21,28,41,.7);padding:6px 14px;border-radius:99px;margin-bottom:26px}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+h1{font-size:clamp(36px,6vw,64px);line-height:1.05;letter-spacing:-2px;margin:0 auto 22px;max-width:900px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--indigo3),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(17px,2vw,20px);color:var(--doux);max-width:720px;margin:0 auto 34px}
+.ctas{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.note{font-size:13.5px;color:var(--doux);margin-top:16px}
+.shot{margin:56px auto 0;max-width:1060px;border-radius:18px;padding:8px;background:linear-gradient(160deg,rgba(140,160,255,.35),rgba(38,48,66,.4) 40%,rgba(34,211,238,.25));box-shadow:0 40px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
+.shot img{border-radius:12px;width:100%;background:var(--ardoise)}
+/* chiffres */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:64px 0 0}
+.stat{text-align:center;padding:18px;border:1px solid var(--ligne);border-radius:14px;background:rgba(21,28,41,.6)}
+.stat b{display:block;font-size:30px;letter-spacing:-1px;color:#fff}
+.stat span{font-size:13.5px;color:var(--doux)}
+/* sections */
+section{padding:96px 0 0}
+.kicker{font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--indigo3);font-weight:700;margin:0 0 10px}
+h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-1px;line-height:1.15;margin:0 0 14px}
+.lead{color:var(--doux);max-width:680px;margin:0 0 40px;font-size:17px}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+/* grille de fonctionnalités */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--ardoise);border:1px solid var(--ligne);border-radius:16px;padding:24px;transition:border-color .2s,transform .2s}
+.card:hover{border-color:rgba(140,160,255,.45);transform:translateY(-2px)}
+.card .ic{font-size:24px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:rgba(79,110,247,.13);margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--doux);font-size:14.5px}
+/* vitrines */
+.show{display:grid;grid-template-columns:1fr 1.35fr;gap:56px;align-items:center;margin-top:88px}
+.show.rev{grid-template-columns:1.35fr 1fr}.show.rev .txt{order:2}
+.show h3{font-size:28px;letter-spacing:-.6px;margin:0 0 12px;line-height:1.2}
+.show p{color:var(--doux);margin:0 0 16px}
+.show ul{margin:0;padding:0;list-style:none}
+.show li{padding:5px 0 5px 26px;position:relative;color:var(--texte);font-size:15px}
+.show li:before{content:"";position:absolute;left:4px;top:13px;width:9px;height:9px;border-radius:2px;background:var(--cyan);transform:rotate(45deg)}
+.frame{border-radius:14px;overflow:hidden;border:1px solid var(--ligne);background:var(--ardoise);box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.frame img{width:100%}
+/* bandeau démo */
+.demo{margin-top:96px;border-radius:24px;padding:52px;display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:center;
+  background:radial-gradient(120% 160% at 0% 0%,#1d2a52 0%,var(--ardoise) 60%);border:1px solid var(--ligne);position:relative;overflow:hidden}
+.demo h2{margin-bottom:10px}
+.demo p{color:var(--doux);margin:0 0 24px}
+.demo ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.demo li{counter-increment:s;padding:10px 0 10px 44px;position:relative;font-size:15px;border-bottom:1px solid rgba(38,48,66,.8)}
+.demo li:last-child{border:0}
+.demo li:before{content:counter(s);position:absolute;left:0;top:9px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(34,211,238,.12);color:var(--cyan);font-weight:700;font-size:13.5px}
+.demo small{display:block;color:var(--doux);font-size:13px;margin-top:18px}
+.kbd{font:12.5px ui-monospace,Menlo,monospace;background:var(--ardoise2);border:1px solid var(--ligne);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+/* installation */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:-1px}
+.tab{background:none;border:1px solid transparent;border-bottom:0;color:var(--doux);padding:10px 18px;border-radius:10px 10px 0 0;font:inherit;font-size:14.5px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ardoise);border-color:var(--ligne);color:var(--texte)}
+.panel{background:var(--ardoise);border:1px solid var(--ligne);border-radius:0 14px 14px 14px;padding:22px}
+.panel[hidden]{display:none}
+.code{position:relative;background:#0A0F18;border:1px solid var(--ligne);border-radius:10px;padding:16px 18px;overflow-x:auto}
+.code pre{margin:0;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#CBD5E1;white-space:pre}
+.code .cp{position:absolute;top:10px;right:10px;background:var(--ardoise2);border:1px solid var(--ligne);color:var(--doux);border-radius:7px;font:inherit;font-size:12.5px;padding:4px 10px;cursor:pointer}
+.code .cp:hover{color:var(--texte)}
+.panel p{color:var(--doux);font-size:14.5px;margin:14px 0 0}
+/* nouveautés 2.2 */
+.pill{text-decoration:none}.pill:hover{border-color:var(--indigo3);color:var(--texte)}
+.pill b{color:#fff;font-weight:700}
+.news{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:56px}
+.news .card h3{font-size:16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.chip{font-size:13px;font-weight:650;padding:3px 11px;border-radius:99px;border:1px solid}
+.chip.add{color:#4ADE80;border-color:rgba(74,222,128,.4)}.chip.mod{color:#FBBF24;border-color:rgba(251,191,36,.4)}.chip.del{color:#F87171;border-color:rgba(248,113,113,.4)}
+/* sécurité */
+.sec{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sec div{padding:18px;border-radius:14px;border:1px solid var(--ligne);background:rgba(21,28,41,.6)}
+.sec b{display:block;font-size:15px;margin-bottom:4px}
+.sec span{font-size:13.5px;color:var(--doux)}
+/* appel final + pied */
+.final{text-align:center;padding:110px 0 40px}
+.final .lead{margin-left:auto;margin-right:auto}
+footer{border-top:1px solid var(--ligne);margin-top:60px;padding:30px 0 40px;color:var(--doux);font-size:13.5px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+footer nav,footer .f-links{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
+footer a{color:var(--doux);text-decoration:none}footer a:hover{color:var(--texte)}
+@media (max-width:900px){
+  .grid,.news{grid-template-columns:1fr 1fr}.stats,.sec{grid-template-columns:1fr 1fr}
+  .show,.show.rev,.demo{grid-template-columns:1fr;gap:28px}.show.rev .txt{order:0}
+  .demo{padding:32px}nav .links a:not(.btn){display:none}
+}
+@media (max-width:600px){.grid,.news,.stats,.sec{grid-template-columns:1fr}.hero{padding-top:56px}.wrap{padding:0 18px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.card{transition:none}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="Isomesh">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A5B4FF"/><stop offset="1" stop-color="#7C93FF"/></linearGradient><linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B7BFF"/><stop offset="1" stop-color="#3D5AF0"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F45C9"/><stop offset="1" stop-color="#22339E"/></linearGradient></defs><path d="M32 5 56 18.5 32 32 8 18.5Z" fill="url(#t)"/><path d="M8 22.5 30 35v24L8 46.5Z" fill="url(#l)"/><path d="M34 35 56 22.5v24L34 59Z" fill="url(#r)"/><path d="M21 18.5 32 12.3 43 18.5" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="18.5" r="3.2" fill="#fff" fill-opacity=".92"/><circle cx="43" cy="18.5" r="3.2" fill="#fff" fill-opacity=".92"/><circle cx="32" cy="12.3" r="3.6" fill="#22D3EE"/></svg>
+      <span><b>Iso</b><span>mesh</span></span>
+    </a>
+    <div class="links">
+      <a href="#nouveautes" data-en="What's new">Nouveautés</a>
+      <a href="#fonctions" data-en="Features">Fonctionnalités</a>
+      <a href="#demo" data-en="Demo">Démo</a>
+      <a href="#installer" data-en="Install">Installer</a>
+      <a href="https://github.com/RacineDeA/isomesh">GitHub</a>
+      <button class="lang" id="lang" type="button" aria-label="English">EN</button>
+      <a class="btn p sm" href="demo/" data-en="Try the demo">Tester la démo</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <a class="pill" href="#nouveautes"><i></i><span data-en="<b>New: version 2.2</b> · keep the diagram in step with the real network →"><b>Nouveau : version 2.2</b> · le schéma suit le réseau réel →</span></a>
+    <h1 data-en="Your infrastructure in <em>isometric 3D</em>, drawn together.">Votre infra en <em>3D isométrique</em>, dessinée à plusieurs.</h1>
+    <p class="sub" data-en="Network, servers, racks, cloud, Kubernetes: a diagram that looks good <i>and</i> does real work. Asset sheets, IP plan, failure analysis, runbook. One HTML file, a tiny Node.js server with no dependencies, and your data stays with you.">Réseau, serveurs, baies, cloud, Kubernetes : un schéma beau <i>et</i> utile. Fiches techniques, plan IP, analyse de pannes, runbook. Un seul fichier HTML, un petit serveur Node.js sans dépendance, et vos données restent chez vous.</p>
+    <div class="ctas">
+      <a class="btn p" href="demo/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-en="Try the demo now">Tester la démo maintenant</span></a>
+      <a class="btn s" href="https://github.com/RacineDeA/isomesh"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg><span data-en="Source code">Code source</span></a>
+    </div>
+    <p class="note" data-en="No sign-up, nothing to install: the demo runs entirely in your browser.">Sans inscription ni installation : la démo tourne entièrement dans votre navigateur.</p>
+    <div class="shot"><img src="gifs/hero.gif" width="880" height="523" alt="Accueil des projets, ouverture d'un schéma et navigation entre les pages" data-en-alt="Project home, opening a diagram and moving between pages"></div>
+    <div class="stats">
+      <div class="stat"><b>~70</b><span data-en="3D icons">icônes 3D</span></div>
+      <div class="stat"><b>0</b><span data-en="npm dependencies">dépendance npm</span></div>
+      <div class="stat"><b>30 s</b><span data-en="to install">pour l'installer</span></div>
+      <div class="stat"><b>2.2</b><span data-en="current version">version actuelle</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="nouveautes">
+  <div class="wrap">
+    <p class="kicker" data-en="New in 2.2">Nouveautés de la version 2.2</p>
+    <h2 data-en="A network map that doesn't go stale">Un plan réseau qui ne vieillit plus</h2>
+    <p class="lead" data-en="A diagram ages the moment it's drawn. Isomesh now checks it against the real network, with no agent and no automatic connection: a new file is all it takes.">Un schéma vieillit dès qu'on le dessine. Isomesh le confronte désormais au réseau réel, sans agent ni connexion automatique : il suffit d'un nouveau fichier.</p>
+
+    <div class="show">
+      <div class="txt">
+        <h3 data-en="Compare with a new scan">Comparer avec un nouveau scan</h3>
+        <p data-en="Re-import an Nmap scan or a CSV inventory onto an existing diagram. Differences show up in colour on the diagram, to accept or reject one by one.">Réimportez un scan Nmap ou un inventaire CSV sur un schéma existant. Les différences s'affichent en couleur sur le schéma, à accepter ou refuser une par une.</p>
+        <div class="chips"><span class="chip add" data-en="+ new">+ nouveaux</span><span class="chip mod" data-en="~ changed">~ changés</span><span class="chip del" data-en="− missing">− disparus</span></div>
+        <ul>
+          <li data-en="Recognised by MAC, then hostname, then IP: a server that moves stays the same server">Reconnu par l'adresse MAC, puis le nom d'hôte, puis l'IP : un serveur qui change d'adresse reste le même</li>
+          <li data-en="A partial scan never erases the rest of the diagram">Un scan partiel n'efface jamais le reste du schéma</li>
+          <li data-en="Paste a show cdp / lldp neighbors, an ARP or MAC table: neighbours and links are worked out, ports included">Collez un show cdp / lldp neighbors, une table ARP ou MAC : voisins et liaisons sont déduits, ports compris</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="img/scan-fr.jpg" data-en-src="img/scan-en.jpg" width="2160" height="1290" alt="Comparaison d'un schéma avec un nouveau scan Nmap : un nouvel équipement, une adresse IP changée, deux disparus" data-en-alt="Comparing a diagram with a new Nmap scan: one new device, one changed IP, two missing"></div>
+    </div>
+
+    <div class="show rev">
+      <div class="txt">
+        <h3 data-en="See what changed, and who did it">Voir ce qui a changé, et qui l'a fait</h3>
+        <p data-en="From the version history, Compare shows on the diagram everything that changed since a version: green for added, orange for changed, faded red for removed.">Depuis l'historique, « Comparer » montre sur le schéma tout ce qui a changé depuis une version : vert pour les ajouts, orange pour les modifications, rouge estompé pour les suppressions.</p>
+        <ul>
+          <li data-en="Each change detailed, old value struck through">Chaque changement détaillé, ancienne valeur barrée</li>
+          <li data-en="Read-only while comparing, one click to leave">Lecture seule pendant la comparaison, un clic pour en sortir</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="img/version-fr.jpg" data-en-src="img/version-en.jpg" width="2160" height="1290" alt="Comparaison avec une version précédente : ajouts en vert, modifications en orange" data-en-alt="Comparison with an earlier version: additions in green, changes in orange"></div>
+    </div>
+
+    <div class="show">
+      <div class="txt">
+        <h3 data-en="Flow matrix between zones">Matrice des flux entre zones</h3>
+        <p data-en="Who talks to whom, on which ports and why. Built from the ANSSI IT mapping guide: only listed and justified flows are allowed, everything else is denied.">Qui parle à qui, sur quels ports et pourquoi. Construite d'après le guide de cartographie du SI de l'ANSSI : seuls les flux listés et justifiés sont autorisés, tout le reste est interdit.</p>
+        <ul>
+          <li data-en="Flags flows without justification, open to every port, or in clear text (Telnet, FTP, HTTP…)">Signale les flux sans justification, ouverts sur tous les ports ou en clair (Telnet, FTP, HTTP…)</li>
+          <li data-en="Checked against the links actually drawn on the diagram">Confrontée aux liaisons réellement dessinées sur le schéma</li>
+          <li data-en="Draft from the diagram, CSV export">Brouillon depuis le schéma, export CSV</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="img/flux-fr.jpg" data-en-src="img/flux-en.jpg" width="2160" height="1290" alt="Matrice des flux entre les zones du schéma de démonstration" data-en-alt="Flow matrix between the zones of the demo diagram"></div>
+    </div>
+
+    <div class="news">
+      <div class="card"><div class="ic">🏢</div><h3 data-en="Enterprise sign-in (SSO)">Connexion d'entreprise (SSO)</h3><p data-en="OpenID Connect with Entra ID, Google Workspace, Keycloak, Authentik… Rights follow the groups; 12-hour sessions.">OpenID Connect avec Entra ID, Google Workspace, Keycloak, Authentik… Les droits suivent les groupes ; sessions de 12 heures.</p></div>
+      <div class="card"><div class="ic">🔑</div><h3 data-en="Passkeys">Clés d'accès (passkeys)</h3><p data-en="Sign in with the device's fingerprint, face or PIN. No password, phishing-resistant.">Connexion avec l'empreinte, le visage ou le code PIN de l'appareil. Sans mot de passe, insensible à l'hameçonnage.</p></div>
+      <div class="card"><div class="ic">💻</div><h3 data-en="Signed-in devices">Appareils connectés</h3><p data-en="Every session listed, remote sign-out, alert on sign-in from an unusual address.">Chaque session listée, déconnexion à distance, alerte en cas de connexion depuis une adresse inhabituelle.</p></div>
+      <div class="card"><div class="ic">💾</div><h3 data-en="Encrypted backups">Sauvegardes chiffrées</h3><p data-en="Scheduled, AES-256-GCM, verifiable, restorable in one click, even on a brand-new server.">Planifiées, en AES-256-GCM, vérifiables, restaurables en un clic, même sur un serveur neuf.</p></div>
+      <div class="card"><div class="ic">🔗</div><h3 data-en="Tamper-evident audit log">Journal d'audit infalsifiable</h3><p data-en="Each line is sealed with the previous one's fingerprint; one button checks the whole chain.">Chaque ligne est scellée avec l'empreinte de la précédente ; un bouton vérifie toute la chaîne.</p></div>
+      <div class="card"><div class="ic">🔏</div><h3 data-en="Signed distribution">Distribution signée</h3><p data-en="Docker image signed with cosign, with its SBOM and provenance; installers with signed SHA-256 sums.">Image Docker signée avec cosign, avec son SBOM et sa provenance ; installeurs avec empreintes SHA-256 signées.</p></div>
+      <div class="card"><div class="ic">🔌</div><h3 data-en="Device outputs import">Import de sorties d'équipements</h3><p data-en="CDP, LLDP, ARP and MAC tables pasted as-is: neighbours in a row behind the device, machines in front.">Tables CDP, LLDP, ARP et MAC collées telles quelles : voisins sur une rangée derrière l'équipement, machines devant.</p></div>
+      <div class="card"><div class="ic">🧪</div><h3 data-en="Imports tested with booby-trapped files">Imports testés avec des fichiers piégés</h3><p data-en="Thousands of damaged CSV, XML, JSON and device outputs thrown at the importers on every release.">Des milliers de CSV, XML, JSON et sorties d'équipements abîmés soumis aux imports à chaque version.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="fonctions">
+  <div class="wrap">
+    <p class="kicker" data-en="Features">Fonctionnalités</p>
+    <h2 data-en="Good-looking for the meeting, useful for the incident">Beau pour la réunion, utile pour l'incident</h2>
+    <p class="lead" data-en="Isomesh is not just a drawing: every element carries its technical data, and the diagram can answer real questions.">Isomesh n'est pas qu'un dessin : chaque élément porte ses données techniques, et le schéma sait répondre à de vraies questions.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🧊</div><h3 data-en="Isometric and alive">Isométrique et vivant</h3><p data-en="Around 70 3D icons, VLAN/DMZ zones, typed links (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) with animated packets.">Près de 70 icônes 3D, zones VLAN/DMZ, liaisons typées (fibre, Ethernet, Wi-Fi, VPN, 4G/5G) avec paquets animés.</p></div>
+      <div class="card"><div class="ic">👥</div><h3 data-en="Real-time collaboration">Collaboratif en temps réel</h3><p data-en="Named cursors, shared selections, follow mode, comments and notifications that say what changed.">Curseurs nommés, sélections partagées, mode « suivre », commentaires et notifications qui disent ce qui a changé.</p></div>
+      <div class="card"><div class="ic">🗺</div><h3 data-en="ISO or 2D view">Vue ISO ou 2D</h3><p data-en="Every page in isometric or flat (classic network map), with one click or the D key.">Chaque page en isométrique ou à plat (plan réseau classique), d'un clic ou avec la touche D.</p></div>
+      <div class="card"><div class="ic">🛰</div><h3 data-en="Generated from Nmap or CSV">Généré depuis Nmap ou CSV</h3><p data-en="Import an Nmap scan, a CSV inventory or switch outputs: zones, switches, gateways and links are worked out, then kept up to date.">Importez un scan Nmap, un inventaire CSV ou des sorties de switchs : zones, switchs, passerelles et liaisons sont déduits, puis tenus à jour.</p></div>
+      <div class="card"><div class="ic">🔎</div><h3 data-en="Network analysis">Analyse réseau</h3><p data-en="Single points of failure, outage simulation, path between two devices, automatic checks.">Points uniques de défaillance, simulation de pannes, chemin entre deux équipements, contrôles automatiques.</p></div>
+      <div class="card"><div class="ic">📇</div><h3 data-en="CMDB sheets and IP plan">Fiches CMDB et plan IP</h3><p data-en="Each device has its sheet; the addressing plan and conflicts are computed from the diagram.">Chaque équipement a sa fiche ; le plan d'adressage et les conflits sont calculés depuis le schéma.</p></div>
+      <div class="card"><div class="ic">🗄</div><h3 data-en="Racks and switch ports">Baies et ports de switchs</h3><p data-en="Rack elevation to the U, fill rate, overlaps; switch faceplates show what is plugged where.">Élévation des racks au U près, remplissage, chevauchements ; façade des switchs qui montre ce qui est branché.</p></div>
+      <div class="card"><div class="ic">📘</div><h3 data-en="Linked documentation">Documentation liée</h3><p data-en="A Markdown runbook per diagram with clickable [[references]], and a draft written from the diagram itself.">Un runbook Markdown par schéma avec des [[références]] cliquables, et un brouillon rédigé depuis le schéma.</p></div>
+      <div class="card"><div class="ic">🎬</div><h3 data-en="Ready to present">Présentable</h3><p data-en="Scenes, cinematic presentation mode, laser pointer, read-only links without an account, iframe embedding.">Scènes, mode présentation cinématique, pointeur laser, liens de consultation sans compte, intégration en iframe.</p></div>
+    </div>
+
+    <div class="show">
+      <div class="txt">
+        <h3 data-en="Work together, live">Travaillez ensemble, en direct</h3>
+        <p data-en="Everyone sees the others' cursors and changes as they happen, even mid-drag.">Chacun voit les curseurs et les modifications des autres au moment où elles se font, même pendant un glissement.</p>
+        <ul>
+          <li data-en="Folders, team folders and restricted folders per client">Dossiers, dossiers d'équipe et dossiers réservés par client</li>
+          <li data-en="Roles and rights per diagram, 30-day bin">Rôles et droits par schéma, corbeille de 30 jours</li>
+          <li data-en="Version history and audit log">Historique des versions et journal d'audit</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="gifs/collab.gif" width="880" height="523" alt="Deux utilisateurs modifient le même schéma en temps réel" data-en-alt="Two users editing the same diagram in real time"></div>
+    </div>
+
+    <div class="show rev">
+      <div class="txt">
+        <h3 data-en="Isometric for the eye, 2D for the details">L'isométrique pour l'œil, la 2D pour le détail</h3>
+        <p data-en="Switch views without redrawing anything: the same data, two readings.">Changez de vue sans rien redessiner : les mêmes données, deux lectures.</p>
+        <ul>
+          <li data-en="Zone titles and IPs stay readable at any zoom">Titres de zone et adresses IP lisibles à tous les zooms</li>
+          <li data-en="Free bends on cables, identical in ISO and 2D">Coudes libres sur les câbles, identiques en ISO et en 2D</li>
+          <li data-en="Find any element: the rest dims and it lights up">« Localiser » : le reste s'assombrit, l'élément s'éclaire</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="gifs/vue-2d.gif" width="880" height="523" alt="Bascule entre la vue isométrique et la vue 2D" data-en-alt="Switching between isometric and 2D views"></div>
+    </div>
+
+    <div class="show">
+      <div class="txt">
+        <h3 data-en="From the room to the rack">De la salle à la baie</h3>
+        <p data-en="Rack view to the U, drag and drop, fill rate and overlap detection.">Vue baies au U près, glisser-déposer, taux de remplissage et détection des chevauchements.</p>
+        <ul>
+          <li data-en="8 to 96 ports + SFP on switches">8 à 96 ports + SFP sur les switchs</li>
+          <li data-en="Duplicate ports flagged">Ports en double signalés</li>
+          <li data-en="CSV and PDF technical file export">Export CSV et dossier technique PDF</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="gifs/racks.gif" width="880" height="523" alt="Vue des baies au U près" data-en-alt="Rack elevation view"></div>
+    </div>
+
+    <div class="show rev">
+      <div class="txt">
+        <h3 data-en="The runbook writes itself">Le runbook s'écrit tout seul</h3>
+        <p data-en="One click drafts the documentation from what the diagram already knows: zones and addressing, critical points, access, contacts, checklist.">Un clic rédige la documentation à partir de ce que le schéma sait déjà : zones et adressage, points critiques, accès, contacts, checklist.</p>
+        <ul>
+          <li data-en="Clickable [[references]] to devices">Des [[références]] cliquables vers les équipements</li>
+          <li data-en="Only the ✏️ lines are left for you">Il ne reste que les lignes ✏️ à compléter</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="gifs/documentation.gif" width="880" height="523" alt="Documentation liée au schéma" data-en-alt="Documentation linked to the diagram"></div>
+    </div>
+
+    <div class="show">
+      <div class="txt">
+        <h3 data-en="Present it like a story">Présentez-le comme une histoire</h3>
+        <p data-en="Scenes chain views of the diagram; presentation mode plays them with smooth camera moves and a laser pointer.">Les scènes enchaînent des vues du schéma ; le mode présentation les déroule avec des mouvements de caméra et un pointeur laser.</p>
+        <ul>
+          <li data-en="Read-only share links, no account needed">Liens de consultation sans compte</li>
+          <li data-en="Embeddable in an intranet or wiki">Intégrable dans un intranet ou un wiki</li>
+        </ul>
+      </div>
+      <div class="frame"><img loading="lazy" src="gifs/presentation.gif" width="880" height="523" alt="Mode présentation" data-en-alt="Presentation mode"></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="demo">
+      <div>
+        <p class="kicker" data-en="Online demo">Démo en ligne</p>
+        <h2 data-en="Try it in your browser">Essayez-le dans votre navigateur</h2>
+        <p data-en="The demo is the real application, opened on a sample diagram. Move things, add devices, open the sheets, run the network analysis: nothing to install, no account.">La démo, c'est la vraie application, ouverte sur un schéma d'exemple. Déplacez, ajoutez des équipements, ouvrez les fiches, lancez l'analyse réseau : rien à installer, aucun compte.</p>
+        <div class="ctas" style="justify-content:flex-start">
+          <a class="btn p" href="demo/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-en="Open the demo">Ouvrir la démo</span></a>
+          <a class="btn s" href="exemples/scan-nmap-fictif.xml" download data-en="Sample Nmap scan">Scan Nmap d'exemple</a>
+          <a class="btn s" href="exemples/inventaire-fictif.csv" download data-en="Sample CSV">CSV d'exemple</a>
+        </div>
+        <small data-en="Your changes are kept in this browser only and never leave it. Accounts, SSO, passkeys, real-time collaboration, folders, backups and share links need your own server: see Install below.">Vos modifications restent dans ce navigateur et n'en sortent jamais. Comptes, SSO, clés d'accès, collaboration en temps réel, dossiers, sauvegardes et liens de partage demandent votre propre serveur : voir Installer ci-dessous.</small>
+      </div>
+      <ol>
+        <li data-en="Press <span class='kbd'>D</span> to switch between ISO and 2D">Appuyez sur <span class="kbd">D</span> pour passer de l'ISO à la 2D</li>
+        <li data-en="Click a device to open its technical sheet">Cliquez sur un équipement pour ouvrir sa fiche technique</li>
+        <li data-en="Open the network analysis and break something">Ouvrez l'analyse réseau et simulez une panne</li>
+        <li data-en="Tools › Inventory › <b>Flow matrix</b>: who may talk to whom">Outils › Inventaire › <b>Matrice des flux</b> : qui a le droit de parler à qui</li>
+        <li data-en="Press <span class='kbd'>⌘K</span> / <span class='kbd'>Ctrl K</span> for every command">Tapez <span class="kbd">⌘K</span> / <span class="kbd">Ctrl K</span> pour toutes les commandes</li>
+        <li data-en="Import the sample Nmap scan or CSV inventory to generate a map">Importez le scan Nmap ou l'inventaire CSV d'exemple pour générer un plan</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="installer">
+  <div class="wrap">
+    <p class="kicker" data-en="Install">Installer</p>
+    <h2 data-en="Your server in 30 seconds">Votre serveur en 30 secondes</h2>
+    <p class="lead" data-en="Pick one method. Each prints a first-setup link that creates your admin account in one click. No database: plain JSON files, easy to back up.">Choisissez une méthode. Chacune affiche un lien de première installation qui crée votre compte administrateur en un clic. Pas de base de données : de simples fichiers JSON, faciles à sauvegarder.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" aria-controls="t-docker" id="b-docker">🐳 Docker</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="t-unix" id="b-unix">🍎 macOS · 🐧 Linux</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="t-win" id="b-win">🪟 Windows</button>
+    </div>
+    <div class="panel" role="tabpanel" id="t-docker" aria-labelledby="b-docker">
+      <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>docker run -d --name isomesh -p 8080:8080 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  -v isomesh-data:/data ghcr.io/racinedea/isomesh
+docker logs isomesh</pre></div>
+      <p data-en="Distroless image (amd64 and arm64, Raspberry Pi included), runs without root. The setup link appears in the logs. The image is signed with cosign: <a href='https://github.com/RacineDeA/isomesh/blob/main/README.en.md#-updating'>how to verify it</a>.">Image distroless (amd64 et arm64, Raspberry Pi compris), sans droits root. Le lien de première installation s'affiche dans les logs. L'image est signée avec cosign : <a href="https://github.com/RacineDeA/isomesh#-mettre-à-jour">comment la vérifier</a>.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="t-unix" aria-labelledby="b-unix" hidden>
+      <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>curl -fsSL https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash</pre></div>
+      <p data-en="Installs Node.js if needed, creates the Isomesh apps and runs in the background. Commands: isomesh, isomesh stop, isomesh status.">Installe Node.js si besoin, crée les applications Isomesh et tourne en arrière-plan. Commandes : isomesh, isomesh stop, isomesh status.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="t-win" aria-labelledby="b-win" hidden>
+      <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 | iex</pre></div>
+      <p data-en="In PowerShell. Installs Node.js if needed (winget), adds a desktop shortcut and runs in the background, without a window.">Dans PowerShell. Installe Node.js si besoin (winget), ajoute un raccourci sur le Bureau et tourne en arrière-plan, sans fenêtre.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="kicker" data-en="Security">Sécurité</p>
+    <h2 data-en="Your infrastructure map is sensitive. It stays with you.">Le plan de votre infra est sensible. Il reste chez vous.</h2>
+    <p class="lead" data-en="Self-hosted by design, with no public API and no telemetry.">Auto-hébergé par conception, sans API publique ni télémétrie.</p>
+    <div class="sec">
+      <div><b data-en="Strong sign-in">Connexion solide</b><span data-en="scrypt, passkeys, two-factor (TOTP), backup codes, enterprise SSO">scrypt, clés d'accès, double authentification (TOTP), codes de secours, SSO d'entreprise</span></div>
+      <div><b data-en="Watched sessions">Sessions surveillées</b><span data-en="Signed-in devices, remote sign-out, unusual-address alerts">Appareils connectés, déconnexion à distance, alerte d'adresse inhabituelle</span></div>
+      <div><b data-en="Locked-down browser">Navigateur verrouillé</b><span data-en="Strict CSP with script hashes, CSRF protection, anti-SSRF">CSP stricte par empreintes de scripts, protection CSRF, anti-SSRF</span></div>
+      <div><b data-en="Rights and traceability">Droits et traçabilité</b><span data-en="Roles per diagram, restricted folders, audit log chained with HMAC-SHA256">Rôles par schéma, dossiers réservés, journal d'audit chaîné en HMAC-SHA256</span></div>
+      <div><b data-en="Data you can recover">Données récupérables</b><span data-en="Encrypted backups (AES-256-GCM, scrypt), verifiable and restorable">Sauvegardes chiffrées (AES-256-GCM, scrypt), vérifiables et restaurables</span></div>
+      <div><b data-en="Trusted supply chain">Chaîne de livraison sûre</b><span data-en="Signed distroless image, SBOM, provenance, fuzz-tested imports">Image distroless signée, SBOM, provenance, imports testés avec des fichiers piégés</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 data-en="See your network the way you picture it">Voyez votre réseau comme vous l'imaginez</h2>
+    <p class="lead" data-en="Free and open source under the MIT licence.">Libre et gratuit, sous licence MIT.</p>
+    <div class="ctas">
+      <a class="btn p" href="demo/" data-en="Try the demo">Tester la démo</a>
+      <a class="btn s" href="https://github.com/RacineDeA/isomesh/blob/main/docs/Guide-Isomesh.pdf" id="guide" data-en="Read the PDF guide">Lire le guide PDF</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Isomesh · <span data-en="MIT licence">licence MIT</span></span>
+    <div class="f-links">
+      <a href="https://github.com/RacineDeA/isomesh">GitHub</a>
+      <a href="https://github.com/RacineDeA/isomesh/blob/main/docs/SECURITE.md" data-en="Security">Sécurité</a>
+      <a href="https://github.com/RacineDeA/isomesh/releases" data-en="Releases">Versions</a>
+      <a href="https://github.com/sponsors/RacineDeA" data-en="Support the project">Soutenir le projet</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* langue : celle du navigateur par défaut, mémorisée avec la même clé que l'application (isomesh.lang), donc la démo s'ouvre dans la même langue */
+(function(){
+  var nodes=[].slice.call(document.querySelectorAll('[data-en]')),imgs=[].slice.call(document.querySelectorAll('[data-en-alt]')),srcs=[].slice.call(document.querySelectorAll('[data-en-src]'));
+  srcs.forEach(function(i){i._frs=i.getAttribute('src')});
+  nodes.forEach(function(n){n._fr=n.innerHTML});imgs.forEach(function(i){i._fr=i.alt});
+  var guide=document.getElementById('guide'),btn=document.getElementById('lang');
+  function apply(l){
+    var en=l==='en';document.documentElement.lang=l;
+    nodes.forEach(function(n){n.innerHTML=en?n.getAttribute('data-en'):n._fr});
+    imgs.forEach(function(i){i.alt=en?i.getAttribute('data-en-alt'):i._fr});
+    srcs.forEach(function(i){var v=en?i.getAttribute('data-en-src'):i._frs;if(i.getAttribute('src')!==v)i.setAttribute('src',v)});
+    guide.href='https://github.com/RacineDeA/isomesh/blob/main/docs/Guide-Isomesh'+(en?'-en':'')+'.pdf';
+    btn.textContent=en?'FR':'EN';btn.setAttribute('aria-label',en?'Français':'English');
+    document.title=en?'Isomesh — isometric, collaborative, self-hosted infrastructure diagrams':'Isomesh — schémas d’infrastructure isométriques, collaboratifs et auto-hébergés';
+  }
+  var l=null;try{l=localStorage.getItem('isomesh.lang')}catch(e){}
+  if(l!=='fr'&&l!=='en')l=/^fr\b/i.test(navigator.language||'')?'fr':'en';
+  apply(l);
+  btn.onclick=function(){l=l==='en'?'fr':'en';try{localStorage.setItem('isomesh.lang',l)}catch(e){}apply(l)};
+  /* onglets d'installation */
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  tabs.forEach(function(t){t.onclick=function(){tabs.forEach(function(o){var on=o===t;o.setAttribute('aria-selected',on);document.getElementById(o.getAttribute('aria-controls')).hidden=!on})}});
+  /* copier les commandes */
+  [].slice.call(document.querySelectorAll('.cp')).forEach(function(b){b.onclick=function(){
+    var txt=b.parentNode.querySelector('pre').textContent;
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){var o=b.innerHTML;b.textContent=l==='en'?'Copied ✓':'Copié ✓';setTimeout(function(){b.innerHTML=o},1600)},function(){});
+  }});
+})();
+</script>
+</body>
+</html>
