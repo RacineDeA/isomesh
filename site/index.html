@@ -108,6 +108,8 @@ h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-1px;line-height:1.15;margin:
 .code pre{margin:0;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#CBD5E1;white-space:pre}
 .code .cp{position:absolute;top:10px;right:10px;background:var(--ardoise2);border:1px solid var(--ligne);color:var(--doux);border-radius:7px;font:inherit;font-size:12.5px;padding:4px 10px;cursor:pointer}
 .code .cp:hover{color:var(--texte)}
+.code .cm{color:#64748B}
+.frame.inst{margin-top:22px}
 .panel p{color:var(--doux);font-size:14.5px;margin:14px 0 0}
 /* nouveautés 2.2 */
 .pill{text-decoration:none}.pill:hover{border-color:var(--indigo3);color:var(--texte)}
@@ -357,11 +359,16 @@ footer a{color:var(--doux);text-decoration:none}footer a:hover{color:var(--texte
       <button class="tab" role="tab" aria-selected="false" aria-controls="t-win" id="b-win">🪟 Windows</button>
     </div>
     <div class="panel" role="tabpanel" id="t-docker" aria-labelledby="b-docker">
-      <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>docker run -d --name isomesh -p 8080:8080 \
+      <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre><span class="cm" data-en="# optional: check that the image comes from the Isomesh repository"># facultatif : vérifier que l'image vient bien du dépôt Isomesh</span>
+cosign verify ghcr.io/racinedea/isomesh:latest \
+  --certificate-identity-regexp '^https://github.com/RacineDeA/isomesh/\.github/workflows/docker\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+docker run -d --name isomesh -p 8080:8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -v isomesh-data:/data ghcr.io/racinedea/isomesh
 docker logs isomesh</pre></div>
-      <p data-en="Distroless image (amd64 and arm64, Raspberry Pi included), runs without root. The setup link appears in the logs. The image is signed with cosign: <a href='https://github.com/RacineDeA/isomesh/blob/main/README.en.md#-updating'>how to verify it</a>.">Image distroless (amd64 et arm64, Raspberry Pi compris), sans droits root. Le lien de première installation s'affiche dans les logs. L'image est signée avec cosign : <a href="https://github.com/RacineDeA/isomesh#-mettre-à-jour">comment la vérifier</a>.</p>
+      <p data-en="Distroless image (amd64 and arm64, Raspberry Pi included), runs without root. The setup link appears in the logs. The image is signed with cosign: the SHA-256 digest that cosign verifies is the one docker pulls (<a href='https://github.com/RacineDeA/isomesh/blob/main/README.en.md#-updating'>details</a>).">Image distroless (amd64 et arm64, Raspberry Pi compris), sans droits root. Le lien de première installation s'affiche dans les logs. L'image est signée avec cosign : l'empreinte SHA-256 vérifiée par cosign est celle que docker télécharge (<a href="https://github.com/RacineDeA/isomesh#-mettre-à-jour">détails</a>).</p>
     </div>
     <div class="panel" role="tabpanel" id="t-unix" aria-labelledby="b-unix" hidden>
       <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>curl -fsSL https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash</pre></div>
@@ -371,6 +378,7 @@ docker logs isomesh</pre></div>
       <div class="code"><button class="cp" type="button" data-en="Copy">Copier</button><pre>irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 | iex</pre></div>
       <p data-en="In PowerShell. Installs Node.js if needed (winget), adds a desktop shortcut and runs in the background, without a window.">Dans PowerShell. Installe Node.js si besoin (winget), ajoute un raccourci sur le Bureau et tourne en arrière-plan, sans fenêtre.</p>
     </div>
+    <div class="frame inst"><img loading="lazy" src="gifs/installation.gif" width="880" height="523" alt="Vérification de la signature de l'image (cosign, empreinte SHA-256), docker run puis lien de première installation" data-en-alt="Verifying the image signature (cosign, SHA-256 digest), docker run, then the first-install link"></div>
   </div>
 </section>
 
@@ -396,7 +404,7 @@ docker logs isomesh</pre></div>
     <p class="lead" data-en="Free and open source under the MIT licence.">Libre et gratuit, sous licence MIT.</p>
     <div class="ctas">
       <a class="btn p" href="demo/" data-en="Try the demo">Tester la démo</a>
-      <a class="btn s" href="https://github.com/RacineDeA/isomesh/blob/main/docs/Guide-Isomesh.pdf" id="guide" data-en="Read the PDF guide">Lire le guide PDF</a>
+      <a class="btn s" href="https://github.com/RacineDeA/isomesh/blob/main/docs/Guide-Isomesh.pdf" id="guide" data-en="Read the PDF guide (68 pages)">Lire le guide PDF (72 pages)</a>
     </div>
   </div>
 </section>

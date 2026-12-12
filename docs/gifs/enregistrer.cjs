@@ -207,7 +207,7 @@ async function main() {
     if (!process.env.GARDER) await srv.stop();
   }
 }
-module.exports.helpers = { startRec, encode, openApp, LAST, CURSOR };
+module.exports.helpers = { startRec, encode, openApp, LAST, CURSOR, startServer, seed };
 if (require.main === module) {
   require('./scenarios.cjs');
   main().then(() => process.exit(process.exitCode || 0), e => { console.error(e); process.exit(1); });
