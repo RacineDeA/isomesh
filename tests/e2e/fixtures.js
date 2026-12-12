@@ -15,10 +15,10 @@ const HDR = { 'x-isomesh': '1' };
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const testPw = () => 'E2e-' + crypto.randomBytes(12).toString('hex');
 
-async function startServer() {
+async function startServer(extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'isomesh-e2e-')), port = await freePort(), url = `http://127.0.0.1:${port}`;
   const proc = spawn(process.execPath, [path.join(ROOT, 'server/server.js')], {
-    env: { ...process.env, ISOMESH_DATA: dir, PORT: String(port), HOST: '127.0.0.1', OPEN_BROWSER: '0', PUBLIC_URL: url, NODE_ENV: 'test' },
+    env: { ...process.env, ISOMESH_DATA: dir, PORT: String(port), HOST: '127.0.0.1', OPEN_BROWSER: '0', PUBLIC_URL: url, NODE_ENV: 'test', ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = ''; proc.stdout.on('data', d => { log += d; }); proc.stderr.on('data', d => { log += d; });
@@ -116,4 +116,4 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, expect, EX, APP, ROOT, settle, tileXY, dragTiles, dropFile, lastToast };
+module.exports = { test, expect, EX, APP, ROOT, settle, tileXY, dragTiles, dropFile, lastToast, startServer };

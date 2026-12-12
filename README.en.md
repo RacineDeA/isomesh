@@ -37,6 +37,10 @@
 - 🔑 **Passkeys**: password-free sign-in with the device's fingerprint, face or PIN, immune to phishing
 - 💻 **Signed-in devices**: every session listed in "My account", remote sign-out, an alert when the account signs in from an unusual address
 - 🏢 **Company sign-in (SSO OpenID Connect)**: Microsoft Entra ID, Google Workspace, Keycloak, Authentik… with permissions that follow groups ([setup](#-company-sign-in-sso))
+- 🧱 **Flow matrix between zones**: who talks to whom, on which ports and why, checked against ANSSI recommendations and against the diagram ([details](#-flow-matrix-between-zones))
+- 🔌 **Device output import**: paste a `show cdp neighbors`, a `show lldp neighbors`, an ARP table or a MAC table, neighbours and links are deduced, ports included
+- 💾 **Encrypted backups**, scheduled, checkable and restorable in one click, including on a fresh server ([details](#-encrypted-backups))
+- 🔗 **Tamper-evident audit log**: each line is sealed with the fingerprint of the previous one, a button checks the chain
 
 ## 🆕 What's new in 2.1
 
@@ -334,6 +338,49 @@ A network plan starts ageing the moment it is drawn. Isomesh checks it against t
 
 **Compare a version.** **File › Version history › Compare**: the diagram switches to read-only and shows what changed since that version, additions in green, changes in orange, removals as red ghosts. The panel details each change (for example `IP: 10.0.0.10 → 10.0.0.20`) and says **who** made it. Create a named version before any work ("Before migration") to compare afterwards.
 
+**Importing device outputs.** **File › Import › Device outputs**, then paste what the device displays, several commands one after the other if needed: `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. The source device is recognised from the prompt (`SW-CORE#`), or picked from the list.
+
+- **CDP and LLDP** give the direct neighbours: each is linked to the device with both ports (`Gi1/0/1 ↔ Gi0/49`), also placed on the switch front panel; its type (switch, router, Wi-Fi access point, phone, firewall) is guessed from the advertised capabilities.
+- **ARP** gives the known hosts (IP and MAC address); missing ones are placed in their subnet's zone.
+- **A switch's MAC table** tells which port each host is plugged into. A port carrying more than three addresses is a link to another switch: it is ignored.
+- Everything goes through the same comparison panel as scans: nothing is added without validation, and ⌘Z undoes it. No connection to the devices: Isomesh only reads the pasted text.
+
+---
+
+## 🧱 Flow matrix between zones
+
+**Inventory › Flow matrix** (or the command palette). It crosses the diagram's zones, plus the Internet: each cell says how many flows are allowed from the source zone to the destination zone, on which ports.
+
+It relies on three references:
+- the **ANSSI information system mapping guide** (logical infrastructure view: zones, subnets, flows);
+- the **data model of [Mercator](https://github.com/dbarzin/mercator)**, the open-source mapping tool aligned with that guide: source, destination, protocol, ports, action, filtering device, encrypted flow, bidirectional flow;
+- the **ANSSI technical notes on firewall filtering policy**: only legitimate, documented flows are allowed, each justified and reviewed, and a **final rule denies everything else**.
+
+| In the matrix | What it is |
+|---|---|
+| 🟩 green cell | allowed flows (count and ports) |
+| 🟥 red cell | explicitly denied flows (for example "the DMZ never talks to the database") |
+| 🟧 dashed "?" cell | zones linked on the diagram, but no documented flow |
+| ⚠ | a flow in the cell needs checking |
+| · | nothing: denied by the final rule |
+
+Clicking a cell opens its flows on the right (justification, owner, review date, alerts); double-clicking an empty cell creates one. **Draft from the diagram** writes one line per pair of linked zones, with the firewall found on the path: only the ports and the justification remain to be filled in.
+
+The **checks** (also shown in the diagram checks) report: a flow with no justification, open on all ports or to "Any", a clear-text protocol (Telnet, FTP, HTTP, SNMP v1/v2…), a review date passed, a service exposed to the Internet outside a DMZ, a flow with no drawn path between its zones, and zones linked on the diagram with no flow at all. **Export CSV** uses the column names of Mercator's logical flows (`source_ip_range`, `dest_port`, `action`…). The "3-tier web application" template contains a demo matrix.
+
+---
+
+## 💾 Encrypted backups
+
+**Team and permissions › Backups** (administrators).
+
+1. **Choose a passphrase** (12 characters minimum, for example four random words) and write it down away from the server: without it, no backup can be restored.
+2. **Schedule**: every day or every week, at the chosen hour, keeping the last N. A missed backup (server off) is caught up at restart. **Back up** makes one right away.
+3. **Check** from time to time: Isomesh decrypts the backup and counts what it contains, without changing anything.
+4. **Restore** from the list, or from an `.isobak` file on a fresh server after a disaster. The current state is first kept aside in a "before restore" backup.
+
+A backup is a single file holding the accounts, settings, diagrams and their history, thumbnails, trash, folders, notifications and audit log (not open sessions). It is compressed then encrypted with **AES-256-GCM** using a key derived from the passphrase (**scrypt**): without the passphrase the file is unreadable, and a single changed byte makes it rejected. The server keeps the derived key for scheduled backups, never the passphrase. Files are in `data/sauvegardes`, or in the folder set by `ISOMESH_BACKUP_DIR`: **copy them regularly to another medium**, a backup left on the same disk does not protect against that disk failing.
+
 ---
 
 ## 🏢 Company sign-in (SSO)
@@ -376,7 +423,8 @@ Isomesh is designed to be exposed on the Internet by a small team:
 - **passkeys** (WebAuthn) verified by the server with no dependency: single-use challenge, origin and site checked, signature counter;
 - **OpenID Connect company sign-in** with no dependency: PKCE, state bound to the browser, nonce, token signature checked (RS, PS, ES, EdDSA; neither "none" nor a shared secret), issuer, audience and expiry checked, 12-hour SSO sessions;
 - **signed-in devices**: remote sign-out (which also cuts live collaboration) and an alert on sign-in from a new address;
-- **audit log** available to administrators.
+- **audit log** available to administrators, **chained**: each line carries an HMAC-SHA256 fingerprint of the previous one, and "Check integrity" detects a line changed, deleted, inserted or a cut end;
+- **encrypted backups** (AES-256-GCM, key derived from a passphrase with scrypt), checkable and restorable.
 
 **Passkeys and signed-in devices.** Everyone adds their passkeys in **My account › Passkeys** (Touch ID, Windows Hello, phone, security key); the sign-in screen then offers "Sign in with a passkey". Browsers require it: the site must be served over **HTTPS** (or opened on `localhost`). A passkey counts as two factors on its own, so no 6-digit code is asked on top. **My account › Signed-in devices** lists the open sessions (browser, address, last activity) and lets you close one or all the others. Behind a reverse proxy, set `TRUST_PROXY=1`: without it, every sign-in seems to come from the proxy and the new-address alert cannot work.
 

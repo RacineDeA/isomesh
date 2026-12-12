@@ -35,6 +35,10 @@
 - 🔑 **Clés d'accès (passkeys)** : connexion sans mot de passe avec l'empreinte, le visage ou le code PIN de l'appareil, insensible à l'hameçonnage
 - 💻 **Appareils connectés** : chaque session listée dans « Mon compte », déconnexion à distance, alerte quand le compte se connecte depuis une adresse inhabituelle
 - 🏢 **Connexion d'entreprise (SSO OpenID Connect)** : Microsoft Entra ID, Google Workspace, Keycloak, Authentik… avec des droits qui suivent les groupes ([mise en place](#-connexion-dentreprise-sso))
+- 🧱 **Matrice des flux entre zones** : qui parle à qui, sur quels ports et pourquoi, contrôlée selon les recommandations de l'ANSSI et confrontée au schéma ([détails](#-matrice-des-flux-entre-zones))
+- 🔌 **Import de sorties d'équipements** : collez un `show cdp neighbors`, un `show lldp neighbors`, une table ARP ou une table MAC, les voisins et les liaisons sont déduits, ports compris
+- 💾 **Sauvegardes chiffrées** planifiées, vérifiables et restaurables en un clic, y compris sur un serveur neuf ([détails](#-sauvegardes-chiffrées))
+- 🔗 **Journal d'audit infalsifiable** : chaque ligne est scellée avec l'empreinte de la précédente, un bouton vérifie la chaîne
 
 ## 🆕 Nouveautés de la version 2.1
 
@@ -332,6 +336,49 @@ Un plan réseau vieillit dès qu'on le dessine. Isomesh le confronte au réseau 
 
 **Comparer une version.** **Fichier › Historique des versions › Comparer** : le schéma passe en lecture seule et montre ce qui a changé depuis cette version, ajouts en vert, modifications en orange, suppressions en fantôme rouge. Le panneau détaille chaque changement (par exemple `IP : 10.0.0.10 → 10.0.0.20`) et indique **qui** l'a fait. Créez une version nommée avant des travaux (« Avant migration ») pour comparer ensuite.
 
+**Importer des sorties d'équipements.** **Fichier › Importer › Sorties d'équipements**, puis collez ce qu'affiche l'équipement, plusieurs commandes à la suite si besoin : `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. L'équipement d'origine est reconnu d'après l'invite (`SW-CORE#`), ou choisi dans la liste.
+
+- **CDP et LLDP** donnent les voisins directs : chacun est relié à l'équipement avec ses deux ports (`Gi1/0/1 ↔ Gi0/49`), placés aussi sur la façade du switch ; son type (switch, routeur, borne Wi-Fi, téléphone, pare-feu) est deviné d'après les capacités annoncées.
+- **ARP** donne les machines connues (IP et adresse MAC) ; celles qui manquent sont placées dans la zone de leur sous-réseau.
+- **La table MAC** d'un switch dit sur quel port chaque machine est branchée. Un port qui porte plus de trois adresses est une liaison vers un autre switch : il est ignoré.
+- Tout passe par le même panneau de comparaison que les scans : rien n'est ajouté sans validation, et ⌘Z annule. Aucune connexion aux équipements : Isomesh ne lit que le texte collé.
+
+---
+
+## 🧱 Matrice des flux entre zones
+
+**Inventaire › Matrice des flux** (ou la palette de commandes). Elle croise les zones du schéma, plus Internet : chaque case dit combien de flux sont autorisés de la zone source vers la zone destination, sur quels ports.
+
+Elle s'appuie sur trois références :
+- le **guide de cartographie du système d'information de l'ANSSI** (vue de l'infrastructure logique : zones, sous-réseaux, flux) ;
+- le **modèle de données de [Mercator](https://github.com/dbarzin/mercator)**, l'outil libre de cartographie aligné sur ce guide : source, destination, protocole, ports, action, équipement de filtrage, flux chiffré, flux bidirectionnel ;
+- les **notes techniques de l'ANSSI sur la politique de filtrage des pare-feux** : seuls les flux légitimes et documentés sont autorisés, chacun justifié et revu, et une **règle finale interdit tout le reste**.
+
+| Dans la matrice | Ce que c'est |
+|---|---|
+| 🟩 case verte | flux autorisés (nombre et ports) |
+| 🟥 case rouge | flux interdits explicitement (par exemple « la DMZ ne parle jamais à la base ») |
+| 🟧 case pointillée « ? » | zones reliées sur le schéma, mais aucun flux documenté |
+| ⚠ | un flux de la case est à vérifier |
+| · | rien : interdit par la règle finale |
+
+Un clic sur une case ouvre ses flux à droite (justification, responsable, date de revue, alertes) ; un double-clic sur une case vide en crée un. **Brouillon depuis le schéma** écrit une ligne par paire de zones reliées, avec le pare-feu trouvé sur le chemin : il reste à préciser les ports et la justification.
+
+Les **contrôles** (repris dans les contrôles du schéma) signalent : un flux sans justification, ouvert sur tous les ports ou vers « Tout », un protocole en clair (Telnet, FTP, HTTP, SNMP v1/v2…), une date de revue dépassée, un service exposé à Internet hors DMZ, un flux sans chemin dessiné entre ses zones, et des zones reliées sur le schéma sans aucun flux. **Exporter CSV** reprend les noms de colonnes des flux logiques de Mercator (`source_ip_range`, `dest_port`, `action`…). Le modèle « Application web 3-tiers » contient une matrice de démonstration.
+
+---
+
+## 💾 Sauvegardes chiffrées
+
+**Équipe et droits › Sauvegardes** (administrateurs).
+
+1. **Choisissez une phrase secrète** (12 caractères minimum, par exemple quatre mots au hasard) et notez-la hors du serveur : sans elle, aucune sauvegarde ne peut être restaurée.
+2. **Planifiez** : chaque jour ou chaque semaine, à l'heure choisie, en gardant les N dernières. Une sauvegarde manquée (serveur éteint) est rattrapée au redémarrage. **Sauvegarder** en fait une tout de suite.
+3. **Vérifiez** de temps en temps : Isomesh déchiffre la sauvegarde et compte ce qu'elle contient, sans rien changer.
+4. **Restaurez** depuis la liste, ou depuis un fichier `.isobak` sur un serveur neuf après un sinistre. L'état actuel est d'abord mis de côté dans une sauvegarde « avant restauration ».
+
+Une sauvegarde est un seul fichier qui contient les comptes, les réglages, les schémas et leur historique, les aperçus, la corbeille, les dossiers, les notifications et le journal d'audit (pas les sessions ouvertes). Il est compressé puis chiffré en **AES-256-GCM** avec une clé tirée de la phrase secrète (**scrypt**) : sans la phrase, le fichier est illisible, et un octet modifié le fait refuser. Le serveur garde la clé dérivée pour les sauvegardes planifiées, jamais la phrase. Les fichiers sont dans `data/sauvegardes`, ou dans le dossier indiqué par `ISOMESH_BACKUP_DIR` : **copiez-les régulièrement sur un autre support**, une sauvegarde restée sur le même disque ne protège pas d'une panne de ce disque.
+
 ---
 
 ## 🏢 Connexion d'entreprise (SSO)
@@ -374,7 +421,8 @@ Isomesh est pensé pour être exposé sur Internet par une petite équipe :
 - **clés d'accès** (WebAuthn) vérifiées par le serveur sans dépendance : défi à usage unique, origine et site contrôlés, compteur de signatures ;
 - **connexion d'entreprise OpenID Connect** sans dépendance : PKCE, état lié au navigateur, nonce, signature du jeton vérifiée (RS, PS, ES, EdDSA ; ni « none » ni secret partagé), émetteur, destinataire et expiration contrôlés, sessions SSO de 12 heures ;
 - **appareils connectés** : déconnexion à distance (qui coupe aussi la collaboration en direct) et alerte en cas de connexion depuis une nouvelle adresse ;
-- **journal d'audit** consultable par les administrateurs.
+- **journal d'audit** consultable par les administrateurs, **chaîné** : chaque ligne porte une empreinte HMAC-SHA256 de la précédente, et « Vérifier l'intégrité » détecte une ligne modifiée, supprimée, insérée ou une fin coupée ;
+- **sauvegardes chiffrées** (AES-256-GCM, clé tirée d'une phrase secrète par scrypt), vérifiables et restaurables.
 
 **Clés d'accès et appareils connectés.** Chacun ajoute ses clés d'accès dans **Mon compte › Clés d'accès** (Touch ID, Windows Hello, téléphone, clé de sécurité) ; l'écran de connexion propose alors « Se connecter avec une clé d'accès ». Les navigateurs l'exigent : le site doit être en **HTTPS** (ou ouvert sur `localhost`). Une clé d'accès vaut à elle seule deux facteurs, aucun code à 6 chiffres n'est demandé en plus. **Mon compte › Appareils connectés** liste les sessions ouvertes (navigateur, adresse, dernière activité) et permet d'en fermer une ou toutes les autres. Derrière un reverse proxy, réglez `TRUST_PROXY=1` : sans lui, toutes les connexions semblent venir du proxy et l'alerte de nouvelle adresse ne peut pas fonctionner.
 

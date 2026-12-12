@@ -169,6 +169,30 @@ input.mfa-in{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em
 .mfa-ok{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer}
 .pk-or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-size:12px}.pk-or::before,.pk-or::after{content:'';flex:1;height:1px;background:var(--line)}
 .pk-btn{width:100%;justify-content:center}
+.fl-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}.fl-ref{margin:2px 0 10px}
+.fl-wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}@media(max-width:900px){.fl-wrap{grid-template-columns:1fr}}
+.fl-grid{overflow:auto;padding:2px}.fl-m{border-collapse:separate;border-spacing:6px;font-size:13px}
+.fl-m th{font-weight:600;color:var(--muted);padding:6px 8px;text-align:left;vertical-align:bottom;border-radius:8px;transition:background .12s,color .12s}.fl-m tbody th{vertical-align:middle;min-width:130px}
+.fl-h .fl-hd{display:flex;align-items:center;gap:7px;white-space:nowrap}.fl-h .fl-hd i{width:10px;height:10px;border-radius:3px;flex:none}.fl-h b{color:var(--text);font-size:13.5px}.fl-h small{display:block;font-weight:400;font-size:11px;margin-left:17px;font-family:ui-monospace,Menlo,monospace}
+.fl-m th.hl{background:var(--acc2);color:var(--acc)}.fl-m th.hl b{color:var(--acc)}
+.fl-corner{font-size:11px;font-weight:500}.fl-corner span{display:block}.fl-corner span:first-child{text-align:right}
+.fl-c{width:120px;min-width:110px;height:74px;text-align:center;border:1.5px solid var(--line);border-radius:11px;background:var(--panel2);cursor:pointer;transition:transform .1s,box-shadow .12s,border-color .12s;position:relative}
+.fl-c:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.18);border-color:var(--acc)}.fl-c.hl:not(:hover){border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.fl-c.sel{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}.fl-c.diag{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(148,163,184,.07) 7px 14px)}
+.fl-n{display:flex;align-items:center;justify-content:center;gap:6px}.fl-n b{font-size:24px;line-height:1}.fl-x{color:#dc2626;font-weight:700;font-size:13px}.fl-w{color:#d97706;font-size:15px}.fl-n em{font-style:normal;color:#d97706;font-weight:800;font-size:22px}
+.fl-p{display:block;margin-top:5px;font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:108px;margin-inline:auto}.fl-0{color:var(--muted);opacity:.5;font-size:20px}
+.fl-c.ok{background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.5)}.fl-c.ok b{color:#16a34a}body.dark .fl-c.ok b{color:#4ade80}.fl-c.no{background:rgba(220,38,38,.09);border-color:rgba(220,38,38,.4)}.fl-c.gap{background:rgba(245,158,11,.1);border-style:dashed;border-color:rgba(245,158,11,.7)}
+.fl-det{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);position:sticky;top:0;max-height:62vh;overflow:auto}.fl-det h4{margin:0 0 8px;font-size:14px}.fl-dh{display:flex;justify-content:space-between;align-items:start;gap:8px}.fl-dh h4 span{color:var(--acc)}
+.fl-dacts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.fl-kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px}.fl-kpi div{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--panel)}.fl-kpi b{display:block;font-size:22px}.fl-kpi span{font-size:11.5px;color:var(--muted)}
+.fl-kpi .ok b{color:#16a34a}.fl-kpi .no b{color:#dc2626}.fl-kpi .gap b,.fl-kpi .warn b{color:#d97706}
+.fl-card{border:1px solid var(--line);border-left:4px solid #22c55e;border-radius:9px;padding:9px 10px;margin-bottom:8px;background:var(--panel)}.fl-card.deny{border-left-color:#dc2626}.fl-card.warn{border-left-color:#f59e0b}
+.fl-ct{display:flex;justify-content:space-between;gap:6px;align-items:start}.fl-ct .lb{padding:0 4px}.fl-cm{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:5px 0}.fl-cm code{font-size:12px}
+.fl-card p{margin:5px 0 3px;font-size:12.5px}.fl-card small{color:var(--muted);display:block}.fl-cw{margin-top:5px;font-size:12px;color:#b45309;background:rgba(245,158,11,.1);border-radius:6px;padding:4px 7px}body.dark .fl-cw{color:#fbbf24}.fl-addhere{width:100%;justify-content:center;margin-top:6px}
+.fl-leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:11.5px;color:var(--muted)}.fl-sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}.fl-sw.ok{background:rgba(34,197,94,.3)}.fl-sw.no{background:rgba(220,38,38,.25)}.fl-sw.gap{background:rgba(245,158,11,.3);border-style:dashed}
+.fl-act{font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px}.fl-act.ok{background:rgba(34,197,94,.16);color:#16a34a}.fl-act.no{background:rgba(220,38,38,.12);color:#dc2626}.fl-final td{color:var(--muted);font-style:italic}.fl-off td{opacity:.5}.fl-t td{vertical-align:top}.fl-t code{white-space:nowrap}
+.fl-filter{margin:0 0 8px;font-size:13px}.fl-form{max-width:720px}.fl-form input[hidden]{display:none}
+.do-cmds{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.do-cmds code{font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel2)}
+.do-text{width:100%;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);resize:vertical}.do-det{align-self:end;padding-bottom:6px}
 .ptabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:14px 0 6px;overflow-x:auto}.ptabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 13px;color:var(--muted);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
 .ptabs button:hover{color:var(--text)}.ptabs button.on{color:var(--text);border-bottom-color:var(--acc)}.pane[hidden]{display:none}
 .acc-head{display:flex;align-items:center;gap:12px}.acc-head .grow{flex:1;min-width:0}.acc-head b{display:block;font-size:15px}.acc-head small{color:var(--muted)}
@@ -924,7 +948,8 @@ I18N.add({
 'Vos droits sur ce schéma ont changé':'Your rights on this diagram have changed','Votre accès à ce schéma a été retiré':'Your access to this diagram was removed','Ce schéma a été supprimé':'This diagram was deleted',
 'Accès mis à jour ✓':'Access updated ✓','Lien copié — vos collègues connectés peuvent l\'ouvrir':'Link copied — signed-in colleagues can open it',
 'Profil mis à jour (visible à la prochaine connexion des autres)':'Profile updated (others see it at their next sign-in)','Mot de passe modifié ✓':'Password changed ✓',
-'Double authentification désactivée':'Two-factor authentication turned off','Connexion depuis une nouvelle adresse':'Sign-in from a new address','Échec de connexion d\'entreprise':'Company sign-in failure','Compte d\'entreprise lié':'Company account linked','Compte d\'entreprise délié':'Company account unlinked','Connexion d\'entreprise (réglages)':'Company sign-in (settings)',
+'Double authentification désactivée':'Two-factor authentication turned off','Connexion depuis une nouvelle adresse':'Sign-in from a new address','Vérification du journal d\'audit':'Audit log check','Sauvegarde faite':'Backup done','Échec de sauvegarde':'Backup failure','Sauvegarde restaurée':'Backup restored','Sauvegarde vérifiée':'Backup checked','Sauvegarde téléchargée':'Backup downloaded','Sauvegarde supprimée':'Backup deleted','Planification des sauvegardes':'Backup schedule','Phrase secrète des sauvegardes':'Backup passphrase','Sauvegardes et journal':'Backups and log',
+'Échec de connexion d\'entreprise':'Company sign-in failure','Compte d\'entreprise lié':'Company account linked','Compte d\'entreprise délié':'Company account unlinked','Connexion d\'entreprise (réglages)':'Company sign-in (settings)',
 'L\'adresse de l\'émetteur doit commencer par https://':'The issuer URL must start with https://','Renseignez l\'adresse de l\'émetteur et l\'identifiant client avant d\'activer la connexion d\'entreprise':'Fill in the issuer URL and the client ID before turning on company sign-in','Votre compte n\'a pas de mot de passe Isomesh : demandez-en un à un administrateur avant de délier le compte d\'entreprise':'Your account has no Isomesh password: ask an administrator for one before unlinking the company account',
 'position':'position','taille':'size','nom':'name','sous-titre':'subtitle','description':'description','icône':'icon','couleur':'colour','texte':'text','extrémités':'ends','tracé':'route','type de liaison':'link type','style':'style','épaisseur':'thickness','sous-réseau':'subnet','passerelle':'gateway','calque':'layer','champs personnalisés':'custom fields','ports':'ports','baie':'rack','position en baie':'rack position','rôle':'role','responsable':'owner','modèle':'model','statut':'status','équipement':'device','liaison':'link','zone':'zone','texte libre':'free text',
 'Clé d\'accès ajoutée':'Passkey added','Clé d\'accès supprimée':'Passkey deleted','Clé d\'accès peut-être copiée':'Passkey possibly copied','Appareil déconnecté à distance':'Device signed out remotely',
@@ -1383,8 +1408,9 @@ function sampleDoc(){
     sup=N('monitoring',9,4,'Supervision','Zabbix',{desc:'Supervision de toute l\'infra\nAlertes par mail'});
   users.desc='Accès public au site via HTTPS';
   const rk=N('rack',1,4,'Baie A','Salle serveur · 42U',{info:{rackU:42}}),R=(n,u)=>n.info={...(n.info||{}),rack:rk.id,ru:u};R(fw2,40);R(lb,38);R(w1,30);R(w2,27);R(db1,20);R(db2,17);
+  const dmz=mkZone(-1,-2,4,5,{label:'DMZ',color:'#f97316',cidr:'10.0.1.0/24'}),lan=mkZone(5,-3,5,8,{label:'LAN Serveurs',color:'#22c55e',cidr:'10.0.2.0/24'});
   const p1={id:uid(),name:'Infra web 3-tiers',items:[
-    mkZone(-1,-2,4,5,{label:'DMZ',color:'#f97316'}),mkZone(5,-3,5,8,{label:'LAN Serveurs',color:'#22c55e'}),
+    dmz,lan,
     mkText(-8,-3,{text:'Architecture web 3-tiers',size:26}),
     users,net,fw,lb,w1,w2,fw2,a1,a2,db1,db2,cache,sup,rk,
     C(users,net,{...M('wan'),label:'HTTPS',arrow:'both'}),C(net,fw,{...M('fibre'),bw:'1 Gb/s',arrow:'both',desc:'Lien opérateur FTTO'}),C(fw,lb,{...M('ethernet'),bw:'10 Gb/s'}),
@@ -1450,7 +1476,21 @@ function sampleDoc(){
 - [ ] Check the backups
 - [ ] Apply security updates
 `);
-  return{v:1,title:'Projet — Infrastructure',pages:[p1,p2],customIcons:[],wiki};
+  /* matrice des flux de démonstration : flux justifiés à la manière des recommandations de l'ANSSI,
+     un refus explicite (principe du 3-tiers) et un flux volontairement mal réglé pour montrer les contrôles */
+  const day=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10),Z=z=>({t:'zone',id:z.id}),Nd=n=>({t:'node',id:n.id}),
+    FL=(name,src,dst,proto,ports,o={})=>({id:uid(),name,src,dst,proto,ports,act:'allow',bidir:false,enc:'oui',via:'',why:'',owner:'',review:day(300),on:true,...o});
+  const flows=[
+    FL(FE('Site public (HTTPS)','Public website (HTTPS)'),{t:'internet'},Nd(lb),'TCP','443',{via:fw.id,why:FE('Les clients passent leurs commandes sur le site','Customers place their orders on the website'),owner:FE('Équipe web','Web team')}),
+    FL(FE('Web vers API métier','Web to business API'),Z(dmz),Z(lan),'TCP','8443',{via:fw2.id,why:FE('Les serveurs web appellent l\'API des applications (TLS interne)','The web servers call the applications\' API (internal TLS)'),owner:FE('Équipe web','Web team')}),
+    FL(FE('Applications vers base de données','Applications to database'),Nd(a1),Nd(db1),'TCP','5432',{why:FE('Lecture et écriture des commandes','Reading and writing orders'),owner:FE('Équipe données','Data team')}),
+    FL(FE('Réplication PostgreSQL','PostgreSQL replication'),Nd(db1),Nd(db2),'TCP','5432',{why:FE('Copie en continu vers le réplica (reprise d\'activité)','Continuous copy to the replica (disaster recovery)'),owner:FE('Équipe données','Data team')}),
+    FL(FE('Applications vers cache de sessions','Applications to session cache'),Nd(a2),Nd(cache),'TCP','6379',{enc:'non',why:FE('Sessions des utilisateurs connectés (réseau interne isolé)','Signed-in users\' sessions (isolated internal network)'),owner:FE('Équipe web','Web team')}),
+    FL(FE('Supervision des serveurs web (SNMPv3)','Web server monitoring (SNMPv3)'),Nd(sup),Z(dmz),'UDP','161',{via:fw2.id,why:FE('Zabbix interroge les serveurs web en SNMPv3 (authentifié et chiffré)','Zabbix polls the web servers over SNMPv3 (authenticated and encrypted)'),owner:FE('Exploitation','Operations')}),
+    FL(FE('Alertes par mail','Email alerts'),Nd(sup),{t:'internet'},'TCP','587',{via:fw2.id,why:FE('Envoi des alertes au relais SMTP de l\'hébergeur (STARTTLS)','Sends alerts to the host\'s SMTP relay (STARTTLS)'),owner:FE('Exploitation','Operations')}),
+    FL(FE('Web vers base : interdit','Web to database: denied'),Z(dmz),Nd(db1),'TCP','5432',{act:'deny',why:FE('Principe du 3-tiers : la DMZ ne parle jamais directement à la base','3-tier principle: the DMZ never talks to the database directly'),owner:FE('RSSI','CISO')}),
+    FL(FE('⚠️ Télémaintenance Telnet (à corriger)','⚠️ Telnet remote maintenance (to fix)'),{t:'internet'},Nd(a1),'TCP','23',{enc:'non',review:day(-60),why:FE('Ancien accès du prestataire, à remplacer par un VPN et SSH','Former contractor access, to replace with a VPN and SSH'),owner:FE('Prestataire','Contractor')})];
+  return{v:1,title:'Projet — Infrastructure',pages:[p1,p2],customIcons:[],wiki,flows};
 }
 function blankDoc(){return{v:1,title:CT('Nouveau schéma'),pages:[{id:uid(),name:'Page 1',items:[]}],customIcons:[]}}
 
@@ -1626,10 +1666,10 @@ function diffDoc(a,b){const ops=[],js=JSON.stringify;
     pb.items.forEach((it,idx)=>{const old=ma.get(it.id);if(!old||js(old)!==js(it))ops.push({o:'put',p:pb.id,i:idx,item:it})});
     const ca=ia.filter(i=>mb.has(i.id)).map(i=>i.id).join(),cb=pb.items.filter(i=>ma.has(i.id)).map(i=>i.id).join();if(ca!==cb)ops.push({o:'order',p:pb.id,ids:pb.items.map(i=>i.id)})}
   return clone(ops)}
-const DOC_KEYS=['scenes','settings','wiki'];
+const DOC_KEYS=['scenes','settings','wiki','flows'];
 function applyOps(d,ops){for(const op of ops){secDeep(op);
   if(op.o==='meta')d.title=String(op.title??'');
-  else if(op.o==='set'){if(op.k==='wiki'&&op.v!=null&&(typeof op.v!=='string'||op.v.length>2e5))continue;if(DOC_KEYS.includes(op.k)){if(op.v==null)delete d[op.k];else d[op.k]=op.v}}
+  else if(op.o==='set'){if(op.k==='wiki'&&op.v!=null&&(typeof op.v!=='string'||op.v.length>2e5))continue;if(op.k==='flows'&&op.v!=null&&(!Array.isArray(op.v)||op.v.length>2000))continue;if(DOC_KEYS.includes(op.k)){if(op.v==null)delete d[op.k];else d[op.k]=op.v}}
   else if(op.o==='icons')d.customIcons=Array.isArray(op.list)?op.list:[];
   else if(op.o==='pages'){if(!op.list.length)continue;const old=new Map(d.pages.map(p=>[p.id,p]));d.pages=op.list.map(x=>{const p=old.get(x.id)||{id:x.id,items:[]};p.name=x.name;if(x.layers)p.layers=x.layers;else delete p.layers;if(x.flat)p.flat=true;else delete p.flat;return p})}
   else{const p=d.pages.find(p=>p.id===op.p);if(!p)continue;
@@ -2176,6 +2216,48 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       if(t.closest('[data-mfaon]'))return this.mfaEnroll(false);
       if(t.closest('[data-mfacodes]')){const pw=await uiPrompt('Nouveaux codes de secours','',{type:'password',message:'Les anciens codes ne fonctionneront plus. Confirmez votre mot de passe.',placeholder:'Mot de passe',ok:'Générer',icon:'key'});if(!pw)return;const r=await this.api('/api/me/mfa/codes','POST',{password:pw});return this.showCodes(r.codes,()=>this.openAccount(),false)}
       if(t.closest('[data-mfaoff]')){const pw=await uiPrompt('Désactiver la double authentification ?','',{type:'password',message:'Votre compte ne sera plus protégé que par son mot de passe. Confirmez votre mot de passe.',placeholder:'Mot de passe',ok:'Désactiver',danger:true});if(!pw)return;await this.api('/api/me/mfa/disable','POST',{password:pw});this.me.mfa=false;toast('Double authentification désactivée');this.mfaBox()}}catch(er){toast('⚠️ '+er.message)}}},
+  /* Sauvegardes chiffrées (onglet d'« Équipe et droits ») */
+  async bkBox(){const b=$('#bkBox');if(!b)return;let st;try{st=await this.api('/api/backups')}catch(e){b.innerHTML='<small>Indisponible</small>';return}
+    const kb=n=>n>1048576?(n/1048576).toFixed(1).replace('.',I18N.lang==='en'?'.':',')+' Mo':Math.max(1,Math.round(n/1024))+' Ko',dt=t=>t?new Date(t).toLocaleString(I18N.loc,{dateStyle:'medium',timeStyle:'short'}):'—';
+    const KIND={auto:FE('planifiée','scheduled'),manuelle:FE('manuelle','manual'),'avant-restauration':FE('avant restauration','before restore')};
+    const ROW=(ic,t,sub,acts)=>`<div class="srow"><span class="ic">${ic}</span><div class="grow"><b>${t}</b><small>${sub}</small></div><div class="acts">${acts}</div></div>`;
+    b.innerHTML=ROW('🔑',FE('Phrase secrète','Passphrase'),st.hasKey?FE('✓ Choisie · elle sera demandée pour toute restauration','✓ Set · it will be asked for any restore'):FE('Pas encore choisie : elle chiffre les sauvegardes','Not set yet: it encrypts the backups'),`<button type="button" class="btn${st.hasKey?'':' pri'}" data-bkpass>${st.hasKey?FE('Changer','Change'):FE('Choisir','Set')}</button>`)
+      +ROW('🗓',FE('Sauvegardes planifiées','Scheduled backups'),st.on?(st.lastErr?`<span class="tm-warn">⚠️ ${esc(st.lastErr)}</span>`:FE('Prochaine : ','Next: ')+dt(st.next)+(st.last?FE(' · dernière ',' · last ')+ago(st.last):'')):FE('Désactivées','Off'),
+        `<select data-bk="every"${st.hasKey?'':' disabled'}><option value="off"${st.on?'':' selected'}>${FE('Désactivées','Off')}</option><option value="jour"${st.on&&st.every==='jour'?' selected':''}>${FE('Chaque jour','Every day')}</option><option value="semaine"${st.on&&st.every==='semaine'?' selected':''}>${FE('Chaque semaine','Every week')}</option></select>
+         <select data-bk="hour"${st.on?'':' disabled'} aria-label="${FE('Heure','Hour')}">${Array.from({length:24},(_,h)=>`<option value="${h}"${h===st.hour?' selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('')}</select>
+         <select data-bk="keep"${st.on?'':' disabled'} aria-label="${FE('Nombre gardé','Number kept')}">${[3,7,14,30,60].map(k=>`<option value="${k}"${k===st.keep?' selected':''}>${FE(`${k} gardées`,`keep ${k}`)}</option>`).join('')}</select>`)
+      +ROW('💾',FE('Sauvegarder maintenant','Back up now'),FE('Comptes, réglages, schémas et historique, dossiers, journal d\'audit (pas les sessions ouvertes)','Accounts, settings, diagrams and history, folders, audit log (not open sessions)'),`<button type="button" class="btn${st.hasKey?' pri':''}" data-bkrun${st.hasKey?'':' disabled'}>${FE('Sauvegarder','Back up')}</button>`)
+      +`<p class="tips" style="margin:10px 0 6px">📁 <code>${esc(st.dir)}</code> — ${FE('copiez régulièrement ces fichiers sur un autre support (disque externe, autre site) : une sauvegarde restée sur le même disque ne protège pas d\'une panne de ce disque.','copy these files regularly to another medium (external drive, another site): a backup left on the same disk does not protect against that disk failing.')}</p>
+      <div class="acc-list">${st.list.length?st.list.map(x=>`<div class="ditem"><span class="ic">${x.kind==='auto'?'🗓':x.kind==='manuelle'?'💾':'↩️'}</span><div class="grow"><b>${dt(x.created)} <span class="badge">${KIND[x.kind]||x.kind}</span></b><small>${x.diagrams??'?'} ${FE('schéma(s)','diagram(s)')} · ${x.users??'?'} ${FE('compte(s)','account(s)')} · ${kb(x.size)}</small></div><button type="button" class="mini" data-bkdl="${esc(x.name)}" title="${FE('Télécharger','Download')}">⬇</button><button type="button" class="mini" data-bkchk="${esc(x.name)}">${FE('Vérifier','Check')}</button><button type="button" class="mini" data-bkrest="${esc(x.name)}">${FE('Restaurer','Restore')}</button><button type="button" class="mini danger" data-bkdel="${esc(x.name)}" title="${FE('Supprimer','Delete')}">✕</button></div>`).join(''):`<small class="tips">${FE('Aucune sauvegarde pour l\'instant.','No backup yet.')}</small>`}</div>
+      <div class="btns" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn" data-bkfile>${FE('Restaurer depuis un fichier…','Restore from a file…')}</button><input type="file" accept=".isobak" id="bkFileIn" hidden></div>`;
+    const ask=()=>uiPrompt(FE('Phrase secrète de la sauvegarde','Backup passphrase'),'',{type:'password',placeholder:FE('Phrase secrète','Passphrase'),ok:FE('Continuer','Continue'),icon:'key'});
+    const summary=r=>FE(`du ${dt(r.created)} · ${r.diagrams} schéma(s), ${r.users} compte(s)`,`from ${dt(r.created)} · ${r.diagrams} diagram(s), ${r.users} account(s)`);
+    const restore=async src=>{const pw=await ask();if(!pw)return;let r;try{r=await this.api('/api/backups/check','POST',{...src,passphrase:pw})}catch(e){return toast('⚠️ '+e.message)}
+      if(!await uiConfirm(FE('Restaurer cette sauvegarde ?','Restore this backup?'),FE(`Sauvegarde ${summary(r)}. Tout ce qui a été fait depuis sera remplacé, pour tous les comptes. L'état actuel est d'abord mis de côté dans une sauvegarde « avant restauration ».`,`Backup ${summary(r)}. Everything done since then will be replaced, for every account. The current state is first kept aside in a "before restore" backup.`),{danger:true,ok:FE('Restaurer','Restore')}))return;
+      try{const x=await this.api('/api/backups/restore','POST',{...src,passphrase:pw,confirm:true});toast(FE('Sauvegarde restaurée ✓ · rechargement…','Backup restored ✓ · reloading…'));setTimeout(()=>location.reload(),1200);if(!x.stillIn)this.me=null}catch(e){toast('⚠️ '+e.message)}};
+    b.onchange=async e=>{const k=e.target.dataset.bk;if(k){const q=s=>b.querySelector(`[data-bk="${s}"]`).value,ev=q('every');
+        try{await this.api('/api/backups','PUT',{on:ev!=='off',every:ev==='off'?st.every:ev,hour:+q('hour'),keep:+q('keep')});toast(ev==='off'?FE('Sauvegardes planifiées désactivées','Scheduled backups off'):FE('Planification enregistrée ✓','Schedule saved ✓'))}catch(er){toast('⚠️ '+er.message)}return this.bkBox()}
+      if(e.target.id==='bkFileIn'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>18e6)return toast('⚠️ '+FE('Fichier trop gros pour un envoi par le navigateur : placez-le dans le dossier des sauvegardes du serveur, il apparaîtra dans la liste.','File too large to send from the browser: put it in the server\'s backup folder, it will appear in the list.'));
+        const data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(f)});restore({data,fileName:f.name})}};
+    b.onclick=async e=>{const t=e.target;try{
+      if(t.closest('[data-bkpass]')){const p1=await uiPrompt(st.hasKey?FE('Nouvelle phrase secrète','New passphrase'):FE('Phrase secrète des sauvegardes','Backup passphrase'),'',{type:'password',message:FE('12 caractères minimum, par exemple quatre mots au hasard. Notez-la hors du serveur (coffre-fort de mots de passe, enveloppe scellée) : sans elle, aucune sauvegarde ne pourra être restaurée.'+(st.hasKey?' Les sauvegardes déjà faites gardent l\'ancienne phrase.':''),'12 characters minimum, for example four random words. Write it down away from the server (password vault, sealed envelope): without it, no backup can be restored.'+(st.hasKey?' Existing backups keep the old passphrase.':'')),placeholder:FE('Phrase secrète','Passphrase'),ok:FE('Continuer','Continue'),icon:'key'});if(!p1)return;
+        if(p1.length<12)return toast('⚠️ '+FE('Phrase secrète trop courte (12 caractères minimum)','Passphrase too short (12 characters minimum)'));
+        const p2=await uiPrompt(FE('Confirmez la phrase secrète','Confirm the passphrase'),'',{type:'password',placeholder:FE('Phrase secrète','Passphrase'),ok:FE('Enregistrer','Save'),icon:'key'});if(!p2)return;if(p1!==p2)return toast('⚠️ '+FE('Les deux saisies sont différentes','The two entries differ'));
+        await this.api('/api/backups','PUT',{on:st.on,every:st.every,hour:st.hour,keep:st.keep,passphrase:p1});toast(FE('Phrase secrète enregistrée ✓','Passphrase saved ✓'));return this.bkBox()}
+      if(t.closest('[data-bkrun]')){t.disabled=true;await this.api('/api/backups/run','POST',{});toast(FE('Sauvegarde faite ✓','Backup done ✓'));return this.bkBox()}
+      const dl=t.closest('[data-bkdl]');if(dl){const r=await fetch('/api/backups/file/'+encodeURIComponent(dl.dataset.bkdl),{credentials:'same-origin'});if(!r.ok)throw new Error(FE('Téléchargement impossible','Download failed'));return download(dl.dataset.bkdl,await r.blob())}
+      const ck=t.closest('[data-bkchk]');if(ck){const pw=await ask();if(!pw)return;const r=await this.api('/api/backups/check','POST',{name:ck.dataset.bkchk,passphrase:pw});return uiConfirm(FE('✓ Sauvegarde lisible','✓ Backup readable'),FE(`Déchiffrée et complète : ${summary(r)}, ${r.files} fichier(s). Elle peut être restaurée.`,`Decrypted and complete: ${summary(r)}, ${r.files} file(s). It can be restored.`),{ok:'OK'})}
+      const rs=t.closest('[data-bkrest]');if(rs)return restore({name:rs.dataset.bkrest});
+      if(t.closest('[data-bkfile]'))return $('#bkFileIn').click();
+      const dd=t.closest('[data-bkdel]');if(dd){if(!await uiConfirm(FE('Supprimer cette sauvegarde ?','Delete this backup?'),dd.dataset.bkdel,{danger:true,ok:FE('Supprimer','Delete')}))return;await this.api('/api/backups/file/'+encodeURIComponent(dd.dataset.bkdel),'DELETE');return this.bkBox()}
+    }catch(er){toast('⚠️ '+er.message)}}},
+  /* Vérification du journal d'audit chaîné */
+  async auVerify(el){if(!el)return;el.className='sso-test';el.textContent=FE('Vérification…','Checking…');
+    try{const r=await this.api('/api/audit/verify');const K={modifiee:FE('ligne modifiée','line modified'),chaine:FE('ligne supprimée, déplacée ou insérée juste avant','line deleted, moved or inserted just before'),'non-scellee':FE('ligne ajoutée sans empreinte','line added without fingerprint'),illisible:FE('ligne illisible','unreadable line'),tronque:FE('fin du journal supprimée','end of the log deleted')};
+      el.className='sso-test '+(r.ok?'ok':'bad');
+      el.innerHTML=r.ok?`✓ ${FE('Journal intègre','Log intact')} : ${r.chained} ${FE('ligne(s) scellée(s)','sealed line(s)')}${r.legacy?` · ${r.legacy} ${FE('ligne(s) plus ancienne(s), d\'avant le scellement','older line(s), from before sealing')}`:''}<br><small>${FE('Empreinte actuelle','Current fingerprint')} : <code>${esc(r.head.slice(0,16))}</code> · ${FE('notez-la ailleurs pour pouvoir prouver plus tard que rien n\'a été retiré.','write it down elsewhere to prove later that nothing was removed.')}</small>`
+        :`⛔ <b>${r.brokenCount} ${FE('anomalie(s)','anomaly(ies)')}</b>${FE(' : le journal a été modifié en dehors d\'Isomesh.',': the log was changed outside Isomesh.')}<br><small>${r.broken.slice(0,8).map(x=>`${esc(x.f)} · ${FE('ligne','line')} ${x.n}${x.t?' · '+new Date(x.t).toLocaleString(I18N.loc):''} : ${K[x.k]||x.k}`).join('<br>')}</small>`}
+    catch(e){el.className='sso-test bad';el.textContent='⚠️ '+e.message}},
   /* Page « Équipe et droits » : réservée aux administrateurs (le serveur refuse aussi ces actions aux autres comptes) */
   async openTeam(tab){const me=this.me;if(!me||!me.admin)return;tab=tab||this.teamTab||'comptes';this.teamTab=tab;let us=[],set={mfa:'facultative'};try{[us,set]=await Promise.all([this.api('/api/users'),this.api('/api/settings')])}catch(e){return toast('⚠️ '+e.message)}
     const need=u=>set.mfa==='tous'||(set.mfa==='admins'&&u.role==='admin'),mfaCell=u=>u.mfa?'<small class="tm-ok" title="Code à 6 chiffres demandé à chaque connexion">✓ active</small>':need(u)?'<small class="tm-warn" title="Sera demandée à sa prochaine connexion">à activer</small>':'<small class="tm-no">—</small>';
@@ -2185,7 +2267,7 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
     const row=u=>`<tr><td><div class="tm-who"><span class="av" style="--c:${u.color};margin:0;width:28px;height:28px;font-size:10px">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b>${u.id===me.id?' <small>(vous)</small>':''}${u.sso?` <span class="badge" title="${FE('Lié au compte d\'entreprise','Linked to the company account')}">SSO</span>`:''}<br><small>${esc(u.username)}</small></div></div></td><td>${roleSel(u)}</td><td style="text-align:center">${fold(u)}</td><td style="text-align:center">${mfaCell(u)}</td><td>${u.id===me.id?'':`<button class="mini" data-reset="${u.id}" title="Définir un mot de passe provisoire">🔑 Mot de passe</button> ${u.mfa?`<button class="mini" data-mfareset="${u.id}" title="Téléphone perdu : retire sa double authentification, il ou elle la réactivera">🔐 Réinitialiser</button> `:''}<button class="mini danger" data-deluser="${u.id}" title="Supprimer ce compte">Supprimer</button>`}</td></tr>`;
     const R=(ic,t,items)=>`<div class="tm-role"><b>${ic} ${t}</b><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
     this.card(`<div class="tm-head"><h3>👥 Équipe et droits</h3></div>
-      ${PTABS([['comptes','👥 '+FE('Comptes','Accounts')+' ('+us.length+')'],['securite','🔐 '+FE('Sécurité','Security')],['journal','🛡 '+FE('Journal d\'audit','Audit log')]],tab)}
+      ${PTABS([['comptes','👥 '+FE('Comptes','Accounts')+' ('+us.length+')'],['securite','🔐 '+FE('Sécurité','Security')],['sauvegardes','💾 '+FE('Sauvegardes','Backups')],['journal','🛡 '+FE('Journal d\'audit','Audit log')]],tab)}
       <div class="pane" data-pane="comptes"${tab==='comptes'?'':' hidden'}>
       <div class="tm-wrap"><table class="utable tm-table"><thead><tr><th>Personne</th><th>Rôle</th><th title="Créer des dossiers d'équipe, les réserver à certains comptes, transformer un dossier personnel en dossier d'équipe ou l'inverse">Peut organiser les<br>dossiers d'équipe</th><th title="Code à 6 chiffres demandé à la connexion">Double<br>authentification</th><th></th></tr></thead><tbody>${selfFirst.map(row).join('')}</tbody></table></div>
       <details class="sec" style="margin-top:12px"><summary>+ Ajouter un compte</summary><form id="fNew"><div class="row2">${F('Identifiant','<input type="text" name="username" required>')}${F('Nom affiché','<input type="text" name="name">')}</div><div class="row2">${F('Mot de passe provisoire','<div class="pw-row"><input type="password" name="password" minlength="12" required placeholder="12 caractères minimum" autocomplete="new-password"><button type="button" class="mini" data-pwshow title="Afficher / masquer">👁</button><button type="button" class="mini" data-pwgen title="Générer un mot de passe solide">Générer</button></div>')}${F('Rôle','<select name="role"><option value="member">Membre</option><option value="viewer">Lecteur (lecture seule)</option><option value="admin">Administrateur</option></select>')}</div><div class="err" id="eNew"></div><div class="btns" style="margin-top:0"><button class="btn pri">Créer le compte</button></div></form></details>
@@ -2218,9 +2300,11 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       </div>
       <div class="pane" data-pane="journal"${tab==='journal'?'':' hidden'}>
       <button type="button" class="tm-audit" data-audit><span>🛡</span><div><b>Journal d'audit</b><small>Connexions, échecs de connexion, changements de comptes, de droits et de dossiers, suppressions : qui, quoi, quand.</small></div><i data-aubadge hidden></i><em>Ouvrir →</em></button>
+      <div class="srow" style="margin-top:6px"><span class="ic">🔗</span><div class="grow"><b>${FE('Intégrité du journal','Log integrity')}</b><small>${FE('Chaque ligne est scellée avec l\'empreinte de la précédente : une ligne modifiée, supprimée ou ajoutée à la main est détectée.','Each line is sealed with the fingerprint of the previous one: a line changed, deleted or added by hand is detected.')}</small></div><div class="acts"><button type="button" class="btn" data-auverify>${FE('Vérifier','Check')}</button></div></div><div id="auVerify"></div>
       </div>
+      <div class="pane" data-pane="sauvegardes"${tab==='sauvegardes'?'':' hidden'}><div id="bkBox"><small>Chargement…</small></div></div>
       <div class="btns" style="justify-content:space-between"><button class="btn" data-cmd="account">← Mon compte</button><button class="btn" data-close>Fermer</button></div>`,true,true);
-    const c=$('#netCard');c.className='card tmcard';AUBADGE.refresh();
+    const c=$('#netCard');c.className='card tmcard';AUBADGE.refresh();this.bkBox();
     {const fs_=$('#fSso');if(fs_){const val=()=>{const d=Object.fromEntries(new FormData(fs_));return{...d,on:fs_.on.checked,autoCreate:fs_.autoCreate.checked}};
       const save=async()=>{this.ssoOpen=true;$('#eSso').textContent='';const r=await this.api('/api/settings','PUT',{oidc:val()});fs_.secret.value='';if(r.oidc.hasSecret)fs_.secret.placeholder=FE('•••••• enregistré (laisser vide pour le garder)','•••••• saved (leave empty to keep it)');return r};
       fs_.onsubmit=async e=>{e.preventDefault();try{const r=await save();toast(r.oidc.on?FE('Connexion d\'entreprise activée ✓','Company sign-in turned on ✓'):FE('Réglages enregistrés','Settings saved'));this.sso=r.oidc.on?{label:r.oidc.label}:null}catch(er){$('#eSso').textContent=er.message}};
@@ -2238,6 +2322,7 @@ const NET={on:false,right:'manage',me:null,ws:null,cid:null,diag:null,peers:new 
       try{await this.api('/api/users/'+r,'PATCH',{role:e.target.value});toast('Rôle de '+u.name+' : '+ROLE_LBL[e.target.value]+' ✓');this.openTeam()}catch(er){toast('⚠️ '+er.message);this.openTeam()}};
     c.onclick=async e=>{const t=e.target,ds=t.dataset;
       {const pt=t.closest('[data-ptab]');if(pt){this.teamTab=pt.dataset.ptab;return PTABS.show(c,pt.dataset.ptab)}}
+      if(t.closest('[data-auverify]'))return this.auVerify($('#auVerify'));
       if(t.closest('[data-pwshow]')){const i=$('#fNew [name=password]');i.type=i.type==='password'?'text':'password';return}
       if(t.closest('[data-pwgen]')){const i=$('#fNew [name=password]'),A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(16));i.value=[...r].map(x=>A[x%A.length]).join('').replace(/(.{4})(?!$)/g,'$1-');i.type='text';return}
       try{
@@ -2521,10 +2606,186 @@ function runChecks(){const out=[],byIp=new Map();
       const gp=gwProblem(a,ca);if(gp)out.push({sev:'err',msg:FE(`Zone « ${a.label} » : `,`Zone "${a.label}": `)+gp,id:a.id,p});
       for(const b of zs.slice(i+1)){const cb=parseCidr(b.cidr);if(cb&&(inCidr(ca.net,cb)||inCidr(cb.net,ca)))out.push({sev:'warn',msg:`Les sous-réseaux de « ${a.label} » (${a.cidr}) et « ${b.label} » (${b.cidr}) se chevauchent`,id:b.id,p})}});
     const{ap}=articulation(p);for(const id of ap){const n=p.items.find(i=>i.id===id);if(n)out.push({sev:'info',msg:`Point de défaillance unique : ${nodeName(n)} (sa panne isole une partie du réseau)`,id,p})}}
+  /* matrice des flux : contrôlée dès qu'elle est utilisée sur ce schéma */
+  if(Array.isArray(S.doc.flows))out.push(...FLOWS.checks());
   const o={err:0,warn:1,info:2};return out.sort((a,b)=>o[a.sev]-o[b.sev])}
 let chkT=null;
 function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(()=>{if(!S.doc)return;const l=runChecks(),n=l.filter(x=>x.sev!=='info').length,b=$('#chkBadge');b.hidden=!n;b.textContent=n>99?'99+':n;b.style.background=l.some(x=>x.sev==='err')?'#ef4444':'#f59e0b'},450)}
 function fixOrphans(){let n=0;for(const p of S.doc.pages){const ids=new Set(p.items.map(i=>i.id)),b=p.items.length;p.items=p.items.filter(c=>c.kind!=='conn'||(!c.from.id||ids.has(c.from.id))&&(!c.to.id||ids.has(c.to.id)));n+=b-p.items.length}commit();render();toast(n+' connecteur(s) orphelin(s) supprimé(s)')}
+
+/* ---------- matrice des flux entre zones ----------
+   Référentiels :
+   - ANSSI, guide « Cartographie du système d'information » : vue de l'infrastructure logique (zones, sous-réseaux, flux) ;
+   - Mercator (outil libre aligné sur ce guide) : champs des flux logiques (source, destination, protocole, ports, action,
+     équipement de filtrage) et des flux applicatifs (chiffré, bidirectionnel) ;
+   - ANSSI, notes techniques sur la politique de filtrage d'un pare-feu : seuls les flux légitimes et documentés sont autorisés,
+     chacun justifié par un besoin, revu régulièrement, et tout le reste est interdit (règle finale d'interdiction).
+   Les flux sont rangés dans le schéma (S.doc.flows) et suivent l'historique, la collaboration et les exports. */
+const FLOWS={st:{view:'matrix',edit:null,cell:null},
+  list(){return(S.doc&&Array.isArray(S.doc.flows))?S.doc.flows:[]},
+  save(l){S.doc.flows=l;commit();scheduleChecks()},
+  zones(){const out=[];S.doc.pages.forEach(p=>{for(const z of p.items)if(z.kind==='zone')out.push({z,p})});return out},
+  isNet(n){return/^(firewall|router|waf|lb|vpn|nat)$/.test(n.icon)},
+  isInternet(n){return(n.icon==='globe'||n.icon==='cloud'||n.icon==='cloudpub')&&/internet|wan|web/i.test(nodeName(n)+' '+(n.sub||''))||n.icon==='globe'},
+  isDmz(z){return/dmz|expos|frontal|bastion/i.test(z.label||'')},
+  /* zone d'une extrémité : 'internet', '*' (tout), id de zone, ou null (inconnue) */
+  zoneKey(e){if(!e)return null;if(e.t==='internet')return'internet';if(e.t==='any')return'*';
+    if(e.t==='zone')return findItem(e.id)?e.id:null;
+    if(e.t==='node'){const f=findItem(e.id);if(!f)return null;if(this.isInternet(f.it))return'internet';const z=zoneOfNode(f.it,S.doc.pages[f.pi]);return z?z.id:null}
+    if(e.t==='net'){const c=parseCidr(String(e.v||'').includes('/')?e.v:e.v+'/32');if(!c)return null;const z=this.zones().filter(({z})=>{const zc=parseCidr(z.cidr);return zc&&inCidr(c.net,zc)}).sort((a,b)=>parseCidr(b.z.cidr).bits-parseCidr(a.z.cidr).bits)[0];return z?z.z.id:null}
+    return null},
+  zName(k){if(k==='internet')return'Internet';if(k==='*')return FE('Tout','Any');const f=findItem(k);return f?f.it.label||FE('Zone','Zone'):'?'},
+  eName(e){if(!e)return'—';if(e.t==='internet')return'Internet';if(e.t==='any')return FE('Tout','Any');if(e.t==='net')return e.v||'?';
+    const f=findItem(e.id);if(!f)return'⚠️ '+FE('supprimé','deleted');return e.t==='zone'?(f.it.label||'Zone')+(f.it.cidr?' ('+f.it.cidr+')':''):nodeName(f.it)},
+  /* plage d'adresses d'une extrémité, pour l'export (source_ip_range / dest_ip_range de Mercator) */
+  eRange(e){if(!e)return'';if(e.t==='internet'||e.t==='any')return'0.0.0.0/0';if(e.t==='net')return e.v||'';const f=findItem(e.id);if(!f)return'';return e.t==='zone'?f.it.cidr||'':ipsOf(f.it).join(' ')},
+  /* zones reliées sur le schéma : un chemin de liaisons qui ne traverse que des équipements hors zone (pare-feu, routeur…) */
+  reach(){const pairs=new Map(),key=(a,b)=>[a,b].sort().join('|');
+    for(const p of S.doc.pages){const nodes=p.items.filter(i=>i.kind==='node'),zk=new Map(),adj=new Map(nodes.map(n=>[n.id,[]]));
+      for(const n of nodes){const z=this.isInternet(n)?'internet':(zoneOfNode(n,p)||{}).id||null;zk.set(n.id,z)}
+      for(const c of p.items)if(c.kind==='conn'&&adj.has(c.from.id)&&adj.has(c.to.id)){adj.get(c.from.id).push(c.to.id);adj.get(c.to.id).push(c.from.id)}
+      for(const Z of new Set([...zk.values()].filter(Boolean))){const start=nodes.filter(n=>zk.get(n.id)===Z).map(n=>n.id),seen=new Set(start),q=start.map(id=>[id,[]]);
+        while(q.length){const[id,via]=q.shift();for(const nb of adj.get(id)){if(seen.has(nb))continue;seen.add(nb);const w=zk.get(nb),nn=nodes.find(x=>x.id===nb);
+          if(w&&w!==Z){const k=key(Z,w);if(!pairs.has(k))pairs.set(k,{a:Z,b:w,via:[...new Set(via)]});continue}
+          q.push([nb,w===Z?via:[...via,nodeName(nn)]])}}}}
+    return pairs},
+  /* zones joignables par un chemin quelconque du schéma, même en traversant d'autres zones (Internet → DMZ → LAN) */
+  joined(){const out=new Set();
+    for(const p of S.doc.pages){const nodes=p.items.filter(i=>i.kind==='node'),par=new Map(nodes.map(n=>[n.id,n.id])),root=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x};
+      for(const c of p.items)if(c.kind==='conn'&&par.has(c.from.id)&&par.has(c.to.id))par.set(root(c.from.id),root(c.to.id));
+      const zr=new Map();for(const n of nodes){const z=this.isInternet(n)?'internet':(zoneOfNode(n,p)||{}).id;if(!z)continue;if(!zr.has(z))zr.set(z,new Set());zr.get(z).add(root(n.id))}
+      const ks=[...zr.keys()];for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++)if([...zr.get(ks[i])].some(r=>zr.get(ks[j]).has(r)))out.add([ks[i],ks[j]].sort().join('|'))}
+    return out},
+  CLEAR:{21:'FTP',23:'Telnet',69:'TFTP',80:'HTTP',110:'POP3',143:'IMAP',161:'SNMP v1/v2',389:'LDAP',512:'rexec',513:'rlogin',514:'rsh / syslog',1433:'SQL Server',3306:'MySQL',5900:'VNC'},
+  ports(s){const out=[];for(const t of String(s||'').split(/[\s,;]+/).filter(Boolean)){const m=t.match(/^(\d{1,5})(?:-(\d{1,5}))?$/);if(m)out.push([+m[1],+(m[2]||m[1])])}return out},
+  wide(f){return f.proto==='IP'||(f.proto!=='ICMP'&&!this.ports(f.ports).length)||this.ports(f.ports).some(([a,b])=>b-a>=1000)},
+  checks(){const out=[],today=new Date().toISOString().slice(0,10),l=this.list(),pg=S.doc.pages[0],reach=this.reach(),joined=this.joined();
+    const add=(sev,msg,f)=>out.push({sev,msg:FE('Flux','Flow')+(f?` « ${f.name||this.eName(f.src)+' → '+this.eName(f.dst)} »`:'')+FE(' : ',': ')+msg,p:pg,flow:f?f.id:null});
+    for(const f of l){if(f.on===false)continue;const A=this.zoneKey(f.src),B=this.zoneKey(f.dst),allow=f.act!=='deny';
+      if((f.src&&f.src.t!=='any'&&f.src.t!=='internet'&&f.src.t!=='net'&&!findItem(f.src.id))||(f.dst&&f.dst.t!=='any'&&f.dst.t!=='internet'&&f.dst.t!=='net'&&!findItem(f.dst.id))){add('err',FE('la source ou la destination a été supprimée du schéma','the source or destination was deleted from the diagram'),f);continue}
+      if(!allow)continue;
+      if(A==='*'||B==='*')add('warn',FE('source ou destination « Tout » : restreignez aux seules machines qui en ont besoin','source or destination "Any": restrict it to the machines that need it'),f);
+      if(this.wide(f))add('warn',FE('tous les ports (ou une très large plage) : n\'ouvrez que les ports nécessaires','all ports (or a very wide range): only open the ports needed'),f);
+      if(!String(f.why||'').trim())add('warn',FE('pas de justification : chaque flux autorisé doit répondre à un besoin documenté','no justification: every allowed flow must answer a documented need'),f);
+      if(f.review&&f.review<today)add('warn',FE('date de revue dépassée ('+f.review+')','review date passed ('+f.review+')'),f);
+      if(f.enc!=='oui'){const cl=this.ports(f.ports).flatMap(([a,b])=>Object.keys(this.CLEAR).filter(p=>p>=a&&p<=b).map(p=>this.CLEAR[p]));if(cl.length)add('warn',FE('protocole en clair ('+[...new Set(cl)].join(', ')+') : préférez sa version chiffrée','clear-text protocol ('+[...new Set(cl)].join(', ')+'): prefer its encrypted version'),f)}
+      if(A==='internet'&&B&&B!=='internet'&&B!=='*'){const z=findItem(B);if(z&&!this.isDmz(z.it))add('warn',FE(`entrant depuis Internet vers « ${z.it.label} » : un service exposé doit être placé en DMZ`,`inbound from the Internet to "${z.it.label}": an exposed service belongs in a DMZ`),f)}
+      if(A&&B&&A!==B&&A!=='*'&&B!=='*'&&!joined.has([A,B].sort().join('|')))add('warn',FE(`aucun chemin dessiné entre « ${this.zName(A)} » et « ${this.zName(B)} »`,`no path drawn between "${this.zName(A)}" and "${this.zName(B)}"`),f)}
+    /* zones reliées sur le schéma sans aucun flux documenté entre elles */
+    for(const{a,b,via}of reach.values()){const has=l.some(f=>{if(f.on===false)return false;const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===a&&B===b)||(A===b&&B===a)||A==='*'||B==='*'});
+      if(!has)out.push({sev:'info',msg:FE(`Zones reliées sur le schéma sans flux documenté : « ${this.zName(a)} » ↔ « ${this.zName(b)} »`,`Zones linked on the diagram with no documented flow: "${this.zName(a)}" ↔ "${this.zName(b)}"`)+(via.length?FE(' (par ',' (through ')+via.slice(0,3).join(', ')+')':''),p:pg,pair:[a,b]})}
+    return out},
+  /* flux d'une case de la matrice (avec ceux « dans les deux sens » enregistrés à l'envers) */
+  cellFlows(a,b){return this.list().filter(f=>f.on!==false&&((this.zoneKey(f.src)===a&&this.zoneKey(f.dst)===b)||(f.bidir&&this.zoneKey(f.src)===b&&this.zoneKey(f.dst)===a)))},
+  /* panneau de droite : résumé, ou détail de la case choisie */
+  detail(sel,warnOf,tot,dis){
+    if(!sel)return`<h4>${FE('Vue d\'ensemble','Overview')}</h4>
+      <div class="fl-kpi"><div class="ok"><b>${tot.ok}</b><span>${FE('flux autorisés','allowed flows')}</span></div><div class="no"><b>${tot.no}</b><span>${FE('interdits explicitement','explicitly denied')}</span></div><div class="gap"><b>${tot.gap}</b><span>${FE('liaisons à documenter','links to document')}</span></div><div class="warn"><b>${tot.warn}</b><span>${FE('flux à vérifier','flows to check')}</span></div></div>
+      <p class="tips">👆 ${FE('Cliquez une case pour voir ses flux, les modifier ou en ajouter. Double-cliquez une case vide pour y créer un flux.','Click a cell to see its flows, edit them or add some. Double-click an empty cell to create a flow there.')}</p>`;
+    const[a,b]=sel,fs=this.cellFlows(a,b),SEV={err:'⛔',warn:'⚠️',info:'ℹ️'};
+    return`<div class="fl-dh"><h4>${esc(this.zName(a))} <span>→</span> ${esc(this.zName(b))}</h4><button class="lb" data-flsel title="${FE('Fermer','Close')}">✕</button></div>
+      <div class="fl-dacts">${a!==b?`<button class="mini" data-flswap>⇄ ${FE('Sens inverse','Reverse')}</button>`:''}${a!=='internet'||b!=='internet'?`<button class="mini" data-flsee>⌖ ${FE('Voir sur le schéma','Show on the diagram')}</button>`:''}</div>
+      ${fs.length?fs.map(f=>{const w=warnOf.get(f.id)||[];return`<div class="fl-card${f.act==='deny'?' deny':''}${w.length?' warn':''}">
+        <div class="fl-ct"><b>${esc(f.name||'—')}</b>${dis?'':`<span><button class="lb" data-fle="${f.id}" title="${FE('Modifier','Edit')}">✎</button><button class="lb" data-fld="${f.id}" title="${FE('Supprimer','Delete')}">✕</button></span>`}</div>
+        <div class="fl-cm"><span class="fl-act ${f.act==='deny'?'no':'ok'}">${f.act==='deny'?FE('Interdire','Deny'):FE('Autoriser','Allow')}</span><code>${esc(f.proto||'TCP')}${f.proto!=='ICMP'&&f.proto!=='IP'?' '+esc(f.ports||FE('tous','all')):''}</code>${f.enc==='oui'?'<span title="'+FE('Chiffré','Encrypted')+'">🔒</span>':f.enc==='non'?'<span title="'+FE('Non chiffré','Not encrypted')+'">🔓</span>':''}${f.bidir?'<span title="'+FE('Dans les deux sens','Both ways')+'">⇄</span>':''}</div>
+        <small>${esc(this.eName(f.src))} → ${esc(this.eName(f.dst))}${f.via&&findItem(f.via)?' · '+FE('par ','via ')+esc(nodeName(findItem(f.via).it)):''}</small>
+        ${f.why?`<p>${esc(f.why)}</p>`:''}${f.owner||f.review?`<small>${f.owner?'👤 '+esc(f.owner):''}${f.owner&&f.review?' · ':''}${f.review?'🗓 '+FE('revue ','review ')+esc(f.review):''}</small>`:''}
+        ${w.map(c=>`<div class="fl-cw">${SEV[c.sev]} ${esc(c.msg.replace(/^[^»]*» : |^[^:]*: /,''))}</div>`).join('')}</div>`}).join('')
+      :`<p class="tips">${a!==b&&this.reach().has([a,b].sort().join('|'))?FE('Ces zones sont reliées sur le schéma, mais aucun flux n\'est documenté : tout est interdit par la règle finale. Ajoutez les flux réellement nécessaires.','These zones are linked on the diagram, but no flow is documented: everything is denied by the final rule. Add the flows really needed.'):FE('Aucun flux : tout est interdit par la règle finale d\'interdiction.','No flow: everything is denied by the final deny rule.')}</p>`}
+      ${dis?'':`<button class="btn pri fl-addhere" data-fladdsel>+ ${FE('Ajouter un flux','Add a flow')} ${esc(this.zName(a))} → ${esc(this.zName(b))}</button>`}`},
+  /* ---- affichage dans l'inventaire (onglet « Flux ») ---- */
+  render(el){const st=this.st,l=this.list(),ck=this.checks(),nW=ck.filter(c=>c.sev!=='info').length,dis=S.ro;
+    if(st.view==='edit')return this.form(el);
+    const tabs=`<div class="fl-bar"><div class="tabs" style="margin:0">${[['matrix',FE('Matrice','Matrix')],['list',FE('Liste','List')+` (${l.length})`],['chk',FE('Contrôles','Checks')+(nW?` (${nW})`:'')]].map(([k,t])=>`<button class="tab${st.view===k?' on':''}" data-flv="${k}">${t}</button>`).join('')}</div><span style="flex:1"></span>
+      ${dis?'':`<button class="mini" data-fla="draft" title="${FE('Une ligne à compléter pour chaque paire de zones reliées sur le schéma sans flux','One line to complete for each pair of zones linked on the diagram without a flow')}">${FE('Brouillon depuis le schéma','Draft from the diagram')}</button><button class="mini" data-fla="add">+ ${FE('Ajouter un flux','Add a flow')}</button>`}<button class="mini" data-fla="csv">${FE('Exporter CSV','Export CSV')}</button></div>
+      <p class="tips fl-ref">${FE('Construite d\'après le guide de cartographie du SI de l\'ANSSI (vue de l\'infrastructure logique) et le modèle de flux de Mercator. Règle de filtrage recommandée par l\'ANSSI : seuls les flux listés et justifiés sont autorisés, <b>tout le reste est interdit</b>.','Built from the ANSSI information system mapping guide (logical infrastructure view) and the Mercator flow model. Filtering rule recommended by ANSSI: only listed and justified flows are allowed, <b>everything else is denied</b>.')}</p>`;
+    let h='';
+    if(st.view==='matrix'){const zs=this.zones(),keys=[...zs.map(x=>x.z.id)],hasNet=l.some(f=>[this.zoneKey(f.src),this.zoneKey(f.dst)].includes('internet'))||allNodes().some(({n})=>this.isInternet(n));if(hasNet)keys.push('internet');
+      if(!keys.length)h=`<p class="tips" style="padding:10px">${FE('Dessinez d\'abord des zones (outil Zone) : la matrice croise les zones sources et destinations.','First draw zones (Zone tool): the matrix crosses source and destination zones.')}</p>`;
+      else{const reach=this.reach(),warnOf=new Map();for(const c of ck)if(c.flow)warnOf.set(c.flow,(warnOf.get(c.flow)||[]).concat(c));
+        const info=k=>{if(k==='internet')return{nm:'Internet',sub:FE('extérieur','outside'),col:'#64748b',ic:'🌐'};const f=findItem(k);return{nm:(f&&f.it.label)||'Zone',sub:(f&&f.it.cidr)||'',col:(f&&f.it.color)||'#4f7cf7',ic:''}};
+        const any=(a,b)=>l.some(f=>f.on!==false&&((this.zoneKey(f.src)===a&&this.zoneKey(f.dst)===b)||(this.zoneKey(f.src)===b&&this.zoneKey(f.dst)===a)));
+        const portsOf=fs=>{const p=[...new Set(fs.filter(f=>f.act!=='deny').map(f=>f.proto==='ICMP'||f.proto==='IP'?f.proto:(f.ports||FE('tous','all'))).flatMap(x=>String(x).split(/[\s,;]+/)).filter(Boolean))];return p.length>3?p.slice(0,3).join(' · ')+' …':p.join(' · ')};
+        const cell=(a,b,i,j)=>{const fs=this.cellFlows(a,b),ok=fs.filter(f=>f.act!=='deny').length,no=fs.length-ok,gap=a!==b&&!any(a,b)&&reach.has([a,b].sort().join('|')),warn=fs.some(f=>warnOf.has(f.id)),sel=st.sel&&st.sel[0]===a&&st.sel[1]===b;
+          const t=fs.length?`${ok} ${FE('autorisé(s)','allowed')}${no?`, ${no} ${FE('interdit(s)','denied')}`:''}`:gap?FE('reliées sur le schéma, aucun flux documenté','linked on the diagram, no documented flow'):FE('aucun flux : interdit par la règle finale','no flow: denied by the final rule');
+          return`<td class="fl-c${ok?' ok':''}${no&&!ok?' no':''}${gap?' gap':''}${a===b?' diag':''}${sel?' sel':''}" data-flc="${a}|${b}" data-r="${i}" data-k="${j}" title="${esc(info(a).nm+' → '+info(b).nm+' : '+t)}">
+            ${fs.length?`<div class="fl-n">${ok?`<b>${ok}</b>`:''}${no?`<span class="fl-x">${no}✕</span>`:''}${warn?'<span class="fl-w" title="'+FE('À vérifier','To check')+'">⚠</span>':''}</div>${ok?`<small class="fl-p">${esc(portsOf(fs))}</small>`:''}`:gap?`<div class="fl-n"><em>?</em></div><small class="fl-p">${FE('à documenter','to document')}</small>`:'<span class="fl-0">·</span>'}</td>`};
+        const hd=(k,tag)=>{const x=info(k);return`<${tag} class="fl-h" data-flh="${k}"><span class="fl-hd"><i style="background:${x.col}"></i><b>${x.ic?x.ic+' ':''}${esc(x.nm)}</b></span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</${tag}>`};
+        const tot={ok:l.filter(f=>f.on!==false&&f.act!=='deny').length,no:l.filter(f=>f.on!==false&&f.act==='deny').length,gap:[...reach.values()].filter(r=>!any(r.a,r.b)).length,warn:new Set(ck.filter(c=>c.flow&&c.sev!=='info').map(c=>c.flow)).size};
+        h=`<div class="fl-wrap"><div class="fl-grid"><table class="fl-m"><thead><tr><th class="fl-corner"><span>${FE('Destination →','Destination →')}</span><span>${FE('↓ Source','↓ Source')}</span></th>${keys.map(k=>hd(k,'th')).join('')}</tr></thead>
+          <tbody>${keys.map((a,i)=>`<tr>${hd(a,'th')}${keys.map((b,j)=>cell(a,b,i,j)).join('')}</tr>`).join('')}</tbody></table>
+          <div class="fl-leg"><span><i class="fl-sw ok"></i>${FE('autorisé','allowed')}</span><span><i class="fl-sw no"></i>${FE('interdit explicitement','explicitly denied')}</span><span><i class="fl-sw gap"></i>${FE('à documenter','to document')}</span><span><b class="fl-w">⚠</b> ${FE('à vérifier','to check')}</span><span>· ${FE('interdit (règle finale)','denied (final rule)')}</span></div></div>
+          <aside class="fl-det" id="flDet">${this.detail(st.sel,warnOf,tot,dis)}</aside></div>`;this._ctx={warnOf,tot,dis}}}
+    else if(st.view==='list'){const fl=st.cell?l.filter(f=>{const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===st.cell[0]&&B===st.cell[1])||(f.bidir&&A===st.cell[1]&&B===st.cell[0])}):l;
+      const ACT={allow:`<span class="fl-act ok">${FE('Autoriser','Allow')}</span>`,deny:`<span class="fl-act no">${FE('Interdire','Deny')}</span>`},warnOf=new Map();for(const c of ck)if(c.flow)warnOf.set(c.flow,(warnOf.get(c.flow)||[]).concat(c.msg.replace(/^[^:]+: ?/,'')));
+      h=(st.cell?`<div class="fl-filter">${FE('Filtré : ','Filtered: ')}<b>${esc(this.zName(st.cell[0]))} → ${esc(this.zName(st.cell[1]))}</b> <button class="mini" data-fla="unfilter">✕ ${FE('Tout afficher','Show all')}</button>${dis?'':` <button class="mini" data-fla="addcell">+ ${FE('Ajouter ici','Add here')}</button>`}</div>`:'')
+        +(fl.length?`<div class="invwrap"><table class="inv fl-t"><thead><tr><th>#</th><th>${FE('Nom','Name')}</th><th>${FE('Source','Source')}</th><th>${FE('Destination','Destination')}</th><th>${FE('Protocole / ports','Protocol / ports')}</th><th>Action</th><th>${FE('Chiffré','Encrypted')}</th><th>${FE('Pare-feu','Firewall')}</th><th>${FE('Justification','Justification')}</th><th>${FE('Responsable','Owner')}</th><th>${FE('Revue','Review')}</th><th></th></tr></thead><tbody>${fl.map(f=>{const w=warnOf.get(f.id);return`<tr class="${f.on===false?'fl-off':''}"><td><small>${l.indexOf(f)+1}</small></td><td>${w?`<span class="sev warn" title="${esc(w.join('\n'))}"></span> `:''}${esc(f.name||'—')}</td><td>${esc(this.eName(f.src))}</td><td>${f.bidir?'⇄ ':''}${esc(this.eName(f.dst))}</td><td><code>${esc(f.proto||'TCP')}${f.proto!=='ICMP'&&f.proto!=='IP'?' '+esc(f.ports||FE('tous','all')):''}</code></td><td>${ACT[f.act==='deny'?'deny':'allow']}</td><td>${f.enc==='oui'?'🔒':f.enc==='non'?'—':'?'}</td><td>${f.via&&findItem(f.via)?esc(nodeName(findItem(f.via).it)):''}</td><td><small>${esc(f.why||'')}</small></td><td><small>${esc(f.owner||'')}</small></td><td><small>${esc(f.review||'')}</small></td><td style="white-space:nowrap">${dis?'':`<button class="lb" data-fle="${f.id}" title="${FE('Modifier','Edit')}">✎</button><button class="lb" data-fld="${f.id}" title="${FE('Supprimer','Delete')}">✕</button>`}</td></tr>`}).join('')}
+          <tr class="fl-final"><td></td><td>${FE('Règle finale','Final rule')}</td><td>${FE('Tout','Any')}</td><td>${FE('Tout','Any')}</td><td><code>IP</code></td><td>${ACT.deny}</td><td colspan="6"><small>${FE('Tout flux non listé ci-dessus est interdit (ANSSI).','Any flow not listed above is denied (ANSSI).')}</small></td></tr></tbody></table></div>`
+          :`<p class="tips" style="padding:10px">${FE('Aucun flux. Ajoutez-en un, ou partez du brouillon généré depuis les liaisons entre zones.','No flow yet. Add one, or start from the draft generated from the links between zones.')}</p>`)}
+    else h=ck.length?`<div class="invwrap">${ck.map(c=>`<div class="issue"><i class="sev ${c.sev}"></i><span>${esc(c.msg)}</span>${c.flow&&!dis?`<button class="lb" data-fle="${c.flow}" title="${FE('Modifier','Edit')}">✎</button>`:''}${c.pair&&!dis?`<button class="mini" data-flp="${c.pair.join('|')}">+ ${FE('Documenter','Document')}</button>`:''}</div>`).join('')}</div>`:`<p style="padding:14px">✅ ${FE('Aucun problème : chaque flux est justifié, restreint et cohérent avec le schéma.','No problem: every flow is justified, restricted and consistent with the diagram.')}</p>`;
+    el.innerHTML=tabs+h;
+    /* survol : la ligne et la colonne de la case s'allument ; double-clic : nouveau flux dans cette case */
+    el.onmouseover=e=>{const c=e.target.closest('td[data-flc]'),m=el.querySelector('.fl-m');if(!m)return;m.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));if(!c)return;
+      const r=+c.dataset.r,k=+c.dataset.k,rows=m.querySelectorAll('tbody tr');rows[r].querySelector('th').classList.add('hl');m.querySelectorAll('thead th.fl-h')[k].classList.add('hl');
+      rows.forEach((tr,i)=>tr.querySelectorAll('td').forEach((td,j)=>{if((i===r&&j<=k)||(j===k&&i<=r))td.classList.add('hl')}))};
+    el.onmouseleave=()=>el.querySelectorAll('.fl-m .hl').forEach(x=>x.classList.remove('hl'));
+    el.ondblclick=e=>{const c=e.target.closest('td[data-flc]');if(!c||dis)return;const[a,b]=c.dataset.flc.split('|'),ep=k=>k==='internet'?{t:'internet'}:{t:'zone',id:k};st.sel=[a,b];st.edit={new:true,src:ep(a),dst:ep(b)};st.back='matrix';st.view='edit';this.render(el)};
+    el.onclick=e=>{const t=e.target,d=(t.closest('[data-flv],[data-fla],[data-flc],[data-fle],[data-fld],[data-flp],[data-flsel],[data-flswap],[data-flsee],[data-fladdsel]')||{}).dataset;if(!d)return;
+      if(d.flv){st.view=d.flv;st.cell=null;return this.render(el)}
+      /* sélection d'une case : seuls l'encadré et le panneau de droite changent (la matrice reste en place, double-clic compris) */
+      const pick=k=>{st.sel=k;el.querySelectorAll('td.fl-c.sel').forEach(x=>x.classList.remove('sel'));if(k){const c=el.querySelector(`td[data-flc="${k.join('|')}"]`);if(c)c.classList.add('sel')}const x=this._ctx;$('#flDet').innerHTML=this.detail(k,x.warnOf,x.tot,x.dis)};
+      if(d.flc){const k=d.flc.split('|');return pick(st.sel&&st.sel.join('|')===d.flc&&e.detail<2?null:k)}
+      if(d.flsel!==undefined)return pick(null);
+      if(d.flswap!==undefined)return pick([st.sel[1],st.sel[0]]);
+      if(d.flsee!==undefined){const ids=st.sel.filter(k=>k!=='internet'&&findItem(k));if(!ids.length)return;closeModals();const f=findItem(ids[0]);if(f&&f.pi!==S.cur)goPage(f.pi);S.sel=new Set(ids);render();return locate(ids[0])}
+      if(d.fladdsel!==undefined){const ep=k=>k==='internet'?{t:'internet'}:{t:'zone',id:k};st.edit={new:true,src:ep(st.sel[0]),dst:ep(st.sel[1])};st.back='matrix';st.view='edit';return this.render(el)}
+      if(d.fla==='unfilter'){st.cell=null;return this.render(el)}
+      if(d.fla==='add'){st.edit={new:true};st.back=st.view;st.view='edit';return this.render(el)}
+      if(d.fla==='addcell'){st.back='list';st.edit={new:true,src:{t:st.cell[0]==='internet'?'internet':'zone',id:st.cell[0]},dst:{t:st.cell[1]==='internet'?'internet':'zone',id:st.cell[1]}};st.view='edit';return this.render(el)}
+      if(d.flp){const[a,b]=d.flp.split('|');st.back='chk';st.edit={new:true,src:{t:a==='internet'?'internet':'zone',id:a},dst:{t:b==='internet'?'internet':'zone',id:b}};st.view='edit';return this.render(el)}
+      if(d.fla==='csv')return this.csv();
+      if(d.fla==='draft')return this.draft(el);
+      if(d.fle){st.edit={id:d.fle};st.back=st.view;st.view='edit';return this.render(el)}
+      if(d.fld){uiConfirm(FE('Supprimer ce flux ?','Delete this flow?'),'',{danger:true,ok:FE('Supprimer','Delete')}).then(ok=>{if(!ok)return;this.save(this.list().filter(f=>f.id!==d.fld));this.render(el)})}}},
+  /* brouillon : une ligne par paire de zones reliées sur le schéma sans flux, à compléter (ports, justification) */
+  draft(el){const l=clone(this.list());let n=0;
+    for(const{a,b,via}of this.reach().values()){if(l.some(f=>{const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===a&&B===b)||(A===b&&B===a)}))continue;
+      const fw=allNodes().find(({n})=>via.includes(nodeName(n))&&/firewall|waf/.test(n.icon));
+      l.push({id:uid(),name:`${this.zName(a)} → ${this.zName(b)}`,src:{t:a==='internet'?'internet':'zone',id:a},dst:{t:b==='internet'?'internet':'zone',id:b},proto:'TCP',ports:'',act:'allow',bidir:false,enc:'',via:fw?fw.n.id:'',why:'',owner:'',review:'',on:true});n++}
+    if(!n)return toast(FE('Toutes les zones reliées ont déjà un flux documenté','Every linked pair of zones already has a documented flow'));
+    this.save(l);this.st.view='list';this.render(el);toast(FE(`${n} flux en brouillon : complétez les ports et la justification`,`${n} draft flow(s): complete the ports and the justification`))},
+  form(el){const st=this.st,l=this.list(),f=st.edit.id?clone(l.find(x=>x.id===st.edit.id)||{}):{id:uid(),proto:'TCP',ports:'',act:'allow',bidir:false,enc:'',via:'',why:'',owner:'',review:new Date(Date.now()+365*864e5).toISOString().slice(0,10),on:true,src:st.edit.src||{t:'zone'},dst:st.edit.dst||{t:'zone'}};
+    const zs=this.zones(),ns=allNodes(),epSel=(k,e)=>{const v=e.t==='zone'||e.t==='node'?e.t+':'+e.id:e.t;
+      return`<select data-ff="${k}">${zs.length?`<optgroup label="${FE('Zones','Zones')}">${zs.map(({z,p})=>`<option value="zone:${z.id}"${v==='zone:'+z.id?' selected':''}>${esc(z.label||'Zone')}${z.cidr?' ('+esc(z.cidr)+')':''}${S.doc.pages.length>1?' · '+esc(p.name):''}</option>`).join('')}</optgroup>`:''}
+        <optgroup label="${FE('Équipements','Devices')}">${ns.map(({n})=>`<option value="node:${n.id}"${v==='node:'+n.id?' selected':''}>${esc(nodeName(n))}${ipsOf(n)[0]?' ('+esc(ipsOf(n)[0])+')':''}</option>`).join('')}</optgroup>
+        <optgroup label="${FE('Autre','Other')}"><option value="internet"${v==='internet'?' selected':''}>Internet</option><option value="net"${v==='net'?' selected':''}>${FE('Réseau ou adresse (CIDR)…','Network or address (CIDR)…')}</option><option value="any"${v==='any'?' selected':''}>${FE('Tout (déconseillé)','Any (not advised)')}</option></optgroup></select>
+        <input type="text" data-ff="${k}v" value="${esc(e.t==='net'?e.v||'':'')}" placeholder="10.0.0.0/24"${e.t==='net'?'':' hidden'}>`};
+    const fws=ns.filter(({n})=>this.isNet(n));
+    el.innerHTML=`<div class="fl-form"><h4 style="margin-top:0">${st.edit.id?FE('Modifier le flux','Edit flow'):FE('Nouveau flux','New flow')}</h4>
+      ${F(FE('Nom','Name'),`<input type="text" data-ff="name" value="${esc(f.name||'')}" placeholder="${FE('ex. Web vers base de données','e.g. Web to database')}" maxlength="80">`)}
+      <div class="row2">${F(FE('Source','Source'),epSel('src',f.src||{t:'zone'}))}${F(FE('Destination','Destination'),epSel('dst',f.dst||{t:'zone'}))}</div>
+      <div class="row2">${F(FE('Protocole','Protocol'),`<select data-ff="proto">${['TCP','UDP','TCP/UDP','ICMP','IP'].map(p=>`<option${f.proto===p?' selected':''}>${p}</option>`).join('')}</select>`)}${F(FE('Ports de destination','Destination ports'),`<input type="text" data-ff="ports" value="${esc(f.ports||'')}" placeholder="443, 8080-8090">`)}</div>
+      <div class="row2">${F('Action',`<select data-ff="act"><option value="allow"${f.act!=='deny'?' selected':''}>${FE('Autoriser','Allow')}</option><option value="deny"${f.act==='deny'?' selected':''}>${FE('Interdire explicitement','Explicitly deny')}</option></select>`)}${F(FE('Sens','Direction'),`<select data-ff="bidir"><option value="0"${f.bidir?'':' selected'}>${FE('Source → destination','Source → destination')}</option><option value="1"${f.bidir?' selected':''}>${FE('Dans les deux sens','Both ways')}</option></select>`)}</div>
+      <div class="row2">${F(FE('Flux chiffré','Encrypted flow'),`<select data-ff="enc"><option value=""${!f.enc?' selected':''}>${FE('Non précisé','Not specified')}</option><option value="oui"${f.enc==='oui'?' selected':''}>${FE('Oui (TLS, SSH, IPsec…)','Yes (TLS, SSH, IPsec…)')}</option><option value="non"${f.enc==='non'?' selected':''}>${FE('Non','No')}</option></select>`)}${F(FE('Filtré par','Filtered by'),`<select data-ff="via"><option value="">—</option>${fws.map(({n})=>`<option value="${n.id}"${f.via===n.id?' selected':''}>${esc(nodeName(n))}</option>`).join('')}</select>`)}</div>
+      ${F(FE('Justification (besoin métier)','Justification (business need)'),`<textarea data-ff="why" rows="2" maxlength="500" placeholder="${FE('ex. L\'application de paie lit la base RH','e.g. The payroll application reads the HR database')}">${esc(f.why||'')}</textarea>`)}
+      <div class="row2">${F(FE('Responsable','Owner'),`<input type="text" data-ff="owner" value="${esc(f.owner||'')}" maxlength="80">`)}${F(FE('Prochaine revue','Next review'),`<input type="date" data-ff="review" value="${esc(f.review||'')}">`)}</div>
+      <label class="mfa-ok" style="margin:6px 0"><input type="checkbox" data-ff="on"${f.on!==false?' checked':''}> ${FE('Flux en service','Flow in service')}</label>
+      <div class="btns"><button class="btn" data-ffx>${FE('Annuler','Cancel')}</button><button class="btn pri" data-ffok>${FE('Enregistrer','Save')}</button></div></div>`;
+    const v=k=>el.querySelector(`[data-ff="${k}"]`),ep=k=>{const s=v(k).value;if(s==='internet'||s==='any')return{t:s};if(s==='net')return{t:'net',v:v(k+'v').value.trim()};const[t,id]=s.split(':');return{t,id}};
+    el.onchange=e=>{const k=e.target.dataset.ff;if(k==='src'||k==='dst')v(k+'v').hidden=e.target.value!=='net'};
+    el.onmouseover=el.ondblclick=null;
+    el.onclick=e=>{if(e.target.closest('[data-ffx]')){st.view=st.back||'list';return this.render(el)}if(!e.target.closest('[data-ffok]'))return;
+      const nf={...f,name:v('name').value.trim(),src:ep('src'),dst:ep('dst'),proto:v('proto').value,ports:v('ports').value.trim(),act:v('act').value,bidir:v('bidir').value==='1',enc:v('enc').value,via:v('via').value,why:v('why').value.trim(),owner:v('owner').value.trim(),review:v('review').value,on:v('on').checked};
+      for(const k of['src','dst'])if(nf[k].t==='net'&&!parseCidr(nf[k].v.includes('/')?nf[k].v:nf[k].v+'/32'))return toast('⚠️ '+FE('Adresse ou réseau invalide (ex. 10.0.0.0/24)','Invalid address or network (e.g. 10.0.0.0/24)'));
+      if(nf.ports&&!this.ports(nf.ports).length)return toast('⚠️ '+FE('Ports invalides (ex. 443, 8080-8090)','Invalid ports (e.g. 443, 8080-8090)'));
+      if(!nf.name)nf.name=this.eName(nf.src)+' → '+this.eName(nf.dst);
+      const all=clone(l),i=all.findIndex(x=>x.id===nf.id);if(i>=0)all[i]=nf;else all.push(nf);this.save(all);st.view=st.back||'list';this.render(el);toast(FE('Flux enregistré ✓','Flow saved ✓'))}},
+  /* export : colonnes reprises des flux logiques de Mercator, plus les zones, la justification et la revue */
+  csv(){const EN=I18N.lang==='en',sep=EN?',':';',head=['name','source_zone','source_ip_range','dest_zone','dest_ip_range','protocol','dest_port','action','bidirectional','crypted','router','description','owner','review_date','active'];
+    const rows=this.list().map(f=>[f.name,this.zName(this.zoneKey(f.src)||'')||'',this.eRange(f.src),this.zName(this.zoneKey(f.dst)||'')||'',this.eRange(f.dst),f.proto||'TCP',f.ports||'',f.act==='deny'?'deny':'permit',f.bidir?1:0,f.enc==='oui'?1:f.enc==='non'?0:'',f.via&&findItem(f.via)?nodeName(findItem(f.via).it):'',f.why||'',f.owner||'',f.review||'',f.on===false?0:1]);
+    rows.push([FE('Règle finale','Final rule'),'*','0.0.0.0/0','*','0.0.0.0/0','IP','','deny',0,'','',FE('Tout flux non listé est interdit','Any flow not listed is denied'),'','',1]);
+    download(fname(EN?' - flow matrix.csv':' - matrice des flux.csv'),new Blob(['﻿'+[head,...rows].map(r=>r.map(csvCell).join(sep)).join('\r\n')],{type:'text/csv;charset=utf-8'}));toast(FE('Matrice des flux exportée','Flow matrix exported'))}};
+CMDX.flows=()=>openInventory('flux');
 
 /* ---------- inventaire (CMDB) ---------- */
 S.inv={tab:'eq',q:'',sort:null};
@@ -2538,7 +2799,7 @@ function openInventory(tab){if(tab)S.inv.tab=tab;fmodal('<div id="invBody"></div
     else if(d.loc)locate(d.loc);else if(d.invx)INVX[d.invx]();else if(d.fix==='orphans'){fixOrphans();renderInv()}}}
 const INVX={csvOut:()=>exportCSV(),csvIn:()=>{const f=$('#fAny');f.accept='.csv,.txt';f.click()},report:()=>{closeModals();EXPORTX.report()}};
 function renderInv(){const t=S.inv.tab,nChk=runChecks().filter(x=>x.sev!=='info').length;
-  $('#invBody').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><h3 style="margin:0">Inventaire du projet</h3><div class="tabs" style="margin:0">${[['eq','Équipements'],['links','Liaisons'],['ip','Plan d\'adressage'],['chk','Contrôles'+(nChk?` (${nChk})`:'')]].map(([k,l])=>`<button class="tab${t===k?' on':''}" data-tab="${k}">${l}</button>`).join('')}</div><button class="lb" data-close style="font-size:18px">✕</button></div>
+  $('#invBody').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><h3 style="margin:0">Inventaire du projet</h3><div class="tabs" style="margin:0">${[['eq','Équipements'],['links','Liaisons'],['ip','Plan d\'adressage'],['flux',FE('Matrice des flux','Flow matrix')],['chk','Contrôles'+(nChk?` (${nChk})`:'')]].map(([k,l])=>`<button class="tab${t===k?' on':''}" data-tab="${k}">${l}</button>`).join('')}</div><button class="lb" data-close style="font-size:18px">✕</button></div>
     ${t==='eq'||t==='links'?`<div class="invbar"><input id="invQ" placeholder="Filtrer : nom, IP, OS, rôle, page…" value="${esc(S.inv.q)}"><span style="flex:1"></span>${t==='eq'?`<button class="mini" data-invx="csvOut">Exporter CSV (Excel)</button>${S.ro?'':'<button class="mini" data-invx="csvIn">Importer CSV</button>'}`:''}<button class="mini" data-invx="report">Dossier technique</button></div>`:''}<div id="invTable"></div>`;renderInvTable()}
 function sortRows(rows,val){const s=S.inv.sort;if(!s)return rows;const[k,dir]=s;return rows.slice().sort((a,b)=>{const va=val(a,k),vb=val(b,k),ia=ip2n(va),ib=ip2n(vb);return(ia!=null&&ib!=null?ia-ib:String(va).localeCompare(String(vb),'fr',{numeric:true}))*dir})}
 function renderInvTable(){const el=$('#invTable');if(!el)return;const t=S.inv.tab,q=norm(S.inv.q),dis=S.ro?' disabled':'';let h='';
@@ -2551,8 +2812,9 @@ function renderInvTable(){const el=$('#invTable');if(!el)return;const t=S.inv.ta
     rows=sortRows(rows,(r,k)=>k==='page'?r.p.name:k==='from'?r.from:k==='to'?r.to:k==='media'?(MEDIA[r.c.media]||{}).name||'':r.c[k]||'');
     h=`<div class="invwrap"><table class="inv"><thead><tr><th data-sort="page">Page</th><th data-sort="from">De</th><th data-sort="to">Vers</th><th data-sort="media">Type de liaison</th><th data-sort="bw">Débit</th><th data-sort="label">Protocole / libellé</th><th></th></tr></thead><tbody>${rows.map(({c,p,from,to})=>`<tr><td><small>${esc(p.name)}</small></td><td>${esc(from)}</td><td>${esc(to)}</td><td><select data-inv="${c.id}" data-k="media"${dis}><option value="">— Générique —</option>${Object.entries(MEDIA).map(([k,m])=>`<option value="${k}"${c.media===k?' selected':''}>${m.name}</option>`).join('')}</select></td><td><input data-inv="${c.id}" data-k="bw" value="${esc(c.bw||'')}"${dis}></td><td><input data-inv="${c.id}" data-k="label" value="${esc(c.label||'')}"${dis}></td><td><button class="lb" data-loc="${c.id}" title="Localiser">⌖</button></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="tips" style="padding:12px">Aucune liaison.</p>'}</div>`}
   else if(t==='ip')h=ipPlanApp();
+  else if(t==='flux')return FLOWS.render(el);
   else h=checksApp();
-  el.innerHTML=h}
+  el.onclick=null;el.innerHTML=h}
 function invSet(el,done){const f=findItem(el.dataset.inv);if(!f)return;const it=f.it,k=el.dataset.k,v=el.value;
   if(k.startsWith('info.'))it.info={...(it.info||{}),[k.slice(5)]:v};else if(k==='media'){it.media=v;const m=MEDIA[v];if(m){it.color=m.color;it.width=m.width;it.style=m.style}}else it[k]=v;
   if(done){commit();S.panelKey=null;render()}}
@@ -2732,6 +2994,130 @@ function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)
   CMP.close();commit();render();if(a)requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
   toast(FE(`Comparaison appliquée : ${a} ajouté(s), ${m} mis à jour, ${d} ${delMode==='rm'?'retiré(s)':'marqué(s) hors service'} · ⌘Z pour annuler`,`Comparison applied: ${a} added, ${m} updated, ${d} ${delMode==='rm'?'removed':'marked out of service'} · ⌘Z to undo`))}
 
+/* ---------- import de sorties d'équipements (CDP, LLDP, ARP, table MAC) ----------
+   On colle ce que l'équipement affiche ; Isomesh en déduit ses voisins directs (CDP, LLDP : liaison certaine, ports compris),
+   les machines connues (ARP : IP et adresse MAC) et, avec la table MAC d'un switch, le port où chacune est branchée.
+   Rien n'est appliqué sans passer par le panneau de comparaison, ligne par ligne. Aucun accès aux équipements : du texte collé. */
+const DEVOUT={
+  mac(s){const h=String(s||'').toLowerCase().replace(/[^0-9a-f]/g,'');return h.length===12?h:''},
+  macFmt(h){return h.match(/../g).join(':')},
+  /* GigabitEthernet0/1, Gig 0/1, Gi0/1 → Gi0/1 */
+  ifs(s){s=String(s||'').trim().replace(/\s+(?=\d)/,'');const m=s.match(/^([A-Za-z-]+)([\d\/.:]+)$/);if(!m)return s;
+    const t=m[1].toLowerCase(),k=[[/^hundredgig|^hu$/,'Hu'],[/^fortygig|^fo$/,'Fo'],[/^twentyfivegig|^twe$/,'Twe'],[/^tengig|^te$/,'Te'],[/^gig|^gi$/,'Gi'],[/^fastethernet|^fa$/,'Fa'],[/^ethernet|^eth?$/,'Eth'],[/^port-channel|^po$/,'Po'],[/^vlan|^vl$/,'Vl']].find(([r])=>r.test(t));return(k?k[1]:m[1])+m[2]},
+  portNo(s){const m=String(s||'').match(/(\d+)$/);return m?+m[1]:0},
+  /* type d'équipement d'après les capacités annoncées (CDP : R S H P…, LLDP : B R W T…) et la plateforme */
+  icon(caps,plat){const c=' '+String(caps||'').replace(/,/g,' ')+' ',p=String(plat||'');
+    if(/AIR-|\bAP\b|access point|aironet|wlan/i.test(p)||/\sW\s|wlan/i.test(c))return'wifi';
+    if(/phone|SEP[0-9A-F]{6}/i.test(p)||/\sP\s|\sT\s|telephone|phone/i.test(c))return'voip';
+    if(/firewall|asa|fortigate|palo|pfsense|stormshield/i.test(p))return'firewall';
+    if(/\sR\s|router/i.test(c)&&!/\sS\s|\sB\s|switch|bridge/i.test(c))return'router';
+    if(/\sS\s|\sB\s|switch|bridge/i.test(c)||/WS-C|catalyst|nexus|switch/i.test(p))return/\sR\s|router/i.test(c)?'switch':'switch';
+    if(/\sR\s|router|ISR|ASR/i.test(c+p))return'router';
+    return'server'},
+  parse(text){const t=String(text||'').replace(/\r/g,'').replace(/\t/g,'    '),out={host:'',neigh:[],arp:[],mac:[],fmt:[]},seen=new Set(),add=f=>{if(!out.fmt.includes(f))out.fmt.push(f)};
+    const pm=t.match(/^([A-Za-z0-9][\w.-]{0,62})[#>]\s*(?:sh|sho|show|dis|display)\b/m);if(pm)out.host=pm[1];
+    const pushN=n=>{n.name=String(n.name||'').replace(/\(.*\)$/,'').trim();if(!n.name&&!n.ip)return;n.lport=this.ifs(n.lport);n.rport=this.ifs(n.rport);
+      const k=(n.name||n.ip)+'|'+n.lport;if(seen.has(k))return;seen.add(k);out.neigh.push(n)};
+    /* CDP détaillé : un bloc par « Device ID: » */
+    if(/^\s*Device ID:/m.test(t)){add('CDP');for(const b of t.split(/(?=^\s*Device ID:)/m).filter(x=>/^\s*Device ID:/.test(x))){const g=r=>(b.match(r)||[])[1]||'';
+      pushN({via:'CDP',name:g(/Device ID:\s*(\S+)/),ip:g(/IP(?:v4)? [Aa]ddress:\s*(\d+\.\d+\.\d+\.\d+)/),plat:g(/Platform:\s*([^,\n]+)/).trim(),caps:g(/Capabilities:\s*([^\n]+)/).trim(),lport:g(/Interface:\s*([^,\n]+)/),rport:g(/Port ID \(outgoing port\):\s*(\S+)/)})}}
+    /* LLDP détaillé (Cisco) : un bloc par « Local Intf: » */
+    if(/^\s*Local Intf:/m.test(t)&&/System Name:|Port id:/i.test(t)){add('LLDP');for(const b of t.split(/(?=^\s*(?:-{10,}\s*\n\s*)?Local Intf:)/m).filter(x=>/Local Intf:/.test(x))){const g=r=>(b.match(r)||[])[1]||'';
+      pushN({via:'LLDP',name:g(/System Name:\s*(\S+)/),ip:g(/(?:Management Addresses:[\s\S]*?IP|IP(?:v4)? address):\s*(\d+\.\d+\.\d+\.\d+)/i),plat:g(/System Description:\s*\n?\s*([^\n]+)/).trim(),caps:g(/(?:Enabled|System) Capabilities:\s*([^\n]+)/).trim(),lport:g(/Local Intf:\s*(\S+)/),rport:g(/Port id:\s*(\S+)/i)})}}
+    /* lldpctl (Linux) : un bloc par « Interface: …, via: LLDP » */
+    if(/^Interface:\s+\S+, via:/m.test(t)){add('LLDP');for(const b of t.split(/(?=^Interface:\s+\S+, via:)/m).filter(x=>/^Interface:/.test(x))){const g=r=>(b.match(r)||[])[1]||'';
+      const caps=[...b.matchAll(/Capability:\s*(\w+), on/g)].map(m=>m[1]).join(' ');
+      pushN({via:'LLDP',name:g(/SysName:\s*(\S+)/),ip:g(/MgmtIP:\s*(\d+\.\d+\.\d+\.\d+)/),plat:g(/SysDescr:\s*([^\n]+)/).trim(),caps,lport:g(/^Interface:\s+([^,]+),/),rport:g(/PortID:\s*(?:ifname|local|ifalias)?\s*(\S+)/)})}}
+    /* tableaux résumés : « show cdp neighbors », « show lldp neighbors » */
+    const L=t.split('\n');let mode='';
+    for(let i=0;i<L.length;i++){let l=L[i];
+      if(/Device[ -]ID\s+Local Intrfce/i.test(l)){mode='cdp';add('CDP');continue}
+      if(/Device ID\s+Local Intf\s+Hold-time/i.test(l)){mode='lldp';add('LLDP');continue}
+      if(!mode)continue;if(!l.trim()||/^Total |[#>]\s*\w/.test(l)){mode='';continue}
+      if(mode==='cdp'){if(/^\S+$/.test(l.trim())&&L[i+1]&&/^\s+\S/.test(L[i+1])){l=l.trim()+' '+L[++i].trim()}
+        const m=l.trim().match(/^(\S+)\s+([A-Za-z-]+\s?[\d\/.:]+)\s+(\d+)\s+((?:[RTBSHIrPDCMs]\s+)*)(.*?)\s*([A-Za-z-]+\s?[\d\/.:]+)$/);
+        if(m)pushN({via:'CDP',name:m[1],lport:m[2],caps:m[4].trim(),plat:m[5].trim(),rport:m[6]})}
+      else{const m=l.trim().match(/^(\S+)\s+(\S+)\s+(\d+)\s+([\w,]*)\s+(\S+)$/);if(m)pushN({via:'LLDP',name:m[1],lport:m[2],caps:m[4],rport:m[5]})}}
+    /* ARP : Cisco (show ip arp), Linux (ip neigh), Unix et macOS (arp -a), Windows (arp -a) */
+    const arp=(ip,mac,ifc)=>{const h=this.mac(mac);if(!h||/^(ffffffffffff|01005e|3333)/.test(h)||/^0+$/.test(h))return;if(!out.arp.some(a=>a.ip===ip)){out.arp.push({ip,mac:h,ifc:ifc||''});add('ARP')}};
+    for(const m of t.matchAll(/^Internet\s+(\d+\.\d+\.\d+\.\d+)\s+\S+\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+\S+\s*(\S*)/gim))arp(m[1],m[2],m[3]);
+    for(const m of t.matchAll(/^(\d+\.\d+\.\d+\.\d+)\s+dev\s+(\S+)\s+lladdr\s+([0-9a-f:]{17})/gim))arp(m[1],m[3],m[2]);
+    for(const m of t.matchAll(/\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?: \[\w+\])? on (\S+)/gim))arp(m[1],m[2].split(':').map(x=>x.padStart(2,'0')).join(''),m[3]);
+    for(const m of t.matchAll(/^\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-f]{2}(?:-[0-9a-f]{2}){5})\s+(?:dynami|statiq|static)/gim))arp(m[1],m[2],'');
+    /* table MAC d'un switch (show mac address-table) : VLAN, MAC, type, port */
+    for(const m of t.matchAll(/^\s*(\d+|All)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+(?:\S+\s+)?(\S+)\s*$/gim)){if(/cpu|router|switch/i.test(m[4])||m[1]==='All')continue;
+      const h=this.mac(m[2]);if(h&&!out.mac.some(x=>x.mac===h)){out.mac.push({vlan:m[1],mac:h,port:this.ifs(m[4])});add(FE('table MAC','MAC table'))}}
+    return out},
+  /* lignes de comparaison avec le schéma ; src : l'équipement d'où vient la sortie (null : à créer) */
+  diff(r,src){const nodes=allNodes(),rows=[],byMac=new Map(),find=(name,ip,mac)=>{const hn=shortHost(name);
+      return(mac&&nodes.find(x=>macOf(x.n)===mac))||(hn&&nodes.find(x=>shortHost((x.n.info||{}).hostname)===hn||shortHost(x.n.label)===hn))||(ip&&nodes.find(x=>ipsOf(x.n).includes(ip)))||null};
+    const linked=(a,b)=>!!(a&&b)&&S.doc.pages.some(p=>p.items.some(c=>c.kind==='conn'&&((c.from.id===a.id&&c.to.id===b.id)||(c.from.id===b.id&&c.to.id===a.id))));
+    const sn=src&&src.n;
+    for(const x of r.neigh){const m=find(x.name,x.ip,'');if(m&&sn&&m.n.id===sn.id)continue;const port=`${x.lport||'?'} ↔ ${x.rport||'?'}`;
+      if(!m){rows.push({t:'add',k:'neigh',x,port,on:true});continue}
+      if(sn&&linked(sn,m.n))rows.push({t:'same',n:m.n,p:m.p});else rows.push({t:'link',k:'neigh',x,n:m.n,p:m.p,port,on:true})}
+    /* port d'accès d'une MAC : ports qui portent au plus 3 adresses (au-delà, c'est une liaison vers un autre switch) */
+    const perPort={};for(const e of r.mac)perPort[e.port]=(perPort[e.port]||0)+1;
+    for(const e of r.mac)if(perPort[e.port]<=3)byMac.set(e.mac,e);
+    const hosts=new Map();for(const a of r.arp)hosts.set(a.mac,{ip:a.ip,mac:a.mac});for(const e of byMac.values())if(!hosts.has(e.mac))hosts.set(e.mac,{ip:'',mac:e.mac});
+    for(const h of hosts.values()){const acc=byMac.get(h.mac),m=find('',h.ip,h.mac);if(m&&sn&&m.n.id===sn.id)continue;
+      if(!m){if(h.ip||acc)rows.push({t:'add',k:'host',x:h,acc,port:acc?acc.port:'',on:!!h.ip});continue}
+      const f=[];if(!macOf(m.n))f.push({k:'mac',old:'',new:this.macFmt(h.mac)});if(h.ip&&!ipsOf(m.n).includes(h.ip))f.push({k:'ip',old:(m.n.info||{}).ip||'',new:h.ip});
+      if(acc&&sn&&!linked(sn,m.n))rows.push({t:'link',k:'host',x:h,n:m.n,p:m.p,port:acc.port,f,on:true});
+      else if(f.length)rows.push({t:'mod',n:m.n,p:m.p,f,on:true});else rows.push({t:'same',n:m.n,p:m.p})}
+    return rows},
+  /* fenêtre de collage */
+  open(){if(S.ro)return toast('🔒 Lecture seule');const ns=allNodes().filter(x=>x.pi===S.cur).sort((a,b)=>(PORTS.isNet(b.n)?1:0)-(PORTS.isNet(a.n)?1:0)||nodeName(a.n).localeCompare(nodeName(b.n)));
+    const c=fmodal(`<h3>${FE('Importer des sorties d\'équipements','Import device outputs')}</h3>
+      <p class="tips" style="margin-top:0">${FE('Collez ce qu\'affiche un switch, un routeur ou un serveur. Plusieurs sorties à la suite sont acceptées.','Paste what a switch, router or server displays. Several outputs one after the other are accepted.')}</p>
+      <div class="do-cmds"><code>show cdp neighbors detail</code><code>show lldp neighbors detail</code><code>show ip arp</code><code>show mac address-table</code><code>lldpctl</code><code>ip neigh</code><code>arp -a</code></div>
+      <textarea id="doText" rows="11" spellcheck="false" class="do-text" placeholder="SW-CORE#show cdp neighbors detail&#10;-------------------------&#10;Device ID: SW-ETAGE1&#10;  IP address: 10.0.10.2&#10;Platform: cisco WS-C2960X,  Capabilities: Switch IGMP&#10;Interface: GigabitEthernet1/0/1,  Port ID (outgoing port): GigabitEthernet0/49"></textarea>
+      <div class="row2" style="margin-top:8px">${F(FE('Sortie de l\'équipement','Output of the device'),`<select id="doSrc"><option value="">${FE('— d\'après l\'invite (ex. SW1#) —','— from the prompt (e.g. SW1#) —')}</option>${ns.map(({n})=>`<option value="${n.id}">${esc(nodeName(n))}</option>`).join('')}<option value="+">${FE('+ Nouvel équipement','+ New device')}</option></select>`)}<div id="doDet" class="do-det tips"></div></div>
+      <div class="btns"><button class="btn" data-close>${FE('Annuler','Cancel')}</button><button class="btn pri" data-dogo disabled>${FE('Comparer avec le schéma','Compare with the diagram')}</button></div>`,'wide');
+    const ta=$('#doText'),det=()=>{const r=this.parse(ta.value),src=this.source(r,$('#doSrc').value),n=r.neigh.length+r.arp.length+r.mac.length;
+      $('#doDet').innerHTML=n?`✓ ${FE('Détecté','Detected')} : ${[r.neigh.length?r.neigh.length+' '+FE('voisin(s)','neighbour(s)')+' '+r.fmt.filter(f=>/CDP|LLDP/.test(f)).join('/'):'',r.arp.length?r.arp.length+' '+FE('entrée(s) ARP','ARP entr(y/ies)'):'',r.mac.length?r.mac.length+' '+FE('adresse(s) de la table MAC','MAC table address(es)'):''].filter(Boolean).join(', ')}<br>${src.n?FE('Équipement : ','Device: ')+'<b>'+esc(nodeName(src.n))+'</b>':src.name?FE('Nouvel équipement : ','New device: ')+'<b>'+esc(src.name)+'</b>':`<span class="tm-warn">${FE('Choisissez l\'équipement d\'où vient la sortie','Choose the device the output comes from')}</span>`}`:ta.value.trim()?`<span class="tm-warn">${FE('Aucune sortie reconnue','No output recognised')}</span>`:'';
+      c.querySelector('[data-dogo]').disabled=!n||(!src.n&&!src.name)};
+    ta.oninput=det;$('#doSrc').onchange=det;setTimeout(()=>ta.focus(),50);
+    c.onclick=async e=>{if(!e.target.closest('[data-dogo]'))return;const r=this.parse(ta.value);let src=this.source(r,$('#doSrc').value);
+      if(!src.n&&src.name==='?'){const nm=await uiPrompt(FE('Nom de l\'équipement','Device name'),'',{placeholder:FE('ex. SW-CORE','e.g. SW-CORE')});if(!nm)return;src={name:nm}}
+      this.compare(r,src)}},
+  source(r,v){if(v&&v!=='+'){const f=findItem(v);return f?{n:f.it,p:S.doc.pages[f.pi]}:{}}if(v==='+')return{name:r.host||'?'};
+    if(r.host){const hn=shortHost(r.host),m=allNodes().find(x=>shortHost(x.n.label)===hn||shortHost((x.n.info||{}).hostname)===hn);return m?{n:m.n,p:m.p}:{name:r.host}}return{}},
+  compare(r,src){closeModals();if(S.preview)stopPreview();const rows=this.diff(r,src),list=rows.filter(x=>x.t!=='same'),same=rows.length-list.length;
+    S.mark=new Map(list.filter(x=>x.n).map(x=>[x.n.id,x.t==='link'?'add':x.t]));if(src.n)S.mark.set(src.n.id,'mod');render();
+    const title=x=>x.t==='add'?(x.k==='neigh'?x.x.name||x.x.ip:x.x.ip||this.macFmt(x.x.mac)):nodeName(x.n),
+      sub=x=>x.k==='neigh'?[x.x.ip,x.x.plat,x.port&&x.port].filter(Boolean).join(' · '):[x.x&&x.x.ip,x.x&&this.macFmt(x.x.mac),x.port?FE('port ','port ')+x.port:''].filter(Boolean).join(' · ');
+    const draw=()=>{const g=t=>list.map((x,i)=>[x,i]).filter(([x])=>x.t===t),n=list.filter(x=>x.on).length,sname=src.n?nodeName(src.n):src.name;
+      const row=([x,i])=>cmpRow(x.t==='link'?'add':x.t,`<label class="cmp-ck"><input type="checkbox" data-ci="${i}"${x.on?' checked':''}><b>${esc(title(x))}</b></label><small>${esc(x.t==='add'||x.t==='link'?sub(x):'')}${x.p?' · '+esc(x.p.name):''}</small>${x.f&&x.f.length?`<small>${x.f.map(f=>`${f.k==='mac'?'MAC':cmpLbl(f.k)}${FE(' : ',': ')}<s>${esc(f.old||'—')}</s> → ${esc(f.new)}`).join('<br>')}</small>`:''}${x.t==='add'&&x.k==='host'&&!x.x.ip?`<small>${FE('MAC seule (pas d\'IP connue) : décochée par défaut','MAC only (no known IP): unticked by default')}</small>`:''}`,x.n?`data-cloc="${esc(x.n.id)}"`:'');
+      CMP.open(`<div class="cmp-h"><b>⇄ ${FE('Sorties de ','Outputs of ')}${esc(sname)}</b><button class="lb" data-cmpx title="${FE('Annuler','Cancel')}">✕</button></div>
+        <small class="cmp-sub">${esc(r.fmt.join(', '))} · ${same} ${FE('déjà sur le schéma','already on the diagram')}${src.n?'':' · '+FE('l\'équipement sera créé','the device will be created')}</small>
+        <div class="cmp-chips"><span class="chip add">+${g('add').length} ${FE('nouveau(x)','new')}</span><span class="chip add">⟷ ${g('link').length} ${FE('liaison(s)','link(s)')}</span><span class="chip mod">~${g('mod').length} ${FE('complété(s)','completed')}</span></div>
+        <div class="cmp-l">${list.length?[['add',FE('Nouveaux équipements','New devices'),FE('Voisins reliés à '+sname+' avec leurs ports ; machines ARP placées dans la zone de leur sous-réseau','Neighbours linked to '+sname+' with their ports; ARP hosts placed in their subnet\'s zone')],['link',FE('Liaisons à ajouter','Links to add'),FE('Équipements déjà dessinés, pas encore reliés à ','Devices already drawn, not yet linked to ')+sname],['mod',FE('Informations complétées','Details completed'),FE('Adresse MAC ou IP manquante','Missing MAC or IP address')]].map(([t,l,h])=>{const x=g(t);return x.length?`<h5>${l}<small>${esc(h)}</small></h5>`+x.map(row).join(''):''}).join(''):`<p class="tips">${FE('Rien de nouveau : le schéma est déjà à jour.','Nothing new: the diagram is already up to date.')}</p>`}</div>
+        <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-cmpx>${FE('Annuler','Cancel')}</button> <button class="btn pri" data-cmpok${n?'':' disabled'}>${FE('Appliquer','Apply')} (${n})</button></div>`)};
+    draw();const p=CMP.el();
+    p.onchange=e=>{const t=e.target;if(t.dataset.ci!==undefined){list[+t.dataset.ci].on=t.checked;draw()}};
+    p.onclick=e=>{const t=e.target;if(t.closest('[data-cmpx]'))return CMP.close();if(t.closest('[data-cmpok]'))return this.apply(list.filter(x=>x.on),src,r);
+      if(t.closest('input,label'))return;const q=t.closest('[data-cloc]');if(q)locate(q.dataset.cloc)}},
+  apply(rows,src,r){const pg=src.p||page(),occ=(x,y)=>pg.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<2&&Math.abs(i.y-y)<2);let a=0,l=0,m=0;
+    let sn=src.n;if(!sn){const sp=freeSpot(pg);sn=mkNode(r.mac.length?'switch':r.neigh.length?'switch':'router',sp.x,sp.y,{label:src.name,info:{hostname:src.name}});pg.items.push(sn);a++}
+    const link=(n,lp,rp,lbl)=>{const o={media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',label:lbl||''};
+      const pa=this.portNo(lp),pb=this.portNo(rp);if(pa&&PORTS.isSwitch(sn)&&pa<=PORTS.total(sn)&&!PORTS.used(sn).has(pa))o.pa=pa;if(pb&&PORTS.isSwitch(n)&&pb<=PORTS.total(n)&&!PORTS.used(n).has(pb))o.pb=pb;
+      pg.items.push(mkConn({id:sn.id},{id:n.id},o));l++};
+    const near=()=>{for(let i=0;i<400;i++){const x=sn.x+3+Math.floor(i/5)*3,y=sn.y-4+(i%5)*2;if(!occ(x,y))return{x,y}}return freeSpot(pg)};
+    const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
+    for(const x of rows){
+      if(x.t==='mod'){setF(x.n,x.f);m++;continue}
+      if(x.t==='link'){setF(x.n,x.f);link(x.n,x.k==='neigh'?x.x.lport:x.port,x.k==='neigh'?x.x.rport:'',x.k==='neigh'?x.port:x.port);continue}
+      if(x.k==='neigh'){const q=near(),n=mkNode(this.icon(x.x.caps,x.x.plat),q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
+      /* machine connue par ARP / table MAC : dans la zone de son sous-réseau, sinon près de l'équipement */
+      const ip=ip2n(x.x.ip),z=ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((u,v)=>u.w*u.h-v.w*v.h)[0];let q;
+      if(z){const cols=Math.max(1,Math.floor((z.w-1)/3));for(let i=0;;i++){q={x:z.x+1+(i%cols)*3,y:z.y+4+Math.floor(i/cols)*3};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y}else q=near();
+      const n=mkNode('desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)]]});if(x.x.ip)n.sub='{ip}';pg.items.push(n);a++;
+      if(x.acc)link(n,x.acc.port,'',x.acc.port);else{const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy'}))}}
+    CMP.close();commit();render();requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
+    toast(FE(`Sorties appliquées : ${a} équipement(s), ${l} liaison(s), ${m} complété(s) · ⌘Z pour annuler`,`Outputs applied: ${a} device(s), ${l} link(s), ${m} completed · ⌘Z to undo`))}};
+CMDX.devout=()=>DEVOUT.open();
+
 /* ---------- scènes de présentation ---------- */
 const scenesOf=()=>(S.doc&&S.doc.scenes)||[];
 function captureScene(){const r=svg.getBoundingClientRect(),v=S.view;return{id:uid(),title:'Scène '+(scenesOf().length+1),note:'',page:page().id,cx:r2((r.width/2-v.x)/v.k),cy:r2((r.height/2-v.y)/v.k),k:r2(v.k),vw:Math.round(r.width),vh:Math.round(r.height),focus:[...S.sel],...anCapture()}}
@@ -2793,7 +3179,7 @@ const SCENE_KEYS={arrowright:CMDX.scNext,arrowdown:CMDX.scNext,pagedown:CMDX.scN
 
 /* ---------- palette de commandes (⌘K) ---------- */
 const pal={items:[],idx:0,mode:'all'};
-function actionList(){return[['Nouveau schéma / modèles','',()=>openTemplates()],['Ouvrir un fichier','⌘O',()=>$('#fOpen').click()],['Importer : CSV, scan Nmap, texte…','',()=>CMDX.import()],['Exporter (PNG, SVG, PDF, dossier…)','⌘E',openExport],
+function actionList(){return[['Nouveau schéma / modèles','',()=>openTemplates()],['Ouvrir un fichier','⌘O',()=>$('#fOpen').click()],['Importer : CSV, scan Nmap, texte…','',()=>CMDX.import()],[FE('Importer des sorties d\'équipements (CDP, LLDP, ARP)','Import device outputs (CDP, LLDP, ARP)'),'',()=>DEVOUT.open()],[FE('Matrice des flux entre zones','Flow matrix between zones'),'',()=>openInventory('flux')],['Exporter (PNG, SVG, PDF, dossier…)','⌘E',openExport],
   ['Inventaire des équipements','I',()=>openInventory('eq')],['Liste des liaisons','',()=>openInventory('links')],['Plan d\'adressage IP','',()=>openInventory('ip')],['Contrôles du schéma','',()=>openInventory('chk')],
   ['Analyse réseau : chemin, pannes, points critiques','A',()=>setTool('analyze')],['Épingler un commentaire','M',()=>setTool('comment')],['Calques','L',()=>toggleLayers(true)],['Scènes de présentation','',openScenes],['Mode présentation','P',togglePresent],
   ['Historique des versions','',openVersions],['Schéma en texte (as code)','',()=>openDSL()],['Dossier technique (HTML imprimable)','',()=>EXPORTX.report()],['Export PDF de toutes les pages','',()=>EXPORTX.pdf()],['Exporter l\'inventaire en CSV','',exportCSV],
@@ -3169,13 +3555,14 @@ CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['csv','Inventaire CSV','Crée ou met à jour des équipements depuis un tableur (Excel → CSV). Colonnes reconnues : Nom, Type, Hostname, IP, VLAN, OS, Rôle, Responsable, Statut, Notes, Relié à, Liaison, + colonnes libres. Sur une page vide, le plan (zones, switchs, liaisons) est généré.','database'],
   ['nmap','Scan réseau Nmap','Cartographie un réseau existant à partir de :<code class="imp-cmd">nmap &#8209;sV &#8209;O &#8209;oX scan.xml 192.168.1.0/24</code>Une zone par sous-réseau, switchs et passerelles déduits, icônes devinées d\'après l\'OS et les ports ouverts.','monitoring'],
   ['diff',FE('Comparer avec un nouveau scan','Compare with a new scan'),FE('Réimportez un scan Nmap (.xml) ou un inventaire (.csv) sur ce schéma : nouveaux équipements, disparus et changements d\'IP, de nom ou d\'OS, à accepter un par un.','Re-import an Nmap scan (.xml) or an inventory (.csv) onto this diagram: new devices, missing ones and IP, name or OS changes, to accept one by one.'),'firewall'],
+  ['devout',FE('Sorties d\'équipements','Device outputs'),FE('Collez un <code>show cdp neighbors</code>, <code>show lldp neighbors</code>, une table ARP ou une table MAC : les voisins et les liaisons, ports compris, sont déduits.','Paste a <code>show cdp neighbors</code>, <code>show lldp neighbors</code>, an ARP table or a MAC table: neighbours and links, ports included, are deduced.'),'switch'],
   ['dsl','Texte → schéma','Décrivez l\'architecture en quelques lignes, le placement est automatique.','block'],
   ['tpl','Modèles','LAN d\'entreprise, lab Active Directory, home lab, Kubernetes, SOC, multi-sites…','cloud'],
   ['icons','Icônes (PNG / SVG)','Ajoutez vos propres icônes, par exemple des packs isométriques sous licence libre.','server'],
   ['iconurl','Icône depuis un lien','Collez l\'adresse d\'une image (PNG, SVG, WebP…) trouvée sur le web : elle est ajoutée à « Mes icônes ».','globe'],
   ['pack','Pack d\'icônes','Un fichier .isomesh-icons.json exporté par un collègue ou depuis un autre schéma.','storage']]
   .map(([k,t,d,ic])=>`<div class="tcard"><div class="thumbs">${thumb(ICON_MAP[ic])}</div><b>${t}</b><p>${d}</p><button class="mini" data-imp="${k}">Choisir…</button></div>`).join('')}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`);
-  c.onclick=e=>{const k=e.target.dataset.imp;if(!k)return;if(k==='dsl')return openDSL();if(k==='tpl')return openTemplates();if(k==='icons'){closeModals();return $('#fIcon').click()}if(k==='iconurl'){closeModals();return importIconUrl()}if(k==='pack'){closeModals();return importIconPack()}
+  c.onclick=e=>{const k=e.target.dataset.imp;if(!k)return;if(k==='dsl')return openDSL();if(k==='devout')return DEVOUT.open();if(k==='tpl')return openTemplates();if(k==='icons'){closeModals();return $('#fIcon').click()}if(k==='iconurl'){closeModals();return importIconUrl()}if(k==='pack'){closeModals();return importIconPack()}
     if(k==='diff'){if(S.ro)return toast('🔒 Lecture seule');IMPORT_DIFF=true}const f=$('#fAny');f.accept={json:'.json',csv:'.csv,.txt',nmap:'.xml',diff:'.xml,.csv'}[k];f.click()}};
 let IMPORT_DIFF=false;
 $('#fAny').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f){IMPORT_DIFF=false;return}if(!$('#invTable'))closeModals();openAny(f)});
@@ -3993,12 +4380,13 @@ const EMBED={init(){const b=$('#embedBar'),tok=location.pathname.split('/')[2],p
 {const gd=GUEST.detect;GUEST.detect=async function(){const r=await gd.call(this);if(this.on&&S.doc&&document.body.classList.contains('embed'))EMBED.init();return r}}
 
 /* ---------- journal d'audit (administrateurs) ---------- */
-const AUDIT_LBL={'connexion':['Connexion','ok','🔓','acces'],'connexion.echec':['Échec de connexion','bad','⛔','acces'],'deconnexion':['Déconnexion','','🚪','acces'],'installation':['Installation du serveur','sec','🛠','acces'],'motdepasse':['Mot de passe changé','sec','🔑','acces'],'mfa.activation':['Double authentification activée','ok','🔐','acces'],'mfa.desactivation':['Double authentification désactivée','bad','🔓','acces'],'mfa.echec':['Code de vérification incorrect','bad','⛔','acces'],'mfa.codes':['Nouveaux codes de secours','sec','🔑','acces'],'connexion.nouvelle-ip':['Connexion depuis une nouvelle adresse','sec','🛡','acces'],'passkey.ajout':['Clé d\'accès ajoutée','ok','🔑','acces'],'passkey.suppression':['Clé d\'accès supprimée','sec','🔑','acces'],'passkey.clone':['Clé d\'accès peut-être copiée','bad','⛔','acces'],'session.revocation':['Appareil déconnecté à distance','sec','🚪','acces'],'oidc.echec':['Échec de connexion d\'entreprise','bad','⛔','acces'],'oidc.liaison':['Compte d\'entreprise lié','ok','🏢','acces'],'oidc.deliaison':['Compte d\'entreprise délié','sec','🏢','acces'],'reglages.oidc':['Connexion d\'entreprise (réglages)','sec','🏢','droits'],'reglages.mfa':['Politique de double authentification','sec','🔐','droits'],
+const AUDIT_LBL={'connexion':['Connexion','ok','🔓','acces'],'connexion.echec':['Échec de connexion','bad','⛔','acces'],'deconnexion':['Déconnexion','','🚪','acces'],'installation':['Installation du serveur','sec','🛠','acces'],'motdepasse':['Mot de passe changé','sec','🔑','acces'],'mfa.activation':['Double authentification activée','ok','🔐','acces'],'mfa.desactivation':['Double authentification désactivée','bad','🔓','acces'],'mfa.echec':['Code de vérification incorrect','bad','⛔','acces'],'mfa.codes':['Nouveaux codes de secours','sec','🔑','acces'],'connexion.nouvelle-ip':['Connexion depuis une nouvelle adresse','sec','🛡','acces'],'passkey.ajout':['Clé d\'accès ajoutée','ok','🔑','acces'],'passkey.suppression':['Clé d\'accès supprimée','sec','🔑','acces'],'passkey.clone':['Clé d\'accès peut-être copiée','bad','⛔','acces'],'session.revocation':['Appareil déconnecté à distance','sec','🚪','acces'],'oidc.echec':['Échec de connexion d\'entreprise','bad','⛔','acces'],'oidc.liaison':['Compte d\'entreprise lié','ok','🏢','acces'],'oidc.deliaison':['Compte d\'entreprise délié','sec','🏢','acces'],'reglages.oidc':['Connexion d\'entreprise (réglages)','sec','🏢','droits'],'reglages.mfa':['Politique de double authentification','sec','🔐','droits'],'audit.verification':['Vérification du journal d\'audit','','🔗','systeme'],
+  'sauvegarde.creation':['Sauvegarde faite','ok','💾','systeme'],'sauvegarde.echec':['Échec de sauvegarde','bad','⛔','systeme'],'sauvegarde.restauration':['Sauvegarde restaurée','sec','↩️','systeme'],'sauvegarde.verification':['Sauvegarde vérifiée','','💾','systeme'],'sauvegarde.telechargement':['Sauvegarde téléchargée','sec','⬇','systeme'],'sauvegarde.suppression':['Sauvegarde supprimée','sec','🗑','systeme'],'sauvegarde.reglages':['Planification des sauvegardes','sec','🗓','systeme'],'sauvegarde.phrase':['Phrase secrète des sauvegardes','sec','🔑','systeme'],
   'compte.creation':['Compte créé','sec','👤','droits'],'compte.suppression':['Compte supprimé','bad','👤','droits'],'compte.modification':['Compte modifié','sec','👤','droits'],'acces.modification':['Accès d\'un schéma modifié','sec','🔐','droits'],'dossier.acces':['Accès d\'un dossier modifié','sec','🔒','droits'],
   'dossier.creation':['Dossier d\'équipe créé','ok','📁','dossiers'],'dossier.renommage':['Dossier renommé','','📁','dossiers'],'dossier.partage':['Dossier passé en équipe','sec','📁','dossiers'],'dossier.departage':['Dossier rendu personnel','sec','📁','dossiers'],'dossier.suppression':['Dossier supprimé','bad','📁','dossiers'],
   'schema.creation':['Schéma créé','ok','📄','schemas'],'schema.renommage':['Schéma renommé','','📄','schemas'],'schema.duplication':['Schéma dupliqué','','📄','schemas'],'schema.corbeille':['Schéma mis à la corbeille','bad','🗑','schemas'],'schema.restauration':['Schéma restauré','ok','♻️','schemas'],'schema.suppression':['Schéma supprimé définitivement','bad','🗑','schemas'],'version.suppression':['Versions supprimées','bad','🕘','schemas'],
   'lien.creation':['Lien de consultation créé','sec','🔗','liens'],'lien.revocation':['Lien de consultation révoqué','','🔗','liens'],'lien.consultation':['Lien de consultation ouvert','','👁','liens']};
-const AUDIT_CAT=[['','Tout'],['alertes','⚠️ Alertes'],['acces','Connexions'],['droits','Comptes et droits'],['dossiers','Dossiers'],['schemas','Schémas'],['liens','Liens de consultation']];
+const AUDIT_CAT=[['','Tout'],['alertes','⚠️ Alertes'],['acces','Connexions'],['droits','Comptes et droits'],['dossiers','Dossiers'],['schemas','Schémas'],['liens','Liens de consultation'],['systeme','Sauvegardes et journal']];
 const auInfo=e=>AUDIT_LBL[e.a]||[e.a,'','•',''];
 /* Pastille du bouton « Journal d'audit » : échecs de connexion des dernières 24 h (rafraîchie au plus toutes les 60 s) */
 const AUBADGE={n:0,at:0,async refresh(force){if(!NET.me||!NET.me.admin)return;if(!force&&Date.now()-this.at<6e4)return this.paint();this.at=Date.now();
@@ -4015,7 +4403,7 @@ async function openAudit(){let l=[];try{l=await NET.api('/api/audit?limit=5000')
   const DET_EN=[[/Identifiant essayé : /g,'Username tried: '],[/ · nouveau mot de passe/g,' · new password'],[/ · rôle /g,' · role '],[/organisation des dossiers d(?:'|&#39;)équipe autorisé/g,'team folder organisation allowed'],[/organisation des dossiers d(?:'|&#39;)équipe retiré/g,'team folder organisation removed'],[/ · double authentification réinitialisée/g,' · two-factor authentication reset'],
     [/ — équipe : /g,' — team: '],[/accès individuel\(s\)/g,'individual access(es)'],[/ \(rangé dans « (.*?) »\)/g,' (filed in "$1")'],[/ : membres modifiés \(/g,': members changed ('],[/ : dossier réservé \(/g,': restricted folder ('],[/membre\(s\)\)/g,'member(s))'],[/ : réservation levée/g,': restriction lifted'],
     [/dossier\(s\)/g,'folder(s)'],[/schéma\(s\)/g,'diagram(s)'],[/^Premier compte administrateur$/,'First administrator account'],[/^Changé par l(?:'|&#39;)utilisateur$/,'Changed by the user'],[/^Depuis « Mon compte »$/,'From "My account"'],[/^Code incorrect à la connexion$/,'Wrong code at sign-in'],[/^Nouveaux codes de secours$/,'New backup codes'],
-    [/avec un code de secours \((\d+) restant\(s\)\)/g,'with a backup code ($1 left)'],[/avec une clé d(?:'|&#39;)accès \(« (.*?) »\)/g,'with a passkey ("$1")'],[/(\d+) autre\(s\) appareil\(s\)/g,'$1 other device(s)'],[/par le compte d(?:'|&#39;)entreprise \((.*?)\)/g,'with the company account ($1)'],[/ par la connexion d(?:'|&#39;)entreprise/g,' by company sign-in'],[/ \(groupes de l(?:'|&#39;)entreprise\)/g,' (company groups)'],[/^Aucun groupe autorisé \((.*)\)$/,'No allowed group ($1)'],[/aucun groupe\)/g,'no group)'],[/^(activée|désactivée) · /,m=>m.startsWith('a')?'on · ':'off · '],[/^Clé d(?:'|&#39;)accès : /,'Passkey: '],[/obligatoire pour les administrateurs/g,'required for administrators'],[/obligatoire pour tous/g,'required for everyone'],[/^facultative$/,'optional'],[/ \(définitive\)/g,' (permanent)'],[/À la connexion \(exigée par l(?:'|&#39;)administrateur\)/g,'At sign-in (required by the administrator)'],[/double authentification/g,'two-factor authentication'],[/^secours$/,'backup code'],
+    [/avec un code de secours \((\d+) restant\(s\)\)/g,'with a backup code ($1 left)'],[/avec une clé d(?:'|&#39;)accès \(« (.*?) »\)/g,'with a passkey ("$1")'],[/(\d+) autre\(s\) appareil\(s\)/g,'$1 other device(s)'],[/par le compte d(?:'|&#39;)entreprise \((.*?)\)/g,'with the company account ($1)'],[/ par la connexion d(?:'|&#39;)entreprise/g,' by company sign-in'],[/ \(groupes de l(?:'|&#39;)entreprise\)/g,' (company groups)'],[/^Aucun groupe autorisé \((.*)\)$/,'No allowed group ($1)'],[/^intègre · (\d+) ligne\(s\) scellée\(s\)$/,'intact · $1 sealed line(s)'],[/^(\d+) anomalie\(s\)$/,'$1 anomaly(ies)'],[/ · lisible · /,' · readable · '],[/compte\(s\)/g,'account(s)'],[/ : phrase incorrecte ou fichier abîmé$/,': wrong passphrase or damaged file'],[/ \(du (.*?)\) · état précédent : /,' (from $1) · previous state: '],[/^Phrase secrète choisie$/,'Passphrase set'],[/^Phrase secrète changée.*$/,'Passphrase changed (older backups keep the old one)'],[/^planifiées · chaque (jour|semaine) à (\d+) h · (\d+) conservées$/,(m,e,h,k)=>`scheduled · every ${e==='jour'?'day':'week'} at ${h}:00 · ${k} kept`],[/^planification désactivée$/,'schedule turned off'],[/aucun groupe\)/g,'no group)'],[/^(activée|désactivée) · /,m=>m.startsWith('a')?'on · ':'off · '],[/^Clé d(?:'|&#39;)accès : /,'Passkey: '],[/obligatoire pour les administrateurs/g,'required for administrators'],[/obligatoire pour tous/g,'required for everyone'],[/^facultative$/,'optional'],[/ \(définitive\)/g,' (permanent)'],[/À la connexion \(exigée par l(?:'|&#39;)administrateur\)/g,'At sign-in (required by the administrator)'],[/double authentification/g,'two-factor authentication'],[/^secours$/,'backup code'],
     [/\b(administrateur|membre|lecteur|aucun accès|lecture|modification|gestion)\b/g,m=>({administrateur:'administrator',membre:'member',lecteur:'viewer','aucun accès':'no access',lecture:'read',modification:'edit',gestion:'manage'})[m]]];
   const detEN=t=>I18N.lang!=='en'?t:DET_EN.reduce((x,[r,v])=>x.replace(r,v),t);
   const det0=e=>e.a==='connexion.echec'?(e.d?'Identifiant essayé : '+esc(e.d):''):esc(String(e.d||'').replace(/\((admin|member|viewer)\)$/,(m,r)=>'('+TR[r]+')').replace(/(rôle|équipe :) (admin|member|viewer|none|read|edit)\b/g,(m,k,r)=>k+' '+TR[r]).replace('partage des dossiers','organisation des dossiers d\'équipe'));
@@ -4025,7 +4413,7 @@ async function openAudit(){let l=[];try{l=await NET.api('/api/audit?limit=5000')
   const draw=()=>{const f=flt();let h='',last='';for(const e of f.slice(0,st.n)){const d=dayLbl(e.t);if(d!==last){h+=`<div class="au-day">${d}</div>`;last=d}h+=row(e)}
     $('#auL').innerHTML=h||'<div class="au-empty">Aucun évènement pour ces filtres.</div>';$('#auN').textContent=f.length+' évènement(s)';
     $('#auMore').hidden=f.length<=st.n;c.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',b.dataset.cat===st.cat))};
-  const c=fmodal(`<div class="au-head"><div><h3>🛡 Journal d'audit</h3><p class="tips">Qui s'est connecté, qui a changé des droits, des comptes, des dossiers ou des schémas, quand et depuis quelle adresse. Seuls les administrateurs le voient.</p></div><button class="btn" data-au="csv">⬇ Exporter (CSV)</button></div>
+  const c=fmodal(`<div class="au-head"><div><h3>🛡 Journal d'audit</h3><p class="tips">Qui s'est connecté, qui a changé des droits, des comptes, des dossiers ou des schémas, quand et depuis quelle adresse. Seuls les administrateurs le voient.</p></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-au="verify">🔗 ${FE('Vérifier l\'intégrité','Check integrity')}</button><button class="btn" data-au="csv">⬇ Exporter (CSV)</button></span></div><div id="auVerify2"></div>
     <div class="au-tiles">${tile(fails24,'Échecs de connexion','sur 24 h'+(fails24?' · '+ips+' adresse(s)':''),fails24?'bad':'')}${tile(ok24,'Connexions réussies','sur 24 h')}${tile(rights7,'Changements de droits','sur 7 jours',rights7?'sec':'')}${tile(l.length,'Évènements enregistrés','au total')}</div>
     ${fails24>=5?`<div class="au-warn">⚠️ <b>${fails24} échecs de connexion</b> en 24 h. Après 10 essais ratés, une adresse est bloquée 10 minutes. Si ces échecs viennent d'une adresse inconnue, vérifiez que les mots de passe de l'équipe sont solides.</div>`:''}
     <div class="au-cats">${AUDIT_CAT.map(([k,v])=>`<button type="button" class="au-cat" data-cat="${k}">${v}</button>`).join('')}</div>
@@ -4034,6 +4422,7 @@ async function openAudit(){let l=[];try{l=await NET.api('/api/audit?limit=5000')
     <div class="btns"><button class="btn" data-close>Fermer</button></div>`,'xwide');
   c.oninput=c.onchange=e=>{if(e.target.id==='auQ')st.q=e.target.value;else if(e.target.id==='auP')st.per=+e.target.value;else return;st.n=150;draw()};
   c.onclick=e=>{const k=e.target.closest('[data-cat]');if(k){st.cat=k.dataset.cat;st.n=150;return draw()}if(e.target.closest('#auMore')){st.n+=300;return draw()}
+    if(e.target.closest('[data-au=verify]'))return NET.auVerify($('#auVerify2'));
     if(e.target.closest('[data-au=csv]')){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';download('journal-audit.csv',new Blob(['﻿Date;Identifiant;Nom;Action;Détail;IP\n'+flt().map(e=>[new Date(e.t).toISOString(),e.by,e.name,auInfo(e)[0],e.d,e.ip].map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'}))}};
   draw();AUBADGE.n=fails24;AUBADGE.paint()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-audit]'))openAudit()});

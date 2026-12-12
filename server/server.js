@@ -410,6 +410,7 @@ function sanitizeDoc(d, title) {
   secDeep(d);
   return { v: 1, title: String(d.title || title || 'Schéma').slice(0, 120), customIcons: Array.isArray(d.customIcons) ? d.customIcons : [],
     scenes: Array.isArray(d.scenes) ? d.scenes : undefined, settings: d.settings && typeof d.settings === 'object' ? d.settings : undefined, wiki: typeof d.wiki === 'string' ? d.wiki.slice(0, 2e5) : undefined,
+    flows: Array.isArray(d.flows) ? d.flows.filter(f => f && typeof f === 'object' && typeof f.id === 'string').slice(0, 2000) : undefined,
     pages: d.pages.filter(p => p && typeof p === 'object').map(p => ({ id: String(p.id || uid(6)), name: String(p.name || 'Page').slice(0, 80), layers: Array.isArray(p.layers) ? p.layers : undefined, flat: p.flat === true ? true : undefined, items: Array.isArray(p.items) ? p.items.filter(i => i && typeof i === 'object' && typeof i.id === 'string') : [] })) };
 }
 function getMeta(id) { const room = loaded.get(id); if (room) return room.meta; const d = readJSON(diagPath(id), null); if (d) delete d.doc; return d; }
@@ -453,13 +454,13 @@ function persist(room, now) {
 }
 
 /* Application des opérations (identique au client) — dernier écrivain gagnant par élément */
-const DOC_KEYS = ['scenes', 'settings', 'wiki'];
+const DOC_KEYS = ['scenes', 'settings', 'wiki', 'flows'];
 function applyOps(d, ops) {
   for (const op of ops) {
     if (!op || typeof op !== 'object') continue;
     secDeep(op);
     if (op.o === 'meta') d.title = String(op.title ?? '').slice(0, 120);
-    else if (op.o === 'set') { if (op.k === 'wiki' && op.v != null && (typeof op.v !== 'string' || op.v.length > 2e5)) continue; if (DOC_KEYS.includes(op.k)) { if (op.v == null) delete d[op.k]; else d[op.k] = op.v; } }
+    else if (op.o === 'set') { if (op.k === 'wiki' && op.v != null && (typeof op.v !== 'string' || op.v.length > 2e5)) continue; if (op.k === 'flows' && op.v != null && (!Array.isArray(op.v) || op.v.length > 2000)) continue; if (DOC_KEYS.includes(op.k)) { if (op.v == null) delete d[op.k]; else d[op.k] = op.v; } }
     else if (op.o === 'icons') d.customIcons = Array.isArray(op.list) ? op.list : [];
     else if (op.o === 'pages') {
       if (!Array.isArray(op.list) || !op.list.length) continue;
@@ -603,19 +604,174 @@ function readBody(req) {
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const ip = req => { if (TRUST_PROXY) { const f = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean); if (f.length) return f[f.length - 1]; } return req.socket.remoteAddress || '?'; };
 
-/* ---------- journal d'audit : qui a fait quoi, quand, depuis quelle adresse (consultable par les admins) ---------- */
-const AUDIT_F = path.join(DATA, 'audit.log');
+/* ---------- journal d'audit : qui a fait quoi, quand, depuis quelle adresse (consultable par les admins) ----------
+   Journal chaîné : chaque ligne porte l'empreinte de la précédente (p) et la sienne (h), un HMAC-SHA256 calculé avec une clé
+   propre au serveur (data/audit.key, lisible du seul compte du service). Modifier, supprimer, insérer ou déplacer une ligne
+   casse la chaîne, et « Vérifier l'intégrité » le montre. L'empreinte finale est aussi recopiée dans chaque sauvegarde. */
+const AUDIT_F = path.join(DATA, 'audit.log'), AUDIT_KEY_F = path.join(DATA, 'audit.key');
+const loadAuditKey = () => { try { const k = fs.readFileSync(AUDIT_KEY_F); if (k.length >= 32) return k; } catch { } const k = crypto.randomBytes(32); try { fs.writeFileSync(AUDIT_KEY_F, k, { mode: 0o600 }); } catch { } return k; };
+let AUDIT_KEY = loadAuditKey();
+const auBody = e => JSON.stringify({ t: e.t, ip: e.ip, by: e.by, name: e.name, a: e.a, d: e.d });
+const auMac = (prev, e) => crypto.createHmac('sha256', AUDIT_KEY).update(prev + '\n' + auBody(e)).digest('hex').slice(0, 32);
+const auLines = () => { const out = []; for (const f of [AUDIT_F + '.1', AUDIT_F]) { let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch { continue; } txt.split('\n').forEach((l, i) => { if (l) out.push({ l, f: path.basename(f), n: i + 1 }); }); } return out; };
+/* dernière empreinte écrite : point de départ de la ligne suivante */
+const auHeadFromDisk = () => { const ls = auLines(); for (let i = ls.length - 1; i >= 0; i--) { try { const e = JSON.parse(ls[i].l); if (e.h) return e.h; } catch { } } return ''; };
+let AUDIT_LAST = auHeadFromDisk();
 function audit(req, actor, action, detail) {
   try {
     try { if (fs.statSync(AUDIT_F).size > 5e6) fs.renameSync(AUDIT_F, AUDIT_F + '.1'); } catch { }
     const e = { t: Date.now(), ip: req ? ip(req) : '', by: actor ? actor.username : '', name: actor ? actor.name : '', a: action, d: String(detail ?? '').slice(0, 300) };
+    e.p = AUDIT_LAST; e.h = auMac(e.p, e);
     fs.appendFileSync(AUDIT_F, JSON.stringify(e) + '\n', { mode: 0o600 });
+    AUDIT_LAST = e.h;
   } catch { }
 }
 function readAudit() {
   const out = [];
-  for (const f of [AUDIT_F + '.1', AUDIT_F]) { let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch { continue; } for (const l of txt.split('\n')) if (l) try { out.push(JSON.parse(l)); } catch { } }
+  for (const { l } of auLines()) try { const e = JSON.parse(l); delete e.h; delete e.p; out.push(e); } catch { }
   return out.reverse();
+}
+/* Vérification de bout en bout : chaque empreinte est recalculée, et chaque ligne doit citer l'empreinte de la précédente */
+function verifyAudit() {
+  const ls = auLines(), broken = []; let prev = null, chained = 0, legacy = 0, start = null;
+  const why = (x, e, k) => broken.push({ f: x.f, n: x.n, t: e ? e.t : null, a: e ? e.a : '', by: e ? e.by : '', k });
+  for (const x of ls) {
+    let e; try { e = JSON.parse(x.l); } catch { why(x, null, 'illisible'); prev = null; continue; }
+    if (!e.h) { if (chained) why(x, e, 'non-scellee'); else legacy++; continue; }
+    if (auMac(e.p || '', e) !== e.h) why(x, e, 'modifiee');
+    if (prev === null) start = e.p ? 'rotation' : 'origine';
+    else if ((e.p || '') !== prev) why(x, e, 'chaine');
+    prev = e.h; chained++;
+  }
+  /* la fin du journal ne doit pas avoir été coupée depuis le démarrage du serveur */
+  if (AUDIT_LAST && prev !== AUDIT_LAST) broken.push({ f: 'audit.log', n: ls.length, t: null, a: '', by: '', k: 'tronque' });
+  return { ok: !broken.length, total: ls.length, chained, legacy, start, head: prev || '', broken: broken.slice(0, 100), brokenCount: broken.length };
+}
+/* ---------- sauvegardes chiffrées ----------
+   Une sauvegarde est un seul fichier .isobak : en-tête lisible (date, contenu, paramètres de dérivation), puis toutes les
+   données (comptes, réglages, schémas, historique, aperçus, corbeille, dossiers, notifications, journal d'audit) compressées
+   et chiffrées en AES-256-GCM. La clé vient d'une phrase secrète choisie par l'administrateur (scrypt) ; le serveur garde la
+   clé dérivée pour les sauvegardes planifiées, jamais la phrase. Pour restaurer, il faut la phrase : une copie emportée
+   hors du serveur (clé USB, autre site) reste illisible sans elle. Les sessions ouvertes ne sont pas sauvegardées.
+   Dossier : data/sauvegardes, ou ISOMESH_BACKUP_DIR (à placer de préférence sur un autre disque). */
+const zlib = require('zlib');
+const BK_DIR = path.resolve(process.env.ISOMESH_BACKUP_DIR || path.join(DATA, 'sauvegardes'));
+try { fs.mkdirSync(BK_DIR, { recursive: true, mode: 0o700 }); } catch { }
+const BK_MAGIC = Buffer.from('ISOMESH-SAUVEGARDE-1\n'), BK_RE = /^isomesh-(\d{8}-\d{6})-(auto|manuelle|avant-restauration)\.isobak$/;
+const BK_SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };
+const BK_TOP = ['users.json', 'reglages.json', 'dossiers-equipe.json', 'notifications.json', 'audit.log', 'audit.log.1', 'audit.key'], BK_DIRS = ['diagrams', 'versions', 'thumbs', 'corbeille'];
+const bkDerive = (pass, salt, o = BK_SCRYPT) => crypto.scryptSync(String(pass).normalize('NFC'), salt, 32, { N: o.N, r: o.r, p: o.p, maxmem: BK_SCRYPT.maxmem });
+const bkCfg = () => SETTINGS.backup || {};
+/* fichiers à sauvegarder : uniquement la liste connue, sans lien symbolique ni fichier temporaire */
+function bkCollect() {
+  const out = [], add = rel => { const f = path.join(DATA, rel); let st; try { st = fs.lstatSync(f); } catch { return; } if (!st.isFile() || /\.tmp$/.test(rel)) return; out.push({ rel, buf: fs.readFileSync(f) }); };
+  const walk = rel => { let es = []; try { es = fs.readdirSync(path.join(DATA, rel), { withFileTypes: true }); } catch { return; } for (const e of es) { const r = rel + '/' + e.name; if (e.isDirectory()) walk(r); else if (e.isFile()) add(r); } };
+  BK_TOP.forEach(add); BK_DIRS.forEach(walk); return out;
+}
+function bkPack(files) {
+  const parts = [Buffer.alloc(4)]; parts[0].writeUInt32BE(files.length);
+  for (const { rel, buf } of files) { const pb = Buffer.from(rel, 'utf8'), h = Buffer.alloc(6); h.writeUInt16BE(pb.length); h.writeUInt32BE(buf.length, 2); parts.push(h.subarray(0, 2), pb, h.subarray(2), buf); }
+  return Buffer.concat(parts);
+}
+/* chemins acceptés à la restauration : jamais de « .. », de chemin absolu ni de fichier hors de la liste connue */
+const bkSafe = rel => typeof rel === 'string' && rel.length < 300 && /^[A-Za-z0-9._\/-]+$/.test(rel) && !rel.split('/').some(s => !s || s === '.' || s === '..') && (BK_TOP.includes(rel) || BK_DIRS.includes(rel.split('/')[0]) && rel.includes('/'));
+function bkUnpack(buf) {
+  let o = 0; const need = n => { if (o + n > buf.length) throw new Error('Sauvegarde incomplète'); };
+  need(4); const n = buf.readUInt32BE(0); o = 4; const files = [];
+  if (n > 200000) throw new Error('Sauvegarde invalide');
+  for (let i = 0; i < n; i++) {
+    need(2); const pl = buf.readUInt16BE(o); o += 2; need(pl); const rel = buf.toString('utf8', o, o + pl); o += pl;
+    need(4); const sz = buf.readUInt32BE(o); o += 4; need(sz); const data = buf.subarray(o, o + sz); o += sz;
+    if (!bkSafe(rel)) throw new Error('Sauvegarde refusée : chemin inattendu « ' + rel.slice(0, 80) + ' »');
+    files.push({ rel, buf: data });
+  }
+  return files;
+}
+const bkSummary = files => ({ files: files.length, diagrams: files.filter(f => /^diagrams\/[^/]+\.json$/.test(f.rel)).length, users: (() => { const u = files.find(f => f.rel === 'users.json'); try { return u ? JSON.parse(u.buf.toString('utf8')).length : 0; } catch { return 0; } })(), bytes: files.reduce((a, f) => a + f.buf.length, 0) });
+function bkSplit(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < BK_MAGIC.length + 4 || !buf.subarray(0, BK_MAGIC.length).equals(BK_MAGIC)) throw new Error('Ce fichier n\'est pas une sauvegarde Isomesh');
+  let o = BK_MAGIC.length; const hl = buf.readUInt32BE(o); o += 4; if (hl > 8192 || o + hl + 16 > buf.length) throw new Error('Sauvegarde abîmée');
+  const hb = buf.subarray(o, o + hl); let hdr; try { hdr = JSON.parse(hb.toString('utf8')); } catch { throw new Error('Sauvegarde abîmée'); }
+  return { hdr, hb, ct: buf.subarray(o + hl, buf.length - 16), tag: buf.subarray(buf.length - 16) };
+}
+function bkOpen(buf, pass) {
+  const { hdr, hb, ct, tag } = bkSplit(buf);
+  const k = hdr.kdf || {}; if (!(k.N >= 1024 && k.N <= (1 << 17) && k.r >= 1 && k.r <= 16 && k.p >= 1 && k.p <= 4)) throw new Error('Sauvegarde abîmée');
+  const key = bkDerive(pass, Buffer.from(String(k.salt || ''), 'base64'), k);
+  let plain; try { const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(String(hdr.iv || ''), 'base64')); d.setAAD(hb); d.setAuthTag(tag); plain = Buffer.concat([d.update(ct), d.final()]); }
+  catch { throw Object.assign(new Error('Phrase secrète incorrecte, ou fichier modifié ou abîmé'), { code: 'pass' }); }
+  return { hdr, files: bkUnpack(zlib.gunzipSync(plain, { maxOutputLength: 2 ** 31 - 1 })) };
+}
+const bkStamp = (d = new Date()) => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join('');
+/* kind : auto, manuelle, avant-restauration ; withKey : { key, salt } (sinon la clé enregistrée) */
+function makeBackup(kind, req, who, withKey) {
+  const b = bkCfg(), kk = withKey || (b.key ? { key: Buffer.from(b.key, 'base64'), salt: b.salt } : null);
+  if (!kk) throw new Error('Choisissez d\'abord une phrase secrète de sauvegarde');
+  for (const r of loaded.values()) if (r.timer) persist(r, true);
+  const files = bkCollect(), sum = bkSummary(files), iv = crypto.randomBytes(12);
+  const hdr = { v: 1, created: Date.now(), kind, ...sum, auditHead: AUDIT_LAST, kdf: { alg: 'scrypt', salt: kk.salt, N: BK_SCRYPT.N, r: BK_SCRYPT.r, p: BK_SCRYPT.p }, cipher: 'aes-256-gcm', iv: iv.toString('base64') };
+  const hb = Buffer.from(JSON.stringify(hdr)), hl = Buffer.alloc(4); hl.writeUInt32BE(hb.length);
+  const c = crypto.createCipheriv('aes-256-gcm', kk.key, iv); c.setAAD(hb);
+  const ct = Buffer.concat([c.update(zlib.gzipSync(bkPack(files), { level: 6 })), c.final()]);
+  let name = `isomesh-${bkStamp()}-${kind}.isobak`; for (let i = 1; fs.existsSync(path.join(BK_DIR, name)); i++) name = `isomesh-${bkStamp(new Date(Date.now() + i * 1000))}-${kind}.isobak`;
+  const f = path.join(BK_DIR, name), t = f + '.tmp';
+  fs.writeFileSync(t, Buffer.concat([BK_MAGIC, hl, hb, ct, c.getAuthTag()]), { mode: 0o600 }); fs.renameSync(t, f);
+  if (kind !== 'avant-restauration') { b.last = hdr.created; if (kind === 'auto') b.lastAuto = hdr.created; b.lastErr = ''; SETTINGS.backup = b; saveSettings(); }
+  /* rotation : on garde les N dernières sauvegardes automatiques ; les manuelles restent jusqu'à suppression */
+  if (kind === 'auto') { const keep = Math.max(1, +b.keep || 14), autos = bkList().filter(x => x.kind === 'auto'); for (const x of autos.slice(keep)) try { fs.rmSync(path.join(BK_DIR, x.name)); } catch { } }
+  audit(req, who, 'sauvegarde.creation', `${name} · ${sum.diagrams} schéma(s), ${sum.users} compte(s) · ${Math.round(fs.statSync(f).size / 1024)} Ko`);
+  return { name, ...sum };
+}
+function bkList() {
+  let fsn = []; try { fsn = fs.readdirSync(BK_DIR); } catch { }
+  return fsn.filter(n => BK_RE.test(n)).map(n => {
+    const f = path.join(BK_DIR, n); let size = 0, hdr = {};
+    try { size = fs.statSync(f).size; const fd = fs.openSync(f, 'r'), b = Buffer.alloc(Math.min(size, 9000)); fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd); hdr = bkSplit(Buffer.concat([b, Buffer.alloc(16)])).hdr; } catch { }
+    return { name: n, kind: n.match(BK_RE)[2], size, created: hdr.created || null, diagrams: hdr.diagrams ?? null, users: hdr.users ?? null };
+  }).sort((a, b) => b.name.localeCompare(a.name));
+}
+/* Planification : chaque jour (ou chaque semaine) à l'heure choisie ; une sauvegarde manuelle ne décale pas les planifiées.
+   Si le serveur était éteint à l'heure prévue, la sauvegarde est rattrapée dès qu'il redémarre. La première est faite tout de suite.
+   ISOMESH_BACKUP_TICK_MS et ISOMESH_BACKUP_PERIOD_MS servent seulement aux tests (horloge accélérée). */
+const bkPer = b => +process.env.ISOMESH_BACKUP_PERIOD_MS || (b.every === 'semaine' ? 7 : 1) * 864e5;
+const bkGap = per => process.env.ISOMESH_BACKUP_PERIOD_MS ? per * 0.9 : per - 20 * 3600e3; /* écart minimal entre deux planifiées */
+function bkNext() {
+  const b = bkCfg(); if (!b.on || !b.key) return null;
+  if (!b.lastAuto) return Date.now();
+  const per = bkPer(b), d = new Date(); d.setMinutes(0, 0, 0); d.setHours(+b.hour || 0);
+  let n = d.getTime(); while (n <= Date.now() || n - b.lastAuto < bkGap(per)) n += 864e5; return n;
+}
+function bkTick() {
+  const b = bkCfg(); if (!b.on || !b.key) return;
+  const per = bkPer(b), since = b.lastAuto ? Date.now() - b.lastAuto : Infinity;
+  const due = process.env.ISOMESH_BACKUP_TICK_MS ? since >= bkGap(per)
+    : since > per + 3 * 3600e3 || (new Date().getHours() === (+b.hour || 0) && since >= bkGap(per));
+  if (!due) return;
+  try { makeBackup('auto', null, null); } catch (e) { b.lastErr = String(e.message || e).slice(0, 200); SETTINGS.backup = b; saveSettings(); audit(null, null, 'sauvegarde.echec', b.lastErr); }
+}
+setInterval(bkTick, +process.env.ISOMESH_BACKUP_TICK_MS || 5 * 60e3).unref();
+/* Restauration : sauvegarde de sécurité de l'état actuel, puis remplacement des données et rechargement en mémoire.
+   La configuration des sauvegardes en cours est conservée (pour que les sauvegardes continuent avec la même phrase). */
+function restoreBackup(files, req, me, safetyKey) {
+  for (const r of loaded.values()) if (r.timer) persist(r, true);
+  const safety = makeBackup('avant-restauration', req, me, safetyKey);
+  for (const r of loaded.values()) { clearTimeout(r.timer); r.gone = true; for (const c of r.clients.values()) { try { c.ws.send(JSON.stringify({ t: 'deleted' })); c.ws.close(); } catch { } } }
+  loaded.clear();
+  for (const d of BK_DIRS) { fs.rmSync(path.join(DATA, d), { recursive: true, force: true }); fs.mkdirSync(path.join(DATA, d), { recursive: true }); }
+  for (const t of BK_TOP) fs.rmSync(path.join(DATA, t), { force: true });
+  for (const { rel, buf } of files) { const f = path.join(DATA, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf, { mode: 0o600 }); }
+  const keepBk = SETTINGS.backup;
+  users = readJSON(USERS_F, []);
+  for (const k of Object.keys(SETTINGS)) delete SETTINGS[k];
+  Object.assign(SETTINGS, { mfa: 'facultative' }, readJSON(SET_F, {})); if (!MFA_POL.includes(SETTINGS.mfa)) SETTINGS.mfa = 'facultative';
+  if (keepBk && keepBk.key) SETTINGS.backup = keepBk; saveSettings(); OIDC_C.conf = null; OIDC_C.jwks = null;
+  const tf = readJSON(TEAMF_F, {}); TEAMF.folders = Array.isArray(tf.folders) ? tf.folders : []; TEAMF.place = tf.place && typeof tf.place === 'object' ? tf.place : {};
+  for (const k of Object.keys(NOTIFS)) delete NOTIFS[k]; Object.assign(NOTIFS, readJSON(NOTIF_F, {}));
+  AUDIT_KEY = loadAuditKey(); AUDIT_LAST = auHeadFromDisk();
+  /* sessions : seule celle de l'administrateur qui restaure survit, si son compte existe dans la sauvegarde */
+  const cur = sessKeyOf(req), keep = users.some(u => u.id === me.id);
+  dropSessions((s, k) => !(keep && k === cur));
+  return safety;
 }
 const titleOf = id => { const r = loaded.get(id); return (r ? r.doc.title : (readJSON(diagPath(id), {}).doc || {}).title) || id; };
 
@@ -943,6 +1099,52 @@ async function handle(req, res) {
     }
   }
 
+  /* sauvegardes chiffrées (administrateurs) */
+  if (p === '/api/backups' || p.startsWith('/api/backups/')) {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    const b = bkCfg(), out = () => { const c = bkCfg(); return { on: !!c.on, every: c.every === 'semaine' ? 'semaine' : 'jour', hour: +c.hour || 0, keep: +c.keep || 14, hasKey: !!c.key, dir: BK_DIR, last: c.last || null, lastErr: c.lastErr || '', next: bkNext(), list: bkList() }; };
+    const fileOf = n => typeof n === 'string' && BK_RE.test(n) && fs.existsSync(path.join(BK_DIR, n)) ? path.join(BK_DIR, n) : null;
+    /* le fichier vient soit de la liste du serveur, soit d'un envoi (base64) : par exemple sur un serveur neuf */
+    const source = () => { if (body.name) { const f = fileOf(body.name); if (!f) throw new Error('Sauvegarde introuvable'); return { buf: fs.readFileSync(f), label: body.name }; }
+      if (typeof body.data === 'string' && body.data.length) return { buf: Buffer.from(body.data, 'base64'), label: String(body.fileName || 'fichier envoyé').replace(/[^\w .()-]/g, '').slice(0, 80) };
+      throw new Error('Choisissez une sauvegarde'); };
+    if (p === '/api/backups' && m === 'GET') return send(res, 200, out());
+    if (p === '/api/backups' && m === 'PUT') {
+      const nx = { ...b, on: body.on === true, every: body.every === 'semaine' ? 'semaine' : 'jour', hour: Math.max(0, Math.min(23, Math.floor(+body.hour || 0))), keep: Math.max(1, Math.min(365, Math.floor(+body.keep || 14))) };
+      if (body.passphrase !== undefined && body.passphrase !== '') {
+        const pw = String(body.passphrase); if (pw.length < 12) return send(res, 400, { error: 'Phrase secrète trop courte (12 caractères minimum)' });
+        const salt = crypto.randomBytes(16).toString('base64'); nx.salt = salt; nx.key = bkDerive(pw, Buffer.from(salt, 'base64')).toString('base64');
+        audit(req, me, 'sauvegarde.phrase', b.key ? 'Phrase secrète changée (les anciennes sauvegardes gardent l\'ancienne)' : 'Phrase secrète choisie');
+      }
+      if (nx.on && !nx.key) return send(res, 400, { error: 'Choisissez d\'abord une phrase secrète de sauvegarde' });
+      if (nx.on !== !!b.on || nx.every !== (b.every || 'jour') || nx.hour !== (+b.hour || 0) || nx.keep !== (+b.keep || 14)) audit(req, me, 'sauvegarde.reglages', nx.on ? `planifiées · chaque ${nx.every} à ${nx.hour} h · ${nx.keep} conservées` : 'planification désactivée');
+      SETTINGS.backup = nx; saveSettings(); return send(res, 200, out());
+    }
+    if (p === '/api/backups/run' && m === 'POST') { try { makeBackup('manuelle', req, me); return send(res, 200, out()); } catch (e) { return send(res, 400, { error: e.message }); } }
+    const fm = p.match(/^\/api\/backups\/file\/([\w.-]+)$/);
+    if (fm) {
+      const f = fileOf(fm[1]); if (!f) return send(res, 404, { error: 'Sauvegarde introuvable' });
+      if (m === 'GET') { audit(req, me, 'sauvegarde.telechargement', fm[1]); return send(res, 200, fs.readFileSync(f), { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${fm[1]}"` }); }
+      if (m === 'DELETE') { fs.rmSync(f, { force: true }); audit(req, me, 'sauvegarde.suppression', fm[1]); return send(res, 200, out()); }
+    }
+    /* vérifier (sans rien changer) ou restaurer : la phrase secrète est demandée à chaque fois ; essais limités */
+    if ((p === '/api/backups/check' || p === '/api/backups/restore') && m === 'POST') {
+      if (tooMany('bk:' + me.id)) return send(res, 429, { error: 'Trop d\'essais, réessayez dans 10 minutes' });
+      let src, r; try { src = source(); r = bkOpen(src.buf, String(body.passphrase || '')); }
+      catch (e) { if (e.code === 'pass') { failed('bk:' + me.id); audit(req, me, 'sauvegarde.echec', `${(src && src.label) || ''} : phrase incorrecte ou fichier abîmé`); } return send(res, 400, { error: e.message }); }
+      const sum = { ...bkSummary(r.files), created: r.hdr.created, kind: r.hdr.kind, auditHead: r.hdr.auditHead || '' };
+      if (p === '/api/backups/check') { audit(req, me, 'sauvegarde.verification', `${src.label} · lisible · ${sum.diagrams} schéma(s), ${sum.users} compte(s)`); return send(res, 200, { ok: true, ...sum }); }
+      if (body.confirm !== true) return send(res, 400, { error: 'Confirmation manquante' });
+      if (!r.files.some(f => f.rel === 'users.json')) return send(res, 400, { error: 'Sauvegarde sans comptes : restauration refusée' });
+      /* sauvegarde de sécurité : avec la clé enregistrée, ou à défaut (serveur neuf) avec la phrase de la sauvegarde restaurée */
+      const safetyKey = b.key ? null : (() => { const salt = crypto.randomBytes(16).toString('base64'); return { salt, key: bkDerive(String(body.passphrase), Buffer.from(salt, 'base64')) }; })();
+      try { const safety = restoreBackup(r.files, req, me, safetyKey); audit(req, me, 'sauvegarde.restauration', `${src.label} (du ${new Date(sum.created).toISOString().slice(0, 16).replace('T', ' ')}) · état précédent : ${safety.name}`);
+        return send(res, 200, { ok: true, ...sum, safety: safety.name, stillIn: !!users.find(u => u.id === me.id) }); }
+      catch (e) { return send(res, 500, { error: 'Restauration interrompue : ' + e.message }); }
+    }
+    return send(res, 404, { error: 'Introuvable' });
+  }
+
   if (p === '/api/me/password' && m === 'POST') {
     if (!checkPw(me, body.old)) return send(res, 403, { error: 'Mot de passe actuel incorrect' });
     if (!validPw(body.password)) return send(res, 400, { error: 'Nouveau mot de passe trop court (12 caractères minimum)' });
@@ -997,6 +1199,10 @@ async function handle(req, res) {
     if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
     const q = String(url.searchParams.get('q') || '').toLowerCase(), lim = Math.max(1, Math.min(5000, +url.searchParams.get('limit') || 500));
     return send(res, 200, readAudit().filter(e => !q || JSON.stringify(e).toLowerCase().includes(q)).slice(0, lim));
+  }
+  if (p === '/api/audit/verify' && m === 'GET') {
+    if (accRole(me) !== 'admin') return send(res, 403, { error: 'Réservé aux administrateurs' });
+    const r = verifyAudit(); audit(req, me, 'audit.verification', r.ok ? `intègre · ${r.chained} ligne(s) scellée(s)` : `${r.brokenCount} anomalie(s)`); return send(res, 200, r);
   }
   /* schémas */
   if (p === '/api/diagrams') {

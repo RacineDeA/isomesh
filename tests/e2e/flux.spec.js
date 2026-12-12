@@ -1,0 +1,86 @@
+// Matrice des flux entre zones : brouillon depuis le schéma, contrôles inspirés des recommandations de l'ANSSI
+// (flux justifiés, restreints, revus, chiffrés, exposition via une DMZ), enregistrement avec le schéma et export CSV.
+const { test, expect } = require('./fixtures');
+const fs = require('fs');
+
+const ready = (page, id) => page.waitForFunction(i => NET.diag === i && !NET.first && S.doc && !HOME.isOpen(), id);
+const serverDoc = async (u, id) => (await u.api.get('/api/diagrams/' + id)).json();
+
+// Internet — pare-feu — DMZ (web) — pare-feu interne — LAN (base de données)
+const DOC = { v: 1, title: 'Flux', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+  { kind: 'zone', id: 'dmz', x: 6, y: 0, w: 6, h: 6, label: 'DMZ', cidr: '10.0.1.0/24' },
+  { kind: 'zone', id: 'lan', x: 16, y: 0, w: 6, h: 6, label: 'LAN', cidr: '10.0.2.0/24' },
+  { kind: 'node', id: 'net', icon: 'globe', x: 0, y: 2, label: 'Internet' },
+  { kind: 'node', id: 'fw1', icon: 'firewall', x: 3, y: 2, label: 'FW-EXT' },
+  { kind: 'node', id: 'web', icon: 'server', x: 8, y: 2, label: 'WEB-01', info: { ip: '10.0.1.10' } },
+  { kind: 'node', id: 'fw2', icon: 'firewall', x: 13, y: 2, label: 'FW-INT' },
+  { kind: 'node', id: 'db', icon: 'database', x: 18, y: 2, label: 'BDD-01', info: { ip: '10.0.2.20' } },
+  { kind: 'conn', id: 'c1', from: { id: 'net' }, to: { id: 'fw1' } }, { kind: 'conn', id: 'c2', from: { id: 'fw1' }, to: { id: 'web' } },
+  { kind: 'conn', id: 'c3', from: { id: 'web' }, to: { id: 'fw2' } }, { kind: 'conn', id: 'c4', from: { id: 'fw2' }, to: { id: 'db' } } ] }] };
+
+test('matrice des flux : brouillon depuis le schéma, contrôles ANSSI, enregistrée avec le schéma, export CSV', async ({ srv, openAs }) => {
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Flux', doc: DOC } }); const id = (await r.json()).id;
+  let page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+
+  // zones voisines sur le schéma, et par quel équipement
+  const reach = await page.evaluate(() => [...FLOWS.reach().values()].map(x => [FLOWS.zName(x.a), FLOWS.zName(x.b), x.via.join(',')]).sort());
+  expect(reach).toEqual([['DMZ', 'LAN', 'FW-INT'], ['Internet', 'DMZ', 'FW-EXT']].sort());
+
+  // brouillon : une ligne par paire de zones reliées, avec le pare-feu trouvé sur le chemin
+  await page.evaluate(() => openInventory('flux'));
+  await page.click('[data-fla="draft"]');
+  await expect(page.locator('.fl-t tbody tr')).toHaveCount(3); // 2 flux + la règle finale d'interdiction
+  await expect(page.locator('.fl-final')).toContainText('Tout flux non listé ci-dessus est interdit');
+  let fl = await page.evaluate(() => S.doc.flows.map(f => [f.name, f.via]));
+  expect(fl.map(x => x[1]).sort()).toEqual(['fw1', 'fw2']);
+
+  // les brouillons sont signalés : sans justification et sans port
+  let ck = await page.evaluate(() => FLOWS.checks().map(c => c.msg).join('\n'));
+  expect(ck).toContain('pas de justification'); expect(ck).toContain('tous les ports');
+
+  // compléter un flux par le formulaire : Internet → DMZ en HTTPS, justifié
+  await page.click('[data-flv="list"]');
+  await page.locator('[data-fle]').first().click();
+  await page.fill('[data-ff="ports"]', '443');
+  await page.selectOption('[data-ff="enc"]', 'oui');
+  await page.fill('[data-ff="why"]', 'Site public de commande');
+  await page.click('[data-ffok]');
+  // un flux risqué : Telnet depuis Internet directement vers le LAN, revue dépassée
+  await page.evaluate(() => { const l = clone(S.doc.flows); l.push({ id: 'bad', name: 'Telnet admin', src: { t: 'internet' }, dst: { t: 'node', id: 'db' }, proto: 'TCP', ports: '23', act: 'allow', why: 'Prestataire', review: '2020-01-01', on: true }); FLOWS.save(l); });
+  ck = await page.evaluate(() => FLOWS.checks().filter(c => c.flow === 'bad').map(c => c.msg).join('\n'));
+  expect(ck).toContain('protocole en clair (Telnet)');
+  expect(ck).toContain('placé en DMZ');
+  expect(ck).toContain('date de revue dépassée');
+  expect(ck).not.toContain('aucun chemin dessiné'); // Internet → DMZ → LAN : chemin existant, même en traversant la DMZ
+  // les contrôles du schéma les reprennent
+  expect(await page.evaluate(() => runChecks().some(c => /Telnet admin/.test(c.msg)))).toBe(true);
+
+  // matrice : Internet → DMZ autorisé (1), DMZ ↔ LAN encore à compléter
+  await page.click('[data-flv="matrix"]');
+  await expect(page.locator('[data-flc="internet|dmz"]')).toHaveClass(/ok/);
+  // matrice interactive : un clic sur la case ouvre ses flux à droite, un double-clic sur une case vide ouvre un nouveau flux
+  await page.click('[data-flc="internet|dmz"]');
+  await expect(page.locator('#flDet')).toContainText('Internet → DMZ');
+  await expect(page.locator('#flDet .fl-card')).toContainText('Site public de commande');
+  await page.dblclick('[data-flc="lan|internet"]');
+  await expect(page.locator('[data-ff="src"]')).toHaveValue('zone:lan');
+  await expect(page.locator('[data-ff="dst"]')).toHaveValue('internet');
+  await page.click('[data-ffx]');
+  await expect(page.locator('.fl-m')).toBeVisible(); // « Annuler » ramène à la matrice
+
+  // enregistré avec le schéma, et toujours là quand le serveur le relit depuis le disque
+  await expect.poll(async () => ((await serverDoc(srv.admin, id)).flows || []).length).toBe(3);
+  await page.close();
+  await new Promise(r => setTimeout(r, 300));
+  page = await openAs(srv.admin, '#d=' + id); await ready(page, id);
+  expect(await page.evaluate(() => S.doc.flows.find(f => f.ports === '443').why)).toBe('Site public de commande');
+
+  // export CSV : colonnes des flux logiques de Mercator, et la règle finale
+  await page.evaluate(() => openInventory('flux'));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-fla="csv"]')]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  expect(csv).toContain('name;source_zone;source_ip_range;dest_zone;dest_ip_range;protocol;dest_port;action');
+  expect(csv).toContain('Internet;0.0.0.0/0;DMZ;10.0.1.0/24;TCP;443;permit');
+  expect(csv).toMatch(/Règle finale;\*;0\.0\.0\.0\/0;\*;0\.0\.0\.0\/0;IP;;deny/);
+});
