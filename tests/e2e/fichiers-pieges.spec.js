@@ -49,13 +49,17 @@ async function fuzz(page, kind, corpus, runOne) {
   if (process.env.FUZZ_TRACE) await page.exposeFunction('__trace', (k, x) => (!process.env.FUZZ_K || +process.env.FUZZ_K === k) && fs.writeFileSync(process.env.FUZZ_TRACE, k + '\n' + x));
   return page.evaluate(async ({ kind, corpus, N, SEED, MUTATE, runOne }) => {
     const { mutate, tweak, ri } = eval('(()=>{' + MUTATE + ';return{mutate,tweak,rng,ri}})()'), run = new Function('input', 'tweak', 'return (async()=>{' + runOne + '})()');
+    // vitesse de la machine : un même calcul de référence (≈ 32 ms sur le Mac de développement) ; la limite de lenteur s'ajuste d'autant,
+    // pour attraper les emballements (coût quadratique) sans échouer sur un serveur d'intégration plus lent
+    const bench = () => { const t = performance.now(); let a = []; for (let i = 0; i < 3e5; i++) a.push((i * 7919) % 1e4); a.sort((x, y) => x - y); JSON.parse(JSON.stringify(a)); return performance.now() - t };
+    const speed = Math.max(1, Math.min(bench(), bench(), bench()) / 32);
     const fails = [], slow = [];
     for (let k = 0; k < N; k++) {
       // chaque essai part d'un schéma vierge, sans historique d'annulation : la mémoire mesurée est celle d'un seul import
       S.doc.pages = [{ id: 'pz', name: 'Page', items: [] }]; S.cur = 0; S.hist = []; S.fut = []; S.sel.clear();
       const input = mutate(corpus[ri(corpus.length)]); if (window.__trace) await window.__trace(k, input); const t0 = performance.now();
       try { await run(input, tweak) } catch (e) { fails.push({ k, err: String(e && e.stack || e).slice(0, 400), sample: input.slice(0, 200) }); (window.__lents = window.__lents || []).push(input) }
-      const dt = performance.now() - t0; if (dt > 5000 + 2 * input.split("\n").length) slow.push({ k, ms: Math.round(dt), len: input.length, lignes: input.split('\n').length, elements: S.doc.pages.reduce((a, p) => a + p.items.length, 0), sample: input.slice(0, 120) }), (window.__lents = window.__lents || []).push(input);
+      const dt = performance.now() - t0; if (dt > (5000 + 2 * input.split("\n").length) * speed) slow.push({ k, ms: Math.round(dt), vitesse: +speed.toFixed(2), len: input.length, lignes: input.split('\n').length, elements: S.doc.pages.reduce((a, p) => a + p.items.length, 0), sample: input.slice(0, 120) }), (window.__lents = window.__lents || []).push(input);
       try { closeModals(); CMP.close() } catch (e) {}
     }
     return { kind, fails, slow, xss: window.__piege === 1, pollue: ({}).pollue === 1 };

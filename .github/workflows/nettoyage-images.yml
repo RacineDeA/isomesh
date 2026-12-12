@@ -1,0 +1,29 @@
+# Ménage du registre d'images (ghcr.io) : chaque publication sur main remplace « latest » et laisse derrière elle
+# l'ancienne image multi-architecture, devenue sans étiquette, avec ses images amd64/arm64, son SBOM, sa provenance
+# et sa signature. Cette action comprend ces liens : elle ne supprime que ce qu'aucune image étiquetée n'utilise encore,
+# et garde les 10 dernières versions sans étiquette pour pouvoir revenir en arrière.
+# Lancement à la main depuis l'onglet Actions ; « Essai à blanc » (coché par défaut) liste sans rien supprimer.
+name: Nettoyage des images
+on:
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai à blanc : lister ce qui serait supprimé, sans rien supprimer"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  packages: write
+jobs:
+  nettoyage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          package: isomesh
+          delete-orphaned-images: true
+          delete-ghost-images: true
+          delete-partial-images: true
+          keep-n-untagged: 10
+          dry-run: ${{ inputs.essai }}

@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#-nouveautés-de-la-version-21"><img alt="Version 2.1" src="https://img.shields.io/badge/version-2.1-F59E0B?style=for-the-badge"></a>
+  <a href="https://github.com/RacineDeA/isomesh/stargazers"><img alt="Étoiles sur GitHub" src="https://img.shields.io/github/stars/RacineDeA/isomesh?style=for-the-badge&logo=github&logoColor=white&label=%C3%A9toiles&color=FACC15&cacheSeconds=3600"></a>
   <a href="#-installation-en-30-secondes"><img alt="Installation" src="https://img.shields.io/badge/installation-30_secondes-22D3EE?style=for-the-badge"></a>
   <img alt="Zéro dépendance" src="https://img.shields.io/badge/d%C3%A9pendances-0-4F6EF7?style=for-the-badge">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
