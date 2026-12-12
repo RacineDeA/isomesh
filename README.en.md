@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#-whats-new-in-21"><img alt="Version 2.1" src="https://img.shields.io/badge/version-2.1-F59E0B?style=for-the-badge"></a>
+  <a href="#-whats-new-in-22"><img alt="Version 2.2" src="https://img.shields.io/badge/version-2.2-F59E0B?style=for-the-badge"></a>
   <a href="https://github.com/RacineDeA/isomesh/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/RacineDeA/isomesh?style=for-the-badge&logo=github&logoColor=white&label=stars&color=FACC15&cacheSeconds=3600"></a>
   <a href="#-install-in-30-seconds"><img alt="Install" src="https://img.shields.io/badge/install-30_seconds-22D3EE?style=for-the-badge"></a>
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-4F6EF7?style=for-the-badge">
@@ -31,7 +31,7 @@
 
 ---
 
-## 🆕 What's new since 2.1
+## 🆕 What's new in 2.2
 
 - ⇄ **Compare with a new scan**: re-import an Nmap scan or a CSV inventory onto an existing diagram; the new devices, the ones that changed (IP, name, OS…) and the ones that disappeared are shown in colour, to accept or reject one by one ([how it works](#-keeping-the-diagram-up-to-date))
 - 🕓 **Compare a version**: from the history, the diagram shows what changed since a version (green, orange, red) and **who did it**
