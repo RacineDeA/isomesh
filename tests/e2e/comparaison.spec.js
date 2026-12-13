@@ -43,10 +43,16 @@ test('nouveau scan Nmap : nouveaux, changés et disparus, appliqués après vali
   expect(by('srv-a').info.os).toBe('Debian 12');
   expect(by('srv-b').info.status).toBe('down');
   expect(by('pc-1').info.status || '').not.toBe('down');
+  const srvBid = by('srv-b').id;
   // srv-c est relié au switch de sa zone
   const sw = d.pages.flatMap(p => p.items).find(i => i.kind === 'conn' && i.from.id === by('srv-c').id);
   expect(all.find(n => n.id === sw.to.id).icon).toBe('switch');
   expect(await page.evaluate(() => S.mark)).toBeNull();
+  // troisième scan : srv-b répond de nouveau, il repasse en service
+  await page.evaluate(x => importNmap(x, 'scan-3.xml'), nmap([['10.0.10.1', 'gw.lab', ''], ['10.0.10.20', 'srv-a.lab', 'Debian 12'], ['10.0.10.12', 'srv-c.lab', ''], ['10.0.10.11', 'srv-b.lab', 'Debian 12']]));
+  await expect(panel.locator('.cmp-row.mod')).toContainText('Hors service');
+  await panel.locator('[data-cmpok]').click();
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).find(n => n.id === srvBid).info.status).toBe('ok');
 });
 
 test('comparaison de scan : on peut refuser une ligne, retirer les disparus, ou revenir à l\'import sur une nouvelle page', async ({ srv, openAs }) => {
@@ -111,4 +117,25 @@ test('comparer une version : ajouts, modifications, suppressions et leurs auteur
   await expect(panel).toBeHidden();
   expect(await adm.evaluate(() => !S.preview && !S.doc.pages[0].items.some(i => i.id === 'nb'))).toBe(true);
   expect(nodes(await serverDoc(srv.admin, id)).map(n => n.label).sort()).toEqual(['FW-01', 'SRV-A']);
+});
+
+test('nouveau scan Nmap : le nom d\'hôte remplace un libellé resté en IP, jamais un libellé choisi à la main', async ({ srv, openAs }) => {
+  const id = await createDiagram(srv.admin, 'Réseau 3');
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  // premier scan sans DNS inverse : les libellés sont des IP
+  await page.evaluate(x => importNmap(x, 'a.xml'), nmap([['10.0.40.1', '', ''], ['10.0.40.2', '', ''], ['10.0.40.3', '', '']]));
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).some(n => n.label === '10.0.40.3')).toBe(true);
+  // l'utilisateur renomme une machine à la main
+  await page.evaluate(() => { const n = allNodes().find(x => x.n.label === '10.0.40.3').n; n.label = 'Borne accueil'; commit(); render(); });
+  await page.evaluate(x => importNmap(x, 'b.xml'), nmap([['10.0.40.1', 'gw-invites.lab.local', ''], ['10.0.40.2', 'sw-core1-invites.lab.local', ''], ['10.0.40.3', 'borne-01.lab.local', '']]));
+  const panel = page.locator('#cmpPanel');
+  await expect(panel.locator('.cmp-row.mod')).toHaveCount(3);
+  await panel.locator('[data-cmpok]').click();
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).some(n => n.label === 'gw-invites')).toBe(true);
+  const all = nodes(await serverDoc(srv.admin, id)), labels = all.map(n => n.label);
+  expect(labels).toContain('sw-core1-invites');
+  expect(labels).toContain('Borne accueil');
+  expect(labels).not.toContain('borne-01');
+  expect(all.find(n => n.label === 'Borne accueil').info.hostname).toBe('borne-01.lab.local');
 });

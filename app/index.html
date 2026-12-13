@@ -2985,6 +2985,11 @@ function scanDiff(hosts,kind){const nodes=allNodes(),used=new Set(),rows=[];
     for(const k of keys){const v=String(I[k]??'').trim();if(!v)continue;const o=String(ni[k]??'').trim();
       if(k==='ip'?!ipsOf(n).includes(v):k==='hostname'?norm(o)!==norm(v):o!==v)f.push({k,old:o,new:v})}
     if(kind==='csv'&&h.o.label&&h.o.label!==n.label)f.push({k:'label',old:n.label||'',new:h.o.label});
+    /* scan : le libellé suit le nom d'hôte tant qu'il est encore automatique (une IP ou l'ancien nom court), jamais un libellé choisi à la main */
+    else if(kind!=='csv'&&hn&&h.o.label&&h.o.label!==n.label){const cur=String(n.label||'').trim();
+      if(!cur||ipsOf(n).includes(cur)||ip2n(cur)!=null||(ni.hostname&&norm(cur)===shortHost(ni.hostname)))f.push({k:'label',old:cur,new:h.o.label})}
+    /* scan : un équipement marqué hors service qui répond de nouveau repasse en service */
+    if(kind!=='csv'&&ni.status==='down')f.push({k:'status',old:'down',new:'ok'});
     if(mac&&macOf(n)!==mac)f.push({k:'mac',old:macOf(n)?((n.custom||[]).find(c=>/^mac$/i.test(c[0]))||[])[1]:'',new:h.mac});
     rows.push({t:f.length?'mod':'same',h,n,p:m.p,f,on:true})}
   /* disparus : seulement dans les sous-réseaux /24 présents dans le fichier (un scan partiel ne fait pas disparaître le reste) */
@@ -3503,22 +3508,30 @@ CMDX.dsl=()=>openDSL();
 
 /* ---------- import d'un scan Nmap (nmap -oX) ---------- */
 function guessIcon(h){const o=norm(h.os),v=norm(h.vendor),ps=new Set(h.ports.map(p=>p.port)),has=(...a)=>a.some(x=>ps.has(x)),svc=h.ports.map(p=>norm(p.name+' '+p.product)).join(' '),all=o+' '+v+' '+svc,
-    hn=norm(String(h.host||'').split('.')[0]),hw=re=>re.test(hn);
-  /* le nom d'hôte est souvent le meilleur indice (fw-…, sw-…, ap-…) ; puis l'OS, le constructeur et les ports */
-  if(hw(/^(fw|pfw|firewall|pare-?feu)\b|[-_](fw|firewall)\b/)||/pfsense|opnsense|fortigate|fortios|palo ?alto|pan-os|sophos|watchguard|stormshield|check ?point|cisco asa/.test(all))return'firewall';
-  if(hw(/^(ap|wap|borne|wifi|uap)\b|[-_](ap|wifi)\b/)||/unifi ap|uap|access point|point d.acces|airos/.test(all))return'wifi';
-  if(hw(/^(sw|switch|commutateur)\b|[-_]sw\b/)||/switch|catalyst|procurve|unifi switch|usw/.test(all))return'switch';
-  if(hw(/^(rt|gw|router|routeur|box|passerelle)\b/)||/routeros|edgeos|vyos|livebox|freebox|bbox/.test(all))return'router';
+    hn=norm(String(h.host||'').split('.')[0]),hw=re=>re.test(hn),
+    /* ports d'un serveur : l'OS « téléphone » ou « NAS » que Nmap devine parfois sur un conteneur ou une VM ne doit pas l'emporter sur eux */
+    srv=has(22,25,53,80,110,139,143,443,445,873,1433,3306,3389,5432,8080,8443);
+  /* 1. le nom d'hôte, choisi par un humain, est le meilleur indice (fw-…, ap-…, sw-…, r-…) : il passe avant l'OS deviné */
+  if(hw(/^(fw|pfw|firewall|pare-?feu)\b|[-_](fw|firewall)\b/))return'firewall';
+  if(hw(/^(ap|wap|borne|wifi|uap)\b|[-_](ap|wifi)\b/))return'wifi';
+  if(hw(/^(sw|switch|commutateur)\b|[-_]sw\b/))return'switch';
+  if(hw(/^(r|rt|rtr|gw|router|routeur|box|passerelle|edge)\b|[-_](rt|rtr|gw|router|routeur)\b/))return'router';
+  /* 2. puis le constructeur, l'OS et les ports */
+  if(/pfsense|opnsense|fortigate|fortios|palo ?alto|pan-os|sophos|watchguard|stormshield|check ?point|cisco asa/.test(all))return'firewall';
+  if(/unifi ap|uap|access point|point d.acces|airos/.test(all))return'wifi';
+  if(/switch|catalyst|procurve|unifi switch|usw/.test(all))return'switch';
+  if(/routeros|edgeos|vyos|livebox|freebox|bbox/.test(all)||/\brouter\b/.test(o))return'router';
   if(/cisco|juniper|mikrotik|fortinet|aruba|zyxel|ubiquiti/.test(all))return has(80,443,179,500,4500)?'router':'switch';
   if(/printer|jetdirect|ipp|imprim/.test(all)||has(9100,631,515))return'printer';
-  if(/android|iphone|ios|ipad/.test(o))return'mobile';
+  if(/android|iphone|ios|ipad/.test(o)&&!srv)return'mobile';
   if(/esxi|proxmox|hyper-v|xenserver|vmware/.test(all))return'hypervisor';
   if(/camera|hikvision|axis|dahua|rtsp/.test(all)||has(554))return'camera';
   if(/raspberry/.test(all))return'sbc';
   if(has(88,389,636,3268)&&/windows|ldap|kerberos/.test(all))return'ad';
   if(has(3306,5432,1433,1521,27017,9200))return'database';if(has(6379,11211))return'cache';
   if(has(25,587,993,143,110))return'mail';
-  if(/synology|qnap|truenas|freenas|nas/.test(all))return'storage';
+  /* NAS : sûr quand le constructeur ou un service le dit ; si seul l'OS deviné le dit, il faut aussi des ports de partage ou de sauvegarde */
+  if(/synology|qnap|truenas|freenas/.test(v+' '+svc)||(/synology|qnap|truenas|freenas|\bnas\b/.test(o)&&has(139,445,548,873,2049,5000,5001)&&!has(80,443,8080,8443)))return'storage';
   const mobileName=hw(/portable|laptop|macbook|notebook/);
   if(/windows/.test(o))return/server/.test(o)?'server':mobileName?'laptop':'desktop';
   if(/mac ?os|os x|darwin/.test(o)||/apple/.test(v))return mobileName?'laptop':'desktop';
