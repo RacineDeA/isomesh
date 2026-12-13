@@ -126,7 +126,7 @@ test('nouveau scan Nmap : le nom d\'hôte remplace un libellé resté en IP, jam
   // premier scan sans DNS inverse : les libellés sont des IP
   await page.evaluate(x => importNmap(x, 'a.xml'), nmap([['10.0.40.1', '', ''], ['10.0.40.2', '', ''], ['10.0.40.3', '', '']]));
   await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).some(n => n.label === '10.0.40.3')).toBe(true);
-  // l'utilisateur renomme une machine à la main
+  // l'utilisateur renomme une machine à la main, et en écrit une autre en majuscules
   await page.evaluate(() => { const n = allNodes().find(x => x.n.label === '10.0.40.3').n; n.label = 'Borne accueil'; commit(); render(); });
   await page.evaluate(x => importNmap(x, 'b.xml'), nmap([['10.0.40.1', 'gw-invites.lab.local', ''], ['10.0.40.2', 'sw-core1-invites.lab.local', ''], ['10.0.40.3', 'borne-01.lab.local', '']]));
   const panel = page.locator('#cmpPanel');
@@ -138,4 +138,8 @@ test('nouveau scan Nmap : le nom d\'hôte remplace un libellé resté en IP, jam
   expect(labels).toContain('Borne accueil');
   expect(labels).not.toContain('borne-01');
   expect(all.find(n => n.label === 'Borne accueil').info.hostname).toBe('borne-01.lab.local');
+  // un libellé qui ne diffère du nom d'hôte que par la casse n'est pas touché
+  await page.evaluate(() => { const n = allNodes().find(x => x.n.label === 'gw-invites').n; n.label = 'GW-INVITES'; commit(); render(); });
+  const rows = await page.evaluate(x => scanDiff(nmapHosts(x), 'nmap').filter(r => r.f && r.f.some(f => f.k === 'label')).length, nmap([['10.0.40.1', 'gw-invites.lab.local', '']]));
+  expect(rows).toBe(0);
 });

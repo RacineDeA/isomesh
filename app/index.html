@@ -3027,7 +3027,7 @@ function scanDiff(hosts,kind){const nodes=allNodes(),used=new Set(),rows=[];
       if(k==='ip'?!ipsOf(n).includes(v):k==='hostname'?norm(o)!==norm(v):o!==v)f.push({k,old:o,new:v})}
     if(kind==='csv'&&h.o.label&&h.o.label!==n.label)f.push({k:'label',old:n.label||'',new:h.o.label});
     /* scan : le libellé suit le nom d'hôte tant qu'il est encore automatique (une IP ou l'ancien nom court), jamais un libellé choisi à la main */
-    else if(kind!=='csv'&&hn&&h.o.label&&h.o.label!==n.label){const cur=String(n.label||'').trim();
+    else if(kind!=='csv'&&hn&&h.o.label&&h.o.label.toLowerCase()!==String(n.label||'').trim().toLowerCase()){const cur=String(n.label||'').trim();
       if(!cur||ipsOf(n).includes(cur)||ip2n(cur)!=null||(ni.hostname&&norm(cur)===shortHost(ni.hostname)))f.push({k:'label',old:cur,new:h.o.label})}
     /* scan : un équipement marqué hors service qui répond de nouveau repasse en service */
     if(kind!=='csv'&&ni.status==='down')f.push({k:'status',old:'down',new:'ok'});
