@@ -102,3 +102,120 @@ test('sorties CDP, LLDP, ARP et table MAC : voisins, liaisons avec ports et adre
   await page.evaluate(t => DEVOUT.compare(DEVOUT.parse(t), DEVOUT.source(DEVOUT.parse(t), '')), SORTIES);
   await expect(panel).toContainText('Rien de nouveau');
 });
+
+test('table MAC des anciens IOS et des modules switch (NM-16ESW) : MAC, type, VLAN, port', async ({ localPage: page }) => {
+  // sortie réelle d'un c3725 + NM-16ESW (tabulations comprises) ; les adresses « Self » du switch sont ignorées
+  const t = 'SW-ETAGE1#show mac-address-table\nDestination Address  Address Type  VLAN  Destination Port\n'
+    + '-------------------  ------------  ----  --------------------\n'
+    + 'c205.3b13.0000\t\tSelf\t      1\t    Vlan1\t\n'
+    + 'c203.3adb.0000\t\tDynamic\t     10\t    FastEthernet1/0\t\n'
+    + '0242.0a00.0a6b\t\tDynamic\t     10\t    FastEthernet1/3\t\n'
+    + '0000.0c07.ac0a\t\tStatic\t     10\t    FastEthernet1/0\t\n';
+  const r = await page.evaluate(x => DEVOUT.parse(x), t);
+  expect(r.host).toBe('SW-ETAGE1');
+  expect(r.mac).toEqual([
+    { vlan: '10', mac: 'c2033adb0000', port: 'Fa1/0' },
+    { vlan: '10', mac: '02420a000a6b', port: 'Fa1/3' },
+    { vlan: '10', mac: '00000c07ac0a', port: 'Fa1/0' }]);
+});
+
+test('sorties : la liaison réelle remplace la liaison devinée, un port vers un switch n\'est pas un port d\'accès, une seule liaison par machine', async ({ srv, openAs }) => {
+  // plan généré par un scan : le PC est rattaché par défaut au switch de cœur (liaison devinée)
+  const doc = { v: 1, title: 'Atelier', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    { kind: 'zone', id: 'z1', x: 0, y: 0, w: 30, h: 16, label: 'Postes', cidr: '10.0.10.0/24', color: '#4f7cf7', opacity: .14 },
+    { kind: 'node', id: 'core', icon: 'switch', x: 2, y: 2, label: 'sw-core1', info: { hostname: 'sw-core1.lab.local', ip: '10.0.99.2' } },
+    { kind: 'node', id: 'et', icon: 'switch', x: 10, y: 2, label: 'sw-etage1', info: { hostname: 'sw-etage1.lab.local', ip: '10.0.99.11' } },
+    { kind: 'node', id: 'pc', icon: 'desktop', x: 10, y: 8, label: 'PC-RH-01', info: { hostname: 'PC-RH-01', ip: '10.0.10.107' } },
+    { kind: 'conn', id: 'g1', from: { id: 'pc' }, to: { id: 'core' }, guess: true, label: '' } ] }] };
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Atelier', doc } }); const id = (await r.json()).id;
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  const run = t => page.evaluate(t => { const r = DEVOUT.parse(t), src = DEVOUT.source(r, ''), rows = DEVOUT.diff(r, src);
+    DEVOUT.apply(rows.filter(x => x.t !== 'same' && x.on), src, r); return rows.map(x => x.t + ':' + (x.k || '') + ':' + (x.n ? nodeName(x.n) : x.x.ip || x.x.name)); }, t);
+  // cœur : le PC n'est vu que derrière la liaison montante vers SW-ETAGE1 (2 adresses seulement sur ce port) ; « - » = sa propre adresse
+  const coeur = await run(`SW-CORE1#show cdp neighbors detail
+-------------------------
+Device ID: SW-ETAGE1.lab.local
+  IP address: 10.0.99.11
+Platform: Cisco 3725,  Capabilities: Router Switch IGMP
+Interface: FastEthernet1/2,  Port ID (outgoing port): FastEthernet1/0
+SW-CORE1#show mac-address-table
+Destination Address  Address Type  VLAN  Destination Port
+0242.3e43.1200\t\tDynamic\t     10\t    FastEthernet1/2\t
+c205.3b13.0000\t\tDynamic\t     99\t    FastEthernet1/2\t
+SW-CORE1#show ip arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.0.10.2               -   c203.3adb.0000  ARPA   Vlan10
+Internet  10.0.10.107             0   0242.3e43.1200  ARPA   Vlan10
+`);
+  expect(coeur).toContain('link:neigh:sw-etage1');
+  expect(coeur).toContain('mod::PC-RH-01');
+  expect(coeur.some(x => /10\.0\.10\.2$/.test(x))).toBe(false);
+  // étage : CDP et table MAC voient tous deux le PC sur Fa1/3 → une seule liaison, et la liaison devinée vers le cœur disparaît
+  await run(`SW-ETAGE1#show cdp neighbors detail
+-------------------------
+Device ID: PC-RH-01
+  IP address: 10.0.10.107
+Platform: Linux,  Capabilities: Router Host
+Interface: FastEthernet1/3,  Port ID (outgoing port): eth0
+SW-ETAGE1#show mac-address-table
+Destination Address  Address Type  VLAN  Destination Port
+0242.3e43.1200\t\tDynamic\t     10\t    FastEthernet1/3\t
+`);
+  await expect.poll(async () => conns(await serverDoc(srv.admin, id)).filter(c => c.from.id === 'pc' || c.to.id === 'pc').length).toBe(1);
+  const d = await serverDoc(srv.admin, id), c = conns(d).find(c => c.from.id === 'pc' || c.to.id === 'pc');
+  expect([c.from.id, c.to.id].sort()).toEqual(['et', 'pc']);
+  expect(c.guess).toBeFalsy();
+  expect(c.label).toBe('Fa1/3 ↔ Eth0');
+  expect(nodes(d).find(n => n.id === 'pc').custom).toEqual([['MAC', '02:42:3e:43:12:00']]);
+  expect(nodes(d).length).toBe(3);
+});
+
+test('sorties : un switch de niveau 3 (même MAC sur toutes ses interfaces VLAN) ne reçoit pas l\'IP d\'un autre équipement', async ({ srv, openAs }) => {
+  // le scan a vu chaque interface du cœur comme un équipement : sw-core1 (10.0.99.2) et sw-core1-transit (10.0.254.2)
+  const doc = { v: 1, title: 'Cœur', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    { kind: 'node', id: 'c2', icon: 'switch', x: 0, y: 0, label: 'sw-core2', info: { hostname: 'sw-core2.lab.local', ip: '10.0.99.3' } },
+    { kind: 'node', id: 'c1', icon: 'switch', x: 6, y: 0, label: 'sw-core1', info: { hostname: 'sw-core1.lab.local', ip: '10.0.99.2' } },
+    { kind: 'node', id: 'c1t', icon: 'switch', x: 12, y: 0, label: 'sw-core1-transit', info: { hostname: 'sw-core1-transit.lab.local', ip: '10.0.254.2' } } ] }] };
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Cœur', doc } }); const id = (await r.json()).id;
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  const rows = await page.evaluate(t => { const r = DEVOUT.parse(t), src = DEVOUT.source(r, ''), rows = DEVOUT.diff(r, src);
+    DEVOUT.apply(rows.filter(x => x.t !== 'same' && x.on), src, r); return rows.filter(x => x.f).flatMap(x => x.f.filter(f => f.k === 'ip').map(f => nodeName(x.n) + ' ' + f.new)); }, `SW-CORE2#show ip arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.0.99.2               0   c203.3adb.0000  ARPA   Vlan99
+Internet  10.0.99.3               -   c204.3af7.0000  ARPA   Vlan99
+Internet  10.0.254.2              0   c203.3adb.0000  ARPA   Vlan254
+`);
+  expect(rows).toEqual([]);
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).find(n => n.id === 'c1t').custom).toEqual([['MAC', 'c2:03:3a:db:00:00']]);
+  const d = await serverDoc(srv.admin, id);
+  expect(nodes(d).find(n => n.id === 'c1').info.ip).toBe('10.0.99.2');
+  expect(nodes(d).length).toBe(3);
+});
+
+test('sorties : une machine Linux vue par CDP (« Router Host ») reste un poste ou un serveur, placé dans la zone de son IP', async ({ srv, openAs }) => {
+  const doc = { v: 1, title: 'Invités', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    { kind: 'zone', id: 'zi', x: 20, y: 0, w: 10, h: 10, label: 'Invités', cidr: '10.0.40.0/24', color: '#a855f7', opacity: .14 },
+    { kind: 'node', id: 'et', icon: 'switch', x: 2, y: 2, label: 'sw-etage2', info: { hostname: 'sw-etage2.lab.local' } } ] }] };
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Invités', doc } }); const id = (await r.json()).id;
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  await page.evaluate(t => { const r = DEVOUT.parse(t), src = DEVOUT.source(r, ''); DEVOUT.apply(DEVOUT.diff(r, src).filter(x => x.t !== 'same' && x.on), src, r); }, `SW-ETAGE2#show cdp neighbors detail
+-------------------------
+Device ID: INVITE-01
+  IP address: 10.0.40.191
+Platform: Linux,  Capabilities: Router Host
+Interface: FastEthernet1/3,  Port ID (outgoing port): eth0
+-------------------------
+Device ID: SRV-IMPRESSION
+  IP address: 10.0.40.20
+Platform: Linux,  Capabilities: Router Host
+Interface: FastEthernet1/4,  Port ID (outgoing port): eth0
+`);
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).length).toBe(3);
+  const all = nodes(await serverDoc(srv.admin, id)), inv = all.find(n => n.label === 'INVITE-01'), srvI = all.find(n => n.label === 'SRV-IMPRESSION');
+  expect(inv.icon).toBe('desktop');
+  expect(srvI.icon).toBe('server');
+  for (const n of [inv, srvI]) { expect(n.x).toBeGreaterThanOrEqual(20); expect(n.x).toBeLessThan(30); expect(n.y).toBeLessThan(12); }
+});

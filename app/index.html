@@ -1501,9 +1501,42 @@ function endOf(e){if(!e)return null;if(e.id){const n=byId(e.id);return n?{x:n.x,
 function connPath(c,s,t){s=s||endOf(c.from);t=t||endOf(c.to);if(!s||!t)return null;
   if(Array.isArray(c.via)&&c.via.length)return[[s.x,s.y],...c.via.map(v=>[+v[0],+v[1]]),[t.x,t.y]];
   const pts=[[s.x,s.y]];if(c.route!=='direct'&&s.x!==t.x&&s.y!==t.y)pts.push(c.route==='yx'?[s.x,t.y]:[t.x,s.y]);pts.push([t.x,t.y]);return pts}
+/* câbles côte à côte : là où plusieurs câbles suivent le même tronçon (même ligne de la grille, portions qui se chevauchent),
+   chacun reçoit sa voie, décalée de quelques pixels, comme des câbles rangés dans un chemin de câbles. Sans ça, quatre postes
+   reliés au même switch partagent le même trait et on croit voir un seul câble. Calculé à chaque rendu de la page. */
+let LANE=new Map();
+function computeLanes(cs){const segs=[],out=new Map(),E=1e-6;
+  for(const c of cs){const P=connPath(c);if(!P)continue;
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],h=Math.abs(a[1]-b[1])<E&&Math.abs(a[0]-b[0])>E,v=Math.abs(a[0]-b[0])<E&&Math.abs(a[1]-b[1])>E;if(!h&&!v)continue;
+      /* sens dans lequel le câble repart après le tronçon : sert à ranger les voies pour croiser le moins possible */
+      const k=h?1:0,nb=[P[i-2],P[i+1]].filter(Boolean).map(q=>q[k]-a[k]),side=nb.length?nb.reduce((x,y)=>x+y,0)/nb.length:0;
+      const fixed=Array.isArray(c.via)&&c.via.length>0;
+      /* ancrage caché d'un câble coudé (bout de câble sous l'icône de l'équipement) : ne compte pas */
+      if(fixed&&(i===1||i===P.length-1)&&Math.hypot(a[0]-b[0],a[1]-b[1])<.45)continue;
+      segs.push({c,i,n:P.length,h,f:h?a[1]:a[0],lo:Math.min(a[h?0:1],b[h?0:1]),hi:Math.max(a[h?0:1],b[h?0:1]),side,fixed,off:0})}}
+  /* un câble coudé à la main posé sur la voie d'un faisceau (à moins d'une demi-case de sa ligne) en fait partie : il y garde sa place */
+  const lines={h:new Set(),v:new Set()};for(const g of segs)if(!g.fixed)lines[g.h?'h':'v'].add(g.f);
+  for(const g of segs)if(g.fixed){let best=null;for(const l of lines[g.h?'h':'v'])if(Math.abs(l-g.f)<.45&&(best==null||Math.abs(l-g.f)<Math.abs(best-g.f)))best=l;if(best!=null){g.off=g.f-best;g.f=best}}
+  const groups=new Map();for(const g of segs){const k=(g.h?'h':'v')+Math.round(g.f*1000);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(g)}
+  const assign=cl=>{const ids=[...new Set(cl.map(g=>g.c.id))];if(ids.length<2)return;
+    const key=id=>{const l=cl.filter(g=>g.c.id===id);return l.reduce((x,g)=>x+g.side,0)/l.length};ids.sort((a,b)=>key(a)-key(b)||(a<b?-1:a>b?1:0));
+    /* voies centrées sur le tracé commun ; un câble coudé à la main garde la sienne (là où il est), les autres prennent les voies libres, dans l'ordre */
+    const fx=new Set(cl.filter(g=>g.fixed).map(g=>g.c.id)),free=ids.filter(id=>!fx.has(id)),n=ids.length,gap=Math.min(.14,.6/(n-1)),lane=new Map();
+    if(!free.length)return;
+    const slots=ids.map((_,i)=>(i-(n-1)/2)*gap);
+    for(const id of fx){const o=cl.find(g=>g.c.id===id).off;let j=0;slots.forEach((v,k)=>{if(Math.abs(v-o)<Math.abs(slots[j]-o))j=k});slots.splice(j,1)}
+    free.forEach((id,i)=>lane.set(id,slots[i]));
+    for(const g of cl){if(!lane.has(g.c.id))continue;const off=lane.get(g.c.id);if(!out.has(g.c.id))out.set(g.c.id,Array.from({length:g.n},()=>[0,0]));const o=out.get(g.c.id);
+      for(const j of[g.i-1,g.i])o[j][g.h?1:0]+=off}};
+  for(const g of groups.values()){if(g.length<2)continue;g.sort((a,b)=>a.lo-b.lo||b.hi-a.hi);let cl=[],end=-Infinity;
+    for(const x of g){if(cl.length&&x.lo>end+E){assign(cl);cl=[];end=-Infinity}cl.push(x);end=Math.max(end,x.hi)}assign(cl)}
+  return out}
+/* tracé tel qu'il est dessiné : le tracé du câble, décalé sur sa voie ; les poignées de coude s'y posent aussi */
+function shownPath(c,s,t){const P=connPath(c,s,t);if(!P)return null;const ln=LANE.get(c.id);
+  return ln&&ln.length===P.length?P.map((q,i)=>[q[0]+ln[i][0],q[1]+ln[i][1]]):P}
 function connGeom(c){
   const s=endOf(c.from),t=endOf(c.to);if(!s||!t)return null;
-  const pts=connPath(c,s,t);
+  const pts=shownPath(c,s,t);
   if(pts.length===2&&pts[0][0]===pts[1][0]&&pts[0][1]===pts[1][1])return null;
   const aS=c.arrow==='start'||c.arrow==='both',aE=c.arrow==='end'||c.arrow==='both',heads=[],fl=FLAT(),hs=(.7+(c.width||2)*.12)*(fl?.5:1),ed=fl?.37:.42;
   const trim=(atEnd,d)=>{const n=pts.length,i=atEnd?n-1:0,j=atEnd?n-2:1,p=pts[i],q=pts[j],dx=p[0]-q[0],dy=p[1]-q[1],Ln=Math.hypot(dx,dy);if(Ln<1e-6)return;const k=Math.min(d,Ln*.45)/Ln;pts[i]=[p[0]-dx*k,p[1]-dy*k]};
@@ -1602,7 +1635,7 @@ const depth=(a,b)=>(a.x+a.y)-(b.x+b.y)||a.x-b.x;
 function render(){updFlat();const its=items().filter(i=>i.kind!=='comment'&&visibleIt(i)),nodes=its.filter(i=>i.kind==='node').sort(depth);
   L.zones.innerHTML=its.filter(i=>i.kind==='zone').map(zoneSVG).join('');
   L.texts.innerHTML=its.filter(i=>i.kind==='text').map(textSVG).join('');
-  const vis=new Set(its.map(i=>i.id)),cs=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))),lo=labelOffsets(nodes);placeConnLabels(cs,nodes,lo);
+  const vis=new Set(its.map(i=>i.id)),cs=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))),lo=labelOffsets(nodes);LANE=computeLanes(cs);placeConnLabels(cs,nodes,lo);
   L.conns.innerHTML=cs.map(c=>connSVG(c,'line')).join('');L.pills.innerHTML=cs.map(c=>connSVG(c,'pill')).join('');
   L.nodes.innerHTML=nodes.map(n=>nodeSVG(n)).join('');
   L.labels.innerHTML=nodes.map(n=>labelSVG(n,lo.get(n.id)||0)).join('');
@@ -1618,10 +1651,10 @@ function renderSel(){const acc=T().acc;let u='',o='';
     if(it.kind==='node')u+=`<polygon points="${PS([W(it.x-.5,it.y-.5),W(it.x+.5,it.y-.5),W(it.x+.5,it.y+.5),W(it.x-.5,it.y+.5)])}" fill="${rgba(acc,.18)}" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>`;
     else if(it.kind==='conn'){const g=connGeom(it);if(g)u+=`<polyline points="${PS(g.pts.map(p=>W(p[0],p[1])))}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="${(it.width||2)+9}" stroke-linecap="round" stroke-linejoin="round"/>`;
       /* câble seul sélectionné : un rond par coude (glisser pour le déplacer, double-clic pour le retirer) et un « + » au milieu de chaque tronçon (glisser pour créer un coude) */
-      const P=S.sel.size===1&&!S.ro&&!S.present&&!it.locked&&!layerLocked(it)&&connPath(it);if(P){const nv=Array.isArray(it.via)?it.via.length:-1;
+      const P=S.sel.size===1&&!S.ro&&!S.present&&!it.locked&&!layerLocked(it)&&shownPath(it);if(P){const nv=Array.isArray(it.via)?it.via.length:-1;
         for(let i=1;i<P.length;i++){const[a,b]=W((P[i-1][0]+P[i][0])/2,(P[i-1][1]+P[i][1])/2);if(Math.hypot(...W(P[i][0],P[i][1]).map((v,k)=>v-W(P[i-1][0],P[i-1][1])[k]))<36)continue;
           o+=`<g data-handle="vianew" data-id="${it.id}" data-i="${i}" style="cursor:copy"><circle cx="${a}" cy="${b}" r="7" fill="${acc}" fill-opacity=".85" stroke="#fff" stroke-width="1.5"/><path d="M${a-3.5} ${b}h7M${a} ${b-3.5}v7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><title>${FE('Glisser pour ajouter un coude','Drag to add a bend')}</title></g>`}
-        if(nv>0)for(let i=0;i<nv;i++){const[a,b]=W(P[i+1][0],P[i+1][1]);o+=`<circle data-handle="via" data-id="${it.id}" data-i="${i}" cx="${a}" cy="${b}" r="6.5" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:move"><title>${FE('Glisser pour déplacer · double-clic pour retirer ce coude','Drag to move · double-click to remove this bend')}</title></circle>`}}}
+        if(nv>0)for(let i=0;i<nv;i++){const q=P[i+1];/* ancrage caché sous un équipement (câble rangé sur sa voie) : pas de poignée */if([P[0],P[P.length-1]].some(e=>Math.hypot(q[0]-e[0],q[1]-e[1])<.45))continue;const[a,b]=W(q[0],q[1]);o+=`<circle data-handle="via" data-id="${it.id}" data-i="${i}" cx="${a}" cy="${b}" r="6.5" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:move"><title>${FE('Glisser pour déplacer · double-clic pour retirer ce coude','Drag to move · double-click to remove this bend')}</title></circle>`}}}
     else if(it.kind==='zone'){const a0=it.x-.5,a1=it.x+it.w-.5,b0=it.y-.5,b1=it.y+it.h-.5,[hx,hy]=W(a1,b1);
       o+=`<polygon class="noev" points="${PS([W(a0,b0),W(a1,b0),W(a1,b1),W(a0,b1)])}" fill="none" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/><circle data-handle="resize" data-id="${it.id}" cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${acc}" stroke-width="2.5" style="cursor:nwse-resize"/>`}
     else if(it.kind==='text'){const el=L.texts.querySelector(`[data-id="${it.id}"]`);if(el){const b=el.getBBox();o+=`<rect class="noev" x="${r2(b.x-4)}" y="${r2(b.y-4)}" width="${r2(b.width+8)}" height="${r2(b.height+8)}" rx="4" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/>`}}}
@@ -1805,10 +1838,12 @@ svg.addEventListener('pointerdown',e=>{hideTip();
     if(handle&&!S.ro&&handle.dataset.handle==='via'){const c=byId(handle.dataset.id),i=+handle.dataset.i,now=performance.now(),k=handle.dataset.id+':'+i;
       /* double-clic sur un coude (détecté ici : la poignée est redessinée entre les deux clics) : il est retiré */
       if(c&&S.viaClick&&S.viaClick.k===k&&now-S.viaClick.t<400){S.viaClick=null;c.via.splice(i,1);if(!c.via.length)delete c.via;S.panelKey=null;commit();render();return}
-      S.viaClick={k,t:now};if(c)S.drag={type:'via',c,i,moved:false};return}
-    if(handle&&!S.ro&&handle.dataset.handle==='vianew'){const c=byId(handle.dataset.id),P=c&&connPath(c);if(!P)return;const i=+handle.dataset.i;
-      /* le premier coude ajouté fige d'abord le tracé actuel (coude automatique compris), pour que rien ne saute */
-      c.via=P.slice(1,-1).map(q=>[q[0],q[1]]);c.via.splice(i-1,0,[(P[i-1][0]+P[i][0])/2,(P[i-1][1]+P[i][1])/2]);S.drag={type:'via',c,i:i-1,moved:false,added:true};render();return}
+      S.viaClick={k,t:now};if(c&&c.via&&c.via[i])S.drag={type:'via',c,i,moved:false,m0:unW(...toWorld(e)),v0:[c.via[i][0],c.via[i][1]]};return}
+    if(handle&&!S.ro&&handle.dataset.handle==='vianew'){const c=byId(handle.dataset.id),P=c&&shownPath(c),R=c&&connPath(c);if(!P||!R)return;const i=+handle.dataset.i;
+      /* le premier coude ajouté fige d'abord le tracé tel qu'il est dessiné (coude automatique et voie compris), pour que rien ne saute :
+         si le câble est décalé sur sa voie, deux points d'ancrage cachés sous les équipements le relient au centre de chacun */
+      const off=(a,b)=>Math.abs(a[0]-b[0])>1e-6||Math.abs(a[1]-b[1])>1e-6,pre=off(P[0],R[0])?[P[0]]:[],post=off(P[P.length-1],R[R.length-1])?[P[P.length-1]]:[];
+      c.via=[...pre,...P.slice(1,-1),...post].map(q=>[q[0],q[1]]);const k=i-1+pre.length;c.via.splice(k,0,[(P[i-1][0]+P[i][0])/2,(P[i-1][1]+P[i][1])/2]);S.drag={type:'via',c,i:k,moved:false,added:true,m0:unW(...toWorld(e)),v0:[c.via[k][0],c.via[k][1]]};render();return}
     if(handle&&!S.ro){const z=byId(handle.dataset.id);S.drag={type:'resize',z};return}
     if(tgt&&!e.altKey){const id=tgt.dataset.id;
       if(e.shiftKey||e.metaKey){if(S.sel.has(id)){S.sel.delete(id);render();return}S.sel.add(id)}else if(!S.sel.has(id))S.sel=new Set([id]);
@@ -1827,7 +1862,12 @@ svg.addEventListener('pointermove',e=>{if(NET.on)NET.pointer(toWorld(e));const t
   else if(d.type==='move'){const dx=tile[0]-d.start[0],dy=tile[1]-d.start[1];if(!ch&&!d.moved)return;
     for(const id in d.orig){const it=byId(id),o=d.orig[id];if(!it)continue;if(it.kind==='conn'){for(const k of['from','to'])if(!o[k].id)it[k]={x:o[k].x+dx,y:o[k].y+dy};if(o.via)it.via=o.via.map(v=>[v[0]+dx,v[1]+dy])}else{it.x=o.x+dx;it.y=o.y+dy}}d.moved=dx||dy||d.moved;d.off=[dx,dy];render()}
   else if(d.type==='resize'){const z=d.z;z.w=Math.max(1,tile[0]-z.x+1);z.h=Math.max(1,tile[1]-z.y+1);render()}
-  else if(d.type==='via'){const[a,b]=unW(...toWorld(e)),q=[Math.round(a*2)/2,Math.round(b*2)/2],v=d.c.via&&d.c.via[d.i];/* au demi-case près */
+  /* le coude suit le déplacement de la souris au dixième de case, à partir de là où il était (il ne saute pas au premier mouvement),
+     et s'aimante sur l'horizontale ou la verticale des points voisins du câble pour que ses segments restent droits */
+  else if(d.type==='via'){const[a,b]=unW(...toWorld(e)),v=d.c.via&&d.c.via[d.i],q=[d.v0[0]+Math.round((a-d.m0[0])*10)/10,d.v0[1]+Math.round((b-d.m0[1])*10)/10];
+    if(v){const P=connPath(d.c),nb=[P[d.i],P[d.i+2]].filter(Boolean),mag=.25/Math.max(.4,Math.min(2,S.view.k));
+      for(const k of[0,1]){let best=null;for(const n of nb){const dd=Math.abs(n[k]-q[k]);if(dd<mag&&(best==null||dd<Math.abs(best-q[k])))best=n[k]}if(best!=null)q[k]=best}
+      q[0]=+q[0].toFixed(3);q[1]=+q[1].toFixed(3)}
     if(v&&(v[0]!==q[0]||v[1]!==q[1])){v[0]=q[0];v[1]=q[1];d.moved=true;render()}}
   else if(d.type==='marquee'){const m=$('#marquee'),x=Math.min(d.sx,e.clientX),y=Math.min(d.sy,e.clientY),w=Math.abs(e.clientX-d.sx),h=Math.abs(e.clientY-d.sy);
     Object.assign(m.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
@@ -2587,7 +2627,8 @@ function renderOverlay(){const gC=$('#gContent'),gF=$('#gFocus'),gA=$('#gAn'),pa
         else{focus=new Set([...r.nodes,...r.conns.map(c=>c.id)]);let pts=[];r.conns.forEach((c,i)=>{let q=rawPts(c)||[];if(c.from.id!==r.nodes[i])q=q.slice().reverse();pts=pts.concat(i?q.slice(1):q)});
           const sp=pts.map(q=>W(q[0],q[1])),d='M'+sp.map(q=>q.join(',')).join('L'),len=polyMid(sp).len;
           extra+=`<path d="${d}" fill="none" stroke="${acc}" stroke-opacity=".35" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
-          if(S.anim!==false&&len>0)extra+=`<circle r="7" fill="#fff" stroke="${acc}" stroke-width="3"><animateMotion dur="${r2(Math.max(1.2,len/160))}s" repeatCount="indefinite" path="${d}"/></circle>`;
+          /* paquet animé : environ 0,6 s par saut (entre 1,2 et 4 s), quelle que soit la longueur dessinée des câbles */
+          if(S.anim!==false&&len>0)extra+=`<circle r="7" fill="#fff" stroke="${acc}" stroke-width="3"><animateMotion dur="${r2(Math.min(4,Math.max(1.2,.6*r.conns.length)))}s" repeatCount="indefinite" path="${d}"/></circle>`;
           let bott=null;const hops=r.conns.map((c,i)=>{const b=bwBits(c.bw);if(b!=null&&(!bott||b<bott.b))bott={b,c};const m=MEDIA[c.media];return`<div class="hop"><small>${i+1}.</small><span>${nm(r.nodes[i])} → ${nm(r.nodes[i+1])}</span><small style="margin-left:auto;text-align:right">${m?esc(m.name):'Liaison'}${c.bw?'<br>'+esc(c.bw):''}</small></div>`}).join('');
           ph+=`<p><b>${r.conns.length}</b> saut(s) · ${r.nodes.length} équipements traversés</p>${bott?`<p>Goulot d'étranglement : <b>${fmtBits(bott.b)}</b>${bott.c.label?' — '+esc(bott.c.label):''}</p>`:'<p class="tips">Renseignez le « Débit » des liaisons pour connaître le goulot d\'étranglement.</p>'}${hops}`}}
       for(const id of an.failed){const it=byId(id);if(!it)continue;if(it.kind==='node'){const[x,y]=P(it.x,it.y);extra+=ringN(it,'#ef4444')+`<path d="M${x-14},${y-36}l28,28M${x+14},${y-36}l-28,28" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>`}
@@ -3025,7 +3066,7 @@ function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)
     if(z){const cols=Math.max(1,Math.floor((z.w-1)/3));for(let i=0;;i++){x=z.x+1+(i%cols)*3;y=z.y+4+Math.floor(i/cols)*3;if(!occ(pg,x,y))break;if(i>400)break}if(y+2>z.y+z.h)z.h=y+2-z.y}
     else{x=start.x+Math.floor(k/6)*3;y=start.y+(k%6)*2;k++}
     const n=mkNode(r.h.icon||'server',x,y,clone(r.h.o));if(!n.sub&&(r.h.info||{}).ip)n.sub='{ip}';pg.items.push(n);
-    const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy'}));a++}
+    const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',guess:true}));a++}
   CMP.close();commit();render();if(a)requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
   toast(FE(`Comparaison appliquée : ${a} ajouté(s), ${m} mis à jour, ${d} ${delMode==='rm'?'retiré(s)':'marqué(s) hors service'} · ⌘Z pour annuler`,`Comparison applied: ${a} added, ${m} updated, ${d} ${delMode==='rm'?'removed':'marked out of service'} · ⌘Z to undo`))}
 
@@ -3047,6 +3088,8 @@ const DEVOUT={
     if(/AIR-|\bAP\b|access point|aironet|wlan/i.test(p)||/\sW\s|wlan/i.test(c))return'wifi';
     if(/phone|SEP[0-9A-F]{6}/i.test(p)||/\sP\s|\sT\s|telephone|phone/i.test(c))return'voip';
     if(/firewall|asa|fortigate|palo|pfsense|stormshield/i.test(p))return'firewall';
+    /* une machine (« Host ») qui annonce aussi « Router » (Linux avec lldpd, routage IP actif) reste une machine */
+    if(/\sH\s|\bhost\b|station/i.test(c)&&!/\sS\s|\sB\s|switch|bridge/i.test(c))return/^(pc|poste|invite|guest|laptop|portable|wks|ws|desk)[-_.\d]/i.test(nm)?'desktop':'server';
     if(/\sR\s|router/i.test(c)&&!/\sS\s|\sB\s|switch|bridge/i.test(c))return'router';
     if(/\sS\s|\sB\s|switch|bridge/i.test(c)||/WS-C|catalyst|nexus|switch/i.test(p))return/\sR\s|router/i.test(c)?'switch':'switch';
     if(/\sR\s|router|ISR|ASR/i.test(c+p))return'router';
@@ -3077,30 +3120,40 @@ const DEVOUT={
       else{const m=l.trim().match(/^(\S+)\s+(\S+)\s+(\d+)\s+([\w,]*)\s+(\S+)$/);if(m)pushN({via:'LLDP',name:m[1],lport:m[2],caps:m[4],rport:m[5]})}}
     /* ARP : Cisco (show ip arp), Linux (ip neigh), Unix et macOS (arp -a), Windows (arp -a) */
     const arp=(ip,mac,ifc)=>{const h=this.mac(mac);if(!h||/^(ffffffffffff|01005e|3333)/.test(h)||/^0+$/.test(h))return;if(!out.arp.some(a=>a.ip===ip)){out.arp.push({ip,mac:h,ifc:ifc||''});add('ARP')}};
-    for(const m of t.matchAll(/^Internet\s+(\d+\.\d+\.\d+\.\d+)\s+\S+\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+\S+\s*(\S*)/gim))arp(m[1],m[2],m[3]);
+    /* Cisco : un âge « - » désigne une adresse de l'équipement lui-même, pas une machine voisine */
+    for(const m of t.matchAll(/^Internet\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+\S+\s*(\S*)/gim))if(m[2]!=='-')arp(m[1],m[3],m[4]);
     for(const m of t.matchAll(/^(\d+\.\d+\.\d+\.\d+)\s+dev\s+(\S+)\s+lladdr\s+([0-9a-f:]{17})/gim))arp(m[1],m[3],m[2]);
     for(const m of t.matchAll(/\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?: \[\w+\])? on (\S+)/gim))arp(m[1],m[2].split(':').map(x=>x.padStart(2,'0')).join(''),m[3]);
     for(const m of t.matchAll(/^\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-f]{2}(?:-[0-9a-f]{2}){5})\s+(?:dynami|statiq|static)/gim))arp(m[1],m[2],'');
     /* table MAC d'un switch (show mac address-table) : VLAN, MAC, type, port */
     for(const m of t.matchAll(/^\s*(\d+|All)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+(?:\S+\s+)?(\S+)\s*$/gim)){if(/cpu|router|switch/i.test(m[4])||m[1]==='All')continue;
       const h=this.mac(m[2]);if(h&&!out.mac.some(x=>x.mac===h)){out.mac.push({vlan:m[1],mac:h,port:this.ifs(m[4])});add(FE('table MAC','MAC table'))}}
+    /* table MAC des anciens IOS et des modules switch des routeurs (show mac-address-table, NM-16ESW) : MAC, type, VLAN, port ;
+       les adresses du switch lui-même (Self, port VlanN) sont ignorées */
+    for(const m of t.matchAll(/^\s*([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(Dynamic|Static|Secure|Self|Learned|Sticky)\s+(\d+)\s+(\S+)\s*$/gim)){if(/^self$/i.test(m[2])||/^(vlan|vl\d|cpu|router|switch)/i.test(m[4]))continue;
+      const h=this.mac(m[1]);if(h&&!out.mac.some(x=>x.mac===h)){out.mac.push({vlan:m[3],mac:h,port:this.ifs(m[4])});add(FE('table MAC','MAC table'))}}
     return out},
   /* lignes de comparaison avec le schéma ; src : l'équipement d'où vient la sortie (null : à créer) */
   diff(r,src){const nodes=allNodes(),rows=[],byMac=new Map(),find=(name,ip,mac)=>{const hn=shortHost(name);
       return(mac&&nodes.find(x=>macOf(x.n)===mac))||(hn&&nodes.find(x=>shortHost((x.n.info||{}).hostname)===hn||shortHost(x.n.label)===hn))||(ip&&nodes.find(x=>ipsOf(x.n).includes(ip)))||null};
-    const linked=(a,b)=>!!(a&&b)&&S.doc.pages.some(p=>p.items.some(c=>c.kind==='conn'&&((c.from.id===a.id&&c.to.id===b.id)||(c.from.id===b.id&&c.to.id===a.id))));
-    const sn=src&&src.n;
+    const linked=(a,b)=>!!(a&&b)&&S.doc.pages.some(p=>p.items.some(c=>c.kind==='conn'&&!c.guess&&((c.from.id===a.id&&c.to.id===b.id)||(c.from.id===b.id&&c.to.id===a.id))));
+    const sn=src&&src.n,done=new Set(),neighIp=new Set(r.neigh.map(x=>x.ip).filter(Boolean));
     for(const x of r.neigh){const m=find(x.name,x.ip,'');if(m&&sn&&m.n.id===sn.id)continue;const port=`${x.lport||'?'} ↔ ${x.rport||'?'}`;
       if(!m){rows.push({t:'add',k:'neigh',x,port,on:true});continue}
-      if(sn&&linked(sn,m.n))rows.push({t:'same',n:m.n,p:m.p});else rows.push({t:'link',k:'neigh',x,n:m.n,p:m.p,port,on:true})}
+      if(sn&&linked(sn,m.n))rows.push({t:'same',n:m.n,p:m.p});else{rows.push({t:'link',k:'neigh',x,n:m.n,p:m.p,port,on:true});done.add(m.n.id)}}
     /* port d'accès d'une MAC : ports qui portent au plus 3 adresses (au-delà, c'est une liaison vers un autre switch) */
-    const perPort={};for(const e of r.mac)perPort[e.port]=(perPort[e.port]||0)+1;
-    for(const e of r.mac)if(perPort[e.port]<=3)byMac.set(e.mac,e);
-    const hosts=new Map();for(const a of r.arp)hosts.set(a.mac,{ip:a.ip,mac:a.mac});for(const e of byMac.values())if(!hosts.has(e.mac))hosts.set(e.mac,{ip:'',mac:e.mac});
-    for(const h of hosts.values()){const acc=byMac.get(h.mac),m=find('',h.ip,h.mac);if(m&&sn&&m.n.id===sn.id)continue;
-      if(!m){if(h.ip||acc)rows.push({t:'add',k:'host',x:h,acc,port:acc?acc.port:'',on:!!h.ip});continue}
+    /* ports exclus aussi : ceux où CDP ou LLDP voit un autre switch (une liaison montante, même peu chargée dans un petit réseau) */
+    const perPort={},uplink=new Set(r.neigh.filter(x=>/(^|\s)[SB](\s|$)|switch|bridge/i.test(x.caps||'')||/WS-C|catalyst|nexus|switch/i.test(x.plat||'')).map(x=>x.lport));
+    for(const e of r.mac)perPort[e.port]=(perPort[e.port]||0)+1;
+    for(const e of r.mac)if(perPort[e.port]<=3&&!uplink.has(e.port))byMac.set(e.mac,e);
+    /* une entrée par adresse IP : un switch de niveau 3 répond avec la même MAC sur toutes ses interfaces VLAN ;
+       l'IP désigne l'équipement avant la MAC, et une IP déjà portée par un autre équipement n'est jamais ajoutée */
+    const hosts=r.arp.map(a=>({ip:a.ip,mac:a.mac})),seenN=new Set();for(const e of byMac.values())if(!hosts.some(h=>h.mac===e.mac))hosts.push({ip:'',mac:e.mac});
+    const findH=(ip,mac)=>(ip&&nodes.find(x=>ipsOf(x.n).includes(ip)))||(mac&&nodes.find(x=>macOf(x.n)===mac))||null;
+    for(const h of hosts){const acc=byMac.get(h.mac),m=findH(h.ip,h.mac);if(m&&sn&&m.n.id===sn.id)continue;if(m){if(seenN.has(m.n.id))continue;seenN.add(m.n.id)}
+      if(!m){if(h.ip&&neighIp.has(h.ip))continue;if(h.ip||acc)rows.push({t:'add',k:'host',x:h,acc,port:acc?acc.port:'',on:!!h.ip});continue}
       const f=[];if(!macOf(m.n))f.push({k:'mac',old:'',new:this.macFmt(h.mac)});if(h.ip&&!ipsOf(m.n).includes(h.ip))f.push({k:'ip',old:(m.n.info||{}).ip||'',new:h.ip});
-      if(acc&&sn&&!linked(sn,m.n))rows.push({t:'link',k:'host',x:h,n:m.n,p:m.p,port:acc.port,f,on:true});
+      if(acc&&sn&&!linked(sn,m.n)&&!done.has(m.n.id)){rows.push({t:'link',k:'host',x:h,n:m.n,p:m.p,port:acc.port,f,on:true});done.add(m.n.id)}
       else if(f.length)rows.push({t:'mod',n:m.n,p:m.p,f,on:true});else rows.push({t:'same',n:m.n,p:m.p})}
     return rows},
   /* fenêtre de collage */
@@ -3137,7 +3190,8 @@ const DEVOUT={
       if(t.closest('input,label'))return;const q=t.closest('[data-cloc]');if(q)locate(q.dataset.cloc)}},
   apply(rows,src,r){const pg=src.p||page(),rsv=[],occ=(x,y,d=3)=>pg.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<d&&Math.abs(i.y-y)<d)||rsv.some(q=>Math.abs(q.x-x)<d&&Math.abs(q.y-y)<d);let a=0,l=0,m=0;
     let sn=src.n;if(!sn){const sp=freeSpot(pg);sn=mkNode(r.mac.length?'switch':r.neigh.length?'switch':'router',sp.x,sp.y,{label:src.name,info:{hostname:src.name}});pg.items.push(sn);a++}
-    const link=(n,lp,rp,lbl)=>{const o={media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',label:lbl||''};
+    const link=(n,lp,rp,lbl)=>{const o={media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',label:lbl||''},net=/^(switch|router|firewall|wifi|lb|vpn|nat|waf)$/.test(n.icon);
+      for(const q of S.doc.pages)q.items=q.items.filter(c=>!(c.kind==='conn'&&c.guess&&(c.from.id===n.id||c.to.id===n.id)&&(!net||c.from.id===sn.id||c.to.id===sn.id)));
       const pa=this.portNo(lp),pb=this.portNo(rp);if(pa&&PORTS.isSwitch(sn)&&pa<=PORTS.total(sn)&&!PORTS.used(sn).has(pa))o.pa=pa;if(pb&&PORTS.isSwitch(n)&&pb<=PORTS.total(n)&&!PORTS.used(n).has(pb))o.pb=pb;
       pg.items.push(mkConn({id:sn.id},{id:n.id},o));l++};
     /* disposition en étages : voisins réseau sur une rangée derrière l'équipement, machines sur une rangée devant, 5 cases d'écart */
@@ -3145,16 +3199,16 @@ const DEVOUT={
     const lane=(n,dy)=>{const out=[];for(let i=0,k=0;out.length<n&&i<400;i++){const q={x:sn.x+(k-Math.floor((n-1)/2))*5,y:sn.y+dy};k++;if(!occ(q.x,q.y,4)){out.push(q);rsv.push(q)}else if(i>200)dy+=dy<0?-5:5}return out};
     const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!ipZone(x)).length,6);
     const near=up=>(up?upQ:dnQ).shift()||freeSpot(pg);
+    const inZ=z=>{let q;const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y;rsv.push(q);return q};
     const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
     for(const x of rows){
       if(x.t==='mod'){setF(x.n,x.f);m++;continue}
       if(x.t==='link'){setF(x.n,x.f);link(x.n,x.k==='neigh'?x.x.lport:x.port,x.k==='neigh'?x.x.rport:'',x.k==='neigh'?x.port:x.port);continue}
-      if(x.k==='neigh'){const q=near(1),n=mkNode(this.icon(x.x.caps,x.x.plat,x.x.name),q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip&&x.x.name)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
+      if(x.k==='neigh'){const ic=this.icon(x.x.caps,x.x.plat,x.x.name),zn=/^(switch|router|firewall|wifi)$/.test(ic)?null:ipZone(x),q=zn?inZ(zn):near(1),n=mkNode(ic,q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip&&x.x.name)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
       /* machine connue par ARP / table MAC : dans la zone de son sous-réseau, sinon près de l'équipement */
-      const z=ipZone(x);let q;
-      if(z){const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y}else q=near(0);
+      const z=ipZone(x),q=z?inZ(z):near(0);
       const n=mkNode('desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)]]});pg.items.push(n);a++;
-      if(x.acc)link(n,x.acc.port,'',x.acc.port);else{const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy'}))}}
+      if(x.acc)link(n,x.acc.port,'',x.acc.port);else{const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',guess:true}))}}
     CMP.close();commit();render();requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
     toast(FE(`Sorties appliquées : ${a} équipement(s), ${l} liaison(s), ${m} complété(s) · ⌘Z pour annuler`,`Outputs applied: ${a} device(s), ${l} link(s), ${m} completed · ⌘Z to undo`))}};
 CMDX.devout=()=>DEVOUT.open();
@@ -3563,7 +3617,7 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
   for(const h of hosts){const ip=(h.info||{}).ip||'',v=String((h.info||{}).vlan||'').trim(),k=useVlan&&v?'v:'+v:ip&&sub24(ip)?'n:'+sub24(ip):'x';
     if(!groups.has(k))groups.set(k,{key:k,vlan:useVlan?v:'',cidr:'',hosts:[]});const g=groups.get(k);g.hosts.push(h);if(!g.cidr&&ip)g.cidr=sub24(ip)}
   const gl=[...groups.values()].sort((a,b)=>a.key==='x'?1:b.key==='x'?-1:(+a.vlan||0)-(+b.vlan||0)||(ip2n((a.cidr||'').split('/')[0])??0)-(ip2n((b.cidr||'').split('/')[0])??0));
-  const isGw=h=>['router','firewall'].includes(h.icon)||(/\.(1|254)$/.test((h.info||{}).ip||'')&&!['switch','wifi','printer','camera','desktop','laptop','mobile','storage','database','ad','sbc','hypervisor','mail'].includes(h.icon)),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',...o}));
+  const isGw=h=>['router','firewall'].includes(h.icon)||(/\.(1|254)$/.test((h.info||{}).ip||'')&&!['switch','wifi','printer','camera','desktop','laptop','mobile','storage','database','ad','sbc','hypervisor','mail'].includes(h.icon)),link=(a,b,o={})=>items.push(mkConn({id:a.id},{id:b.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',guess:true,...o}));
   const byKey=new Map(),multi=gl.length>1,GAP=3;const core=multi?mkNode('router',-7,0,{label:FE('Cœur de réseau','Network core'),sub:FE('à préciser','to be confirmed'),desc:FE('Équipement déduit : il relie les différents réseaux trouvés. Remplacez-le par votre vrai routeur ou switch de cœur.','Inferred device: it connects the networks found. Replace it with your actual router or core switch.')}):null;
   gl.forEach(g=>{const gws=g.hosts.filter(isGw).sort((a,b)=>(['router','firewall'].includes(b.icon)?1:0)-(['router','firewall'].includes(a.icon)?1:0));g.gw=gws[0]||null;g.realSw=g.hosts.find(h=>h!==g.gw&&h.icon==='switch');g.rest=g.hosts.filter(h=>h!==g.gw&&h!==g.realSw);
     g.cols=Math.min(6,Math.max(2,Math.ceil(Math.sqrt(g.rest.length||1))));g.w=g.cols*3+1;g.h=Math.max(1,Math.ceil(g.rest.length/g.cols))*3+4});
@@ -3593,7 +3647,7 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
   if(core){core.x=L.kx;core.y=L.ky;items.push(core)}
   // liens : colonne « Relié à » si elle désigne un équipement connu, sinon le switch de la zone
   const find=t=>{t=norm(String(t||'')).trim();if(!t)return null;for(const[h,n]of byKey)if(norm(n.label)===t||norm((n.info||{}).hostname||'')===t||(n.info||{}).ip===t)return n;return null};
-  for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link);link(n,up&&up!==n?up:g.sw,hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{})}
+  for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link),known=!!(up&&up!==n);link(n,known?up:g.sw,{...(hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{}),...(known?{guess:false}:{})})}
   return{id:uid(),name,items}}
 /* depuis l'accueil (ou un schéma déjà rempli), un import crée un schéma neuf ; sinon il remplit la page vide en cours */
 function placeGenerated(pg,title){FIT_MIN=.5;
