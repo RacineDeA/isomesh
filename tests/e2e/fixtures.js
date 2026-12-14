@@ -76,13 +76,13 @@ async function dragTiles(page, from, to, { release = true } = {}) {
 }
 // Dépose un fichier (comme un glisser depuis le bureau) sur un élément de la page
 async function dropFile(page, selector, file) {
-  const name = path.basename(file), text = fs.readFileSync(file, 'utf8');
-  return page.evaluate(([sel, n, t]) => {
-    const el = document.querySelector(sel), dt = new DataTransfer(); dt.items.add(new File([t], n));
+  const name = path.basename(file), b64 = fs.readFileSync(file).toString('base64'); // octets bruts : texte ou binaire (.vsdx)
+  return page.evaluate(([sel, n, b]) => {
+    const el = document.querySelector(sel), dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n));
     const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
     el.dispatchEvent(new DragEvent('dragenter', o)); const over = new DragEvent('dragover', o); el.dispatchEvent(over);
     const drop = new DragEvent('drop', o); el.dispatchEvent(drop); return { accepted: over.defaultPrevented && drop.defaultPrevented };
-  }, [selector, name, text]);
+  }, [selector, name, b64]);
 }
 const lastToast = page => page.evaluate(() => $('#toast').textContent);
 

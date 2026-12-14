@@ -56,6 +56,7 @@
 ## 🆕 Nouveautés de la version 2.0
 
 - 🛰 **Plan généré automatiquement** depuis un scan Nmap ou un inventaire CSV
+- 🗂 **Import d'un schéma Microsoft Visio** (`.vsdx`) : le plan est redessiné en isométrique, une page par page Visio
 - 🗺 **Vue 2D à plat**, en plus de la vue isométrique
 - 📁 **Dossiers et sous-dossiers**, personnels ou d'équipe, et **dossiers réservés** visibles seulement de leurs membres
 - 👥 Page **« Équipe et droits »** pour gérer rôles et accès ; un nouveau schéma est privé par défaut
@@ -78,6 +79,7 @@ Déjà installé ? Voir [Mettre à jour](#-mettre-à-jour) : vos comptes et vos 
 | 🗺 **Vue ISO ou 2D** | Chaque page s'affiche en isométrique ou à plat (plan réseau classique), d'un clic sur **ISO / 2D** ou avec la touche `D`. |
 | 📁 **Dossiers et corbeille** | Arborescence de dossiers et sous-dossiers (panneau affichable au choix), personnels ou d'équipe, convertibles à tout moment par les comptes autorisés, rangement par glisser-déposer. **Dossiers réservés** (un par client, par exemple) : visibles seulement de leurs membres, qui ont leurs droits sur tout ce qui est rangé dedans. Un schéma supprimé reste 30 jours dans la corbeille, restaurable en un clic. |
 | 🛰 **Plan généré automatiquement** | Importez un scan **Nmap** ou un inventaire **CSV** : zones par VLAN ou sous-réseau, switchs, passerelles et liaisons sont déduits. Pour essayer : [inventaire CSV](exemples/inventaire-fictif.csv) et [scan Nmap](exemples/scan-nmap-fictif.xml) fictifs. |
+| 🗂 **Import Visio** | Importez un dessin **Microsoft Visio** (`.vsdx`) : chaque page Visio devient une page Isomesh, la disposition est conservée. Les formes réseau deviennent des équipements (icône d'après la forme et son texte, IP, nom, OS et constructeur repris des données de forme), les connecteurs des liaisons (fibre, Wi-Fi, WAN… devinés d'après leur texte), les conteneurs et grands cadres des zones. Pour essayer : [dessin Visio fictif](exemples/schema-visio-fictif.vsdx). Un ancien `.vsd` doit d'abord être réenregistré en `.vsdx` dans Visio. |
 | 🗄 **Vue baies** | Élévation des racks au U près : glisser-déposer, taux de remplissage, détection des chevauchements. |
 | 🔌 **Ports des switchs** | 8 à 96 ports + SFP, façade qui montre ce qui est branché sur chaque port, ports en double signalés. |
 | 📘 **Documentation liée** | Un runbook Markdown par schéma, avec des `[[références]]` cliquables vers les équipements. |
@@ -301,7 +303,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 <details>
 <summary><b>Import / export</b></summary>
 
-- **Import** : JSON, CSV (inventaire), scan **Nmap**, texte « as code », modèles, icônes (fichier, lien, pack). Depuis l'accueil, un CSV ou un scan crée un schéma complet ; colonnes CSV en plus : `VLAN`, `Relié à`, `Liaison` (ethernet, fibre, wifi…)
+- **Import** : JSON, CSV (inventaire), scan **Nmap**, dessin **Visio** (`.vsdx`), texte « as code », modèles, icônes (fichier, lien, pack). Depuis l'accueil, un CSV ou un scan crée un schéma complet ; colonnes CSV en plus : `VLAN`, `Relié à`, `Liaison` (ethernet, fibre, wifi…)
 - **Comparer avec un nouveau scan** : un scan Nmap ou un CSV réimporté sur un schéma existant montre les nouveaux équipements, ceux qui ont changé (IP, nom, OS…) et ceux qui ont disparu ; chaque ligne s'accepte ou se refuse avant d'être appliquée, et tout s'annule avec ⌘Z
 - **Organisation** : arborescence jusqu'à 8 niveaux, panneau « Arborescence » à afficher ou masquer, dossiers et schémas déplaçables par glisser-déposer ; une branche peut passer de personnelle à équipe (et inversement) avec ses sous-dossiers, décision réservée aux administrateurs et aux membres qu'ils y autorisent (case « Partage des dossiers » dans l'administration des comptes) ; dossiers personnels (invisibles des collègues) et dossiers d'équipe (seul leur créateur ou un admin les modifie ; y ranger un schéma demande le droit de modification), corbeille de 30 jours
 - **Export** : PNG, SVG, PDF multipage, dossier technique HTML, Markdown, **Mermaid**, **draw.io**, CSV, JSON
@@ -473,7 +475,7 @@ app/            → l'application web : index.html (HTML + CSS + JS, aucun frame
 server/         → server.js, serveur Node.js sans dépendance : API, WebSocket (RFC 6455), comptes, versions, audit
 installation/   → installeurs en une ligne (macOS/Linux, Windows), lanceurs double-clic, serveur Linux HTTPS
 bin/            → lanceur npx
-exemples/       → schéma de démonstration, tutoriel, modèle d'inventaire CSV, inventaire et scan Nmap fictifs à importer
+exemples/       → schéma de démonstration, tutoriel, modèle d'inventaire CSV, inventaire, scan Nmap et dessin Visio fictifs à importer
 docs/           → sécurité, identité graphique, GIFs et bannière du README
 tests/          → tests de non-régression : parcours dans Chromium headless (tests/e2e) et contrôle de l'image Docker (tests/docker)
 Dockerfile, docker-compose.yml → image Docker (amd64 + arm64)
@@ -494,7 +496,7 @@ npm install && npx playwright install chromium
 npm test
 ```
 
-Les tests ouvrent l'application dans Chromium headless et rejouent les parcours essentiels : édition en mode local (équipements, liaisons, zones, annuler/rétablir, vues ISO et 2D, export, sauvegarde automatique, contrôles), serveur (création, synchronisation, persistance), imports JSON, CSV et Nmap par bouton et par glisser-déposer, collaboration à deux navigateurs, droits des comptes et liens de consultation. Chaque lancement démarre un serveur jetable avec des comptes fictifs, puis efface tout. `npm run test:docker` construit l'image et vérifie qu'elle tourne verrouillée (sonde de santé, aucun shell, système de fichiers en lecture seule). Ces tests ne servent qu'au développement : Playwright n'est jamais installé avec l'application. La CI les exécute à chaque push et pull request, et l'image Docker n'est publiée que s'ils passent.
+Les tests ouvrent l'application dans Chromium headless et rejouent les parcours essentiels : édition en mode local (équipements, liaisons, zones, annuler/rétablir, vues ISO et 2D, export, sauvegarde automatique, contrôles), serveur (création, synchronisation, persistance), imports JSON, CSV, Nmap et Visio par bouton et par glisser-déposer, collaboration à deux navigateurs, droits des comptes et liens de consultation. Chaque lancement démarre un serveur jetable avec des comptes fictifs, puis efface tout. `npm run test:docker` construit l'image et vérifie qu'elle tourne verrouillée (sonde de santé, aucun shell, système de fichiers en lecture seule). Ces tests ne servent qu'au développement : Playwright n'est jamais installé avec l'application. La CI les exécute à chaque push et pull request, et l'image Docker n'est publiée que s'ils passent.
 
 ## 💜 Soutenir le projet
 

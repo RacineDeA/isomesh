@@ -58,6 +58,7 @@
 ## 🆕 What's new in 2.0
 
 - 🛰 **Plan generated automatically** from an Nmap scan or a CSV inventory
+- 🗂 **Microsoft Visio import** (`.vsdx`): the diagram is redrawn in isometric view, one page per Visio page
 - 🗺 **Flat 2D view**, on top of the isometric view
 - 📁 **Folders and subfolders**, personal or shared with the team, and **restricted folders** visible only to their members
 - 👥 **"Team and permissions"** page to manage roles and access; a new diagram is private by default
@@ -80,6 +81,7 @@ Already installed? See [Updating](#-updating): your accounts and diagrams are ke
 | 🗺 **ISO or 2D view** | Each page shows in isometric or flat (classic network plan), with one click on **ISO / 2D** or the `D` key. |
 | 📁 **Folders and trash** | A tree of folders and subfolders (panel shown or hidden as you like), personal or team, switchable at any time by authorized accounts, organized by drag and drop. **Restricted folders** (one per customer, for example): visible only to their members, whose permissions apply to everything inside. A deleted diagram stays 30 days in the trash, restorable in one click. |
 | 🛰 **Plan generated automatically** | Import an **Nmap** scan or a **CSV** inventory: zones per VLAN or subnet, switches, gateways and links are inferred. To try it: fictional [CSV inventory](exemples/inventaire-fictif.csv) and [Nmap scan](exemples/scan-nmap-fictif.xml). |
+| 🗂 **Visio import** | Import a **Microsoft Visio** drawing (`.vsdx`): each Visio page becomes an Isomesh page and the layout is kept. Network shapes become devices (icon from the shape and its text; IP, name, OS and vendor taken from the shape data), connectors become links (fiber, Wi-Fi, WAN… guessed from their text), containers and large frames become zones. To try it: fictional [Visio drawing](exemples/schema-visio-fictif.vsdx). An old `.vsd` must first be saved again as `.vsdx` in Visio. |
 | 🗄 **Rack view** | Rack elevation down to the U: drag and drop, fill rate, overlap detection. |
 | 🔌 **Switch ports** | 8 to 96 ports + SFP, a front panel showing what is plugged into each port, duplicate ports flagged. |
 | 📘 **Linked documentation** | One Markdown runbook per diagram, with clickable `[[references]]` to devices. |
@@ -303,7 +305,7 @@ Create a **view link** (read-only, no account needed, with expiry) and copy the 
 <details>
 <summary><b>Import / export</b></summary>
 
-- **Import**: JSON, CSV (inventory), **Nmap** scan, text "as code", templates, icons (file, link, pack). From the home page, a CSV or a scan creates a complete diagram; extra CSV columns: `VLAN`, `Linked to`, `Link` (ethernet, fiber, wifi…)
+- **Import**: JSON, CSV (inventory), **Nmap** scan, **Visio** drawing (`.vsdx`), text "as code", templates, icons (file, link, pack). From the home page, a CSV or a scan creates a complete diagram; extra CSV columns: `VLAN`, `Linked to`, `Link` (ethernet, fiber, wifi…)
 - **Compare with a new scan**: an Nmap scan or a CSV re-imported onto an existing diagram shows the new devices, the ones that changed (IP, name, OS…) and the ones that disappeared; each line is accepted or rejected before it is applied, and everything can be undone with ⌘Z
 - **Organization**: a tree up to 8 levels deep, a "Tree" panel to show or hide, folders and diagrams movable by drag and drop; a branch can switch from personal to team (and back) with its subfolders, a decision reserved for administrators and the members they allow ("Can organize team folders" box in "Team & permissions"); personal folders (invisible to colleagues) and team folders (only their creator or an admin edits them; filing a diagram there requires edit permission), 30-day trash
 - **Export**: PNG, SVG, multi-page PDF, HTML technical report, Markdown, **Mermaid**, **draw.io**, CSV, JSON
@@ -475,7 +477,7 @@ app/            → the web app: index.html (HTML + CSS + JS, no framework, no C
 server/         → server.js, dependency-free Node.js server: API, WebSocket (RFC 6455), accounts, versions, audit
 installation/   → one-line installers (macOS/Linux, Windows), double-click launchers, HTTPS Linux server
 bin/            → npx launcher
-exemples/       → demo diagram, tutorial, CSV inventory template, fictional inventory and Nmap scan to import
+exemples/       → demo diagram, tutorial, CSV inventory template, fictional inventory, Nmap scan and Visio drawing to import
 docs/           → security, visual identity, README GIFs and banner
 tests/          → regression tests: journeys in headless Chromium (tests/e2e) and a check of the Docker image (tests/docker)
 Dockerfile, docker-compose.yml → Docker image (amd64 + arm64)
@@ -496,7 +498,7 @@ npm install && npx playwright install chromium
 npm test
 ```
 
-The tests open the app in headless Chromium and replay the essential journeys: editing in local mode (devices, links, zones, undo/redo, ISO and 2D views, export, autosave, checks), server (creation, sync, persistence), JSON, CSV and Nmap imports by button and by drag and drop, two-browser collaboration, account permissions, view links, and the English interface. Each run starts a throwaway server with fictional accounts, then wipes everything. `npm run test:docker` builds the image and checks that it runs locked down (health check, no shell, read-only file system). These tests are for development only: Playwright is never installed with the app. CI runs them on every push and pull request, and the Docker image is only published if they pass.
+The tests open the app in headless Chromium and replay the essential journeys: editing in local mode (devices, links, zones, undo/redo, ISO and 2D views, export, autosave, checks), server (creation, sync, persistence), JSON, CSV, Nmap and Visio imports by button and by drag and drop, two-browser collaboration, account permissions, view links, and the English interface. Each run starts a throwaway server with fictional accounts, then wipes everything. `npm run test:docker` builds the image and checks that it runs locked down (health check, no shell, read-only file system). These tests are for development only: Playwright is never installed with the app. CI runs them on every push and pull request, and the Docker image is only published if they pass.
 
 ## 💜 Support the project
 

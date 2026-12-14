@@ -382,7 +382,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
 #home{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;background:radial-gradient(90% 60% at 10% 0%,rgba(79,110,247,.16),transparent 60%),var(--bg);overflow:auto}
 #home.open{display:flex;animation:dlgFade .2s ease}
 #home.fdrop{outline:3px dashed var(--accent,#4f6ef7);outline-offset:-10px}
-#home.fdrop::after{content:'Déposez le fichier pour l\'importer (.json, .csv, .xml Nmap)';position:fixed;left:50%;bottom:32px;transform:translateX(-50%);padding:10px 18px;border-radius:10px;background:var(--accent,#4f6ef7);color:#fff;font:600 14px/1.2 inherit;pointer-events:none;z-index:5}
+#home.fdrop::after{content:'Déposez le fichier pour l\'importer (.json, .csv, .xml Nmap, .vsdx Visio)';position:fixed;left:50%;bottom:32px;transform:translateX(-50%);padding:10px 18px;border-radius:10px;background:var(--accent,#4f6ef7);color:#fff;font:600 14px/1.2 inherit;pointer-events:none;z-index:5}
 .hm-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 28px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .hm-top>svg{width:32px;height:32px}.hm-wm{font-size:18px;letter-spacing:-.3px;margin-right:14px}.hm-wm span{font-weight:300}.hm-wm b{font-weight:800}
 .hm-search{display:flex;align-items:center;gap:8px;width:min(440px,40vw);padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -455,7 +455,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     <div class="hm-p">
       <button class="ib mi" data-cmd="new"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg><span>Nouveau schéma</span></button>
       <button class="ib mi" data-cmd="open"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Ouvrir un fichier…</span><kbd>⌘O</kbd></button>
-      <button class="ib mi" data-cmd="import"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg><span>Importer… <small>CSV, Nmap, modèles, icônes</small></span></button>
+      <button class="ib mi" data-cmd="import"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg><span>Importer… <small>CSV, Nmap, Visio, modèles, icônes</small></span></button>
       <hr>
       <button class="ib mi" data-cmd="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Enregistrer</span><kbd>⌘S</kbd></button>
       <button class="ib mi" data-cmd="export"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Exporter… <small>PNG, SVG, PDF, JSON</small></span><kbd>⌘E</kbd></button>
@@ -654,7 +654,7 @@ I18N.add({
 'Accueil — tous mes projets (⇧⌘H)':'Home — all my projects (⇧⌘H)','Accueil':'Home',
 'Titre du document':'Document title','Nouveau, ouvrir, importer, enregistrer, exporter':'New, open, import, save, export',
 'Fichier':'File','Nouveau schéma':'New diagram','+ Nouveau schéma':'+ New diagram','Ouvrir un fichier…':'Open a file…','Importer…':'Import…',
-'CSV, Nmap, modèles, icônes':'CSV, Nmap, templates, icons','Enregistrer':'Save','Exporter…':'Export…','Historique des versions':'Version history',
+'CSV, Nmap, Visio, modèles, icônes':'CSV, Nmap, Visio, templates, icons','Enregistrer':'Save','Exporter…':'Export…','Historique des versions':'Version history',
 'Annuler (⌘Z)':'Undo (⌘Z)','Rétablir (⇧⌘Z)':'Redo (⇧⌘Z)',
 'Vous pouvez consulter ce schéma mais pas le modifier':'You can view this diagram but not edit it','Lecture seule':'Read-only',
 'Lien, accès, suivi du schéma':'Link, access, following','Partager':'Share','Copier le lien du schéma':'Copy diagram link',
@@ -994,7 +994,7 @@ I18N.add({
 'Schéma placé dans la corbeille ({0} jours pour le restaurer)':n=>`Diagram moved to the trash (${n} days to restore it)`,
 'Rangé dans le dossier réservé «q» : seuls ses membres le voient':'Filed in restricted folder «q»: only its members see it',
 'Rangé dans «q» : toute l\'équipe peut le lire (Partager › Gérer les accès pour changer)':'Filed in «q»: the whole team can read it (Share › Manage access to change)',
-'Formats acceptés : schéma Isomesh (.json), inventaire (.csv), scan Nmap (.xml)':'Accepted formats: Isomesh diagram (.json), inventory (.csv), Nmap scan (.xml)',
+'Formats acceptés : schéma Isomesh (.json), inventaire (.csv), scan Nmap (.xml), Visio (.vsdx)':'Accepted formats: Isomesh diagram (.json), inventory (.csv), Nmap scan (.xml), Visio (.vsdx)',
 '{0} équipement(s) rangé(s) dans':n=>`${n} device${n==1?'':'s'} placed in`,'Plus assez de place dans cette baie ({0} U nécessaires)':n=>`Not enough room in this rack (${n} U needed)`,
 'Des équipements sont placés jusqu\'au U{0}':n=>`Devices are placed up to U${n}`,'Emplacement déjà occupé':'Slot already taken','Baie pleine : position à choisir':'Rack full: pick a position',
 'Copié ✓':'Copied ✓','Aucune icône personnalisée dans ce schéma':'No custom icons in this diagram','Fichier illisible':'Unreadable file','Ce fichier n\'est pas un pack d\'icônes':'This file is not an icon pack',
@@ -3656,14 +3656,175 @@ function autoNetPage(hosts,name){const items=[],sub24=ip=>{const n=ip2n(ip);retu
   for(const g of gl)for(const hh of g.hosts){const n=byKey.get(hh);if(!n||hh===g.gw||n===g.sw)continue;const up=find(hh.link),known=!!(up&&up!==n);link(n,known?up:g.sw,{...(hh.media&&MEDIA[hh.media]?{media:hh.media,color:MEDIA[hh.media].color,style:MEDIA[hh.media].style}:{}),...(known?{guess:false}:{})})}
   return{id:uid(),name,items}}
 /* depuis l'accueil (ou un schéma déjà rempli), un import crée un schéma neuf ; sinon il remplit la page vide en cours */
-function placeGenerated(pg,title){FIT_MIN=.5;
-  if(NET.on&&(HOME.isOpen()||!NET.diag))return NET.importDoc({v:1,title,pages:[pg],customIcons:[]},title);
-  S.doc.pages.push(pg);commit();goPage(S.doc.pages.length-1);requestAnimationFrame(fit)}
+function placeGenerated(pg,title){FIT_MIN=.5;const pgs=Array.isArray(pg)?pg:[pg];
+  if(NET.on&&(HOME.isOpen()||!NET.diag))return NET.importDoc({v:1,title,pages:pgs,customIcons:[]},title);
+  S.doc.pages.push(...pgs);commit();goPage(S.doc.pages.length-pgs.length);requestAnimationFrame(fit)}
+/* ---------- import d'un schéma Microsoft Visio (.vsdx, .vsdm) ----------
+   Le .vsdx est une archive ZIP de fichiers XML : on la lit dans le navigateur (DecompressionStream), sans dépendance.
+   Chaque page Visio devient une page Isomesh : formes réseau → équipements (icône d'après le gabarit, le texte et les données de forme),
+   connecteurs collés (ou dont les extrémités touchent une forme) → liaisons, conteneurs et grands cadres → zones, textes libres → annotations.
+   Le plan garde la disposition du dessin Visio : x vers la droite, y vers le bas (vue 2D identique, vue isométrique tournée de 45°). */
+const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
+  /* lecture du ZIP : répertoire central, méthodes « stockée » (0) et « deflate » (8) */
+  unzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=-1;
+    for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+    if(e<0)throw new Error('zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true),tot=0;const files=new Map();
+    if(p>=u8.length)throw new Error('zip');
+    for(let k=0;k<n;k++){if(p+46>u8.length||dv.getUint32(p,true)!==0x02014b50)throw new Error('zip');
+      const meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),us=dv.getUint32(p+24,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lh=dv.getUint32(p+42,true);
+      const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(lh+30>u8.length||dv.getUint32(lh,true)!==0x04034b50)continue;
+      const st=lh+30+dv.getUint16(lh+26,true)+dv.getUint16(lh+28,true);if(st+cs>u8.length)throw new Error('zip');
+      tot+=us;if(us>this.MAX_PART||tot>this.MAX_TOTAL)throw new Error('size');files.set(name.replace(/^\/+/,''),{meth,data:u8.subarray(st,st+cs)})}
+    return files},
+  async inflate(f){if(f.meth===0)return f.data;if(f.meth!==8)throw new Error('zip');
+    const rd=new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),parts=[];let len=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;len+=value.length;if(len>this.MAX_PART){rd.cancel();throw new Error('size')}parts.push(value)}
+    const out=new Uint8Array(len);let o=0;for(const v of parts){out.set(v,o);o+=v.length}return out},
+  async xml(files,path){const f=files.get(path);if(!f)return null;const t=new TextDecoder().decode(await this.inflate(f));
+    if(/<!DOCTYPE|<!ENTITY/i.test(t.slice(0,4096)))throw new Error('xml');
+    /* imbrication anormale (fichier abîmé) : refusée avant l'analyse XML, que le navigateur ferait très lentement */
+    let dep=0;for(const m of t.matchAll(/<(\/?)[A-Za-z][^<>]*?(\/?)>/g)){if(m[1])dep--;else if(!m[2]&&++dep>400)throw new Error('xml')}
+    const d=new DOMParser().parseFromString(t,'application/xml');if(d.querySelector('parsererror'))throw new Error('xml');return d},
+  kids:(el,n)=>el?[...el.children].filter(c=>c.localName===n):[],
+  /* relations OPC : cible relative au dossier de la partie */
+  async rels(files,part){const i=part.lastIndexOf('/'),dir=part.slice(0,i+1),d=await this.xml(files,dir+'_rels/'+part.slice(i+1)+'.rels'),m=new Map();if(!d)return m;
+    for(const r of d.getElementsByTagName('*')){if(r.localName!=='Relationship')continue;let t=r.getAttribute('Target')||'';
+      const segs=(t.startsWith('/')?t.slice(1):dir+t).split('/'),out=[];for(const s of segs){if(s==='..')out.pop();else if(s&&s!=='.')out.push(s)}m.set(r.getAttribute('Id'),{path:out.join('/'),type:r.getAttribute('Type')||''})}return m},
+  rid:el=>el&&(el.getAttribute('r:id')||[...el.attributes].find(a=>a.localName==='id')?.value),
+  /* cellules et sections d'une forme, avec héritage du gabarit (master) */
+  cell(sh,n){for(const s of sh.chain){const c=this.kids(s,'Cell').find(c=>c.getAttribute('N')===n);if(c)return c.getAttribute('V')}return null},
+  num(sh,n,d=0){const v=parseFloat(this.cell(sh,n));return isFinite(v)?v:d},
+  rows(sh,sec){const m=new Map();for(const s of[...sh.chain].reverse())for(const se of this.kids(s,'Section'))if(se.getAttribute('N')===sec)for(const r of this.kids(se,'Row')){const k=r.getAttribute('N')||r.getAttribute('IX');
+    const o={...(m.get(k)||{})};for(const c of this.kids(r,'Cell'))o[c.getAttribute('N')]=c.getAttribute('V');m.set(k,o)}return m},
+  text(sh){for(const s of sh.chain){const t=this.kids(s,'Text')[0];if(!t)continue;const fl=this.rows(sh,'Field');let o='';
+      const walk=el=>{for(const c of el.childNodes){if(c.nodeType===3)o+=c.nodeValue;else if(c.localName==='fld'){const f=fl.get(c.getAttribute('IX'));o+=f&&f.Value!=null?f.Value:c.textContent}else walk(c)}};walk(t);
+      return o.replace(/[\u2028\u2029\r\v]/g,'\n').split('\n').map(l=>l.replace(/[\s ]+/g,' ').trim()).filter(Boolean).join('\n').slice(0,500)}return''},
+  /* icône Isomesh d'après un nom (gabarit, texte, OS…) : du plus précis au plus général */
+  ICON_RX:[['firewall',/firewall|pare.?feu|\basa ?55|fortigate|pfsense|opnsense|stormshield|palo ?alto|utm\b/],['waf',/\bwaf\b|reverse.?proxy/],['lb',/load.?balanc|repartiteur|equilibr/],
+    ['wifi',/access ?point|point d.acces|\bwap\b|borne wi|\bap\b/],['router',/router|routeur|gateway|passerelle|\brtr\b/],['switch',/switch|commutateur|\bhub\b|concentrateur|bridge|\bpont\b|catalyst|nexus|ethernet/],
+    ['wifi',/wi-?fi|wireless|\bwlan\b|sans.?fil/],['ont',/modem|\bbox\b|livebox|freebox|bbox|\bont\b|\bdsl/],['antenna',/antenn|radio tower|cell tower|relais|satellite/],
+    ['globe',/internet|\bwan\b|world|globe/],['cloud',/cloud|nuage|azure|\baws\b|\bgcp\b/],['datacenter',/data ?cent(er|re)/],['patch',/patch ?panel|brassage/],['rack',/\brack\b|\bbaie\b|cabinet/],['ups',/\bups\b|onduleur/],
+    ['ad',/domain controller|controleur de domaine|active directory|\bad\b|\bdc\d*\b|ldap|directory/],['dns',/\bdns\b/],['database',/database|base de donnee|\bbdd\b|\bdb\d*\b|sql|oracle|postgre|mongo/],['mail',/mail|exchange|messagerie|smtp/],
+    ['storage',/\bnas\b|\bsan\b|storage|stockage|file server|serveur de fichier|fichiers|disk array|baie de disque/],['backup',/backup|sauvegarde|veeam/],['hypervisor',/esxi|hyper-?v|proxmox|vmware|vsphere|hypervis/],['vm',/virtual machine|machine virtuelle|\bvm\b/],
+    ['siem',/siem|syslog|splunk|log server|journaux/],['monitoring',/supervision|monitoring|zabbix|nagios|centreon|prtg/],['camera',/camera|cctv|webcam|videosurveillance|video surveillance/],
+    ['mobile',/smartphone|mobile|cell ?phone|iphone|android|\bpda\b/],['voip',/ip ?phone|telephone|phone|voip|\btel\b|\btoip\b/],['tablet',/tablet|tablette|ipad/],['printer',/printer|imprim|plotter|traceur|\bmfp\b|copieur|copier|scanner/],
+    ['laptop',/laptop|portable|notebook|macbook/],['sbc',/raspberry|mini.?pc/],['projector',/projector|projecteur/],['badge',/badge|card reader/],['iot',/\biot\b|sensor|capteur|thermostat/],
+    ['server',/server|serveur|mainframe|\bsrv|\bsvr|\bhost\b|blade|\bweb\b|\bapp\b/],['desktop',/\bpc\b|desktop|workstation|\bposte|computer|ordinateur|terminal|thin client|imac|monitor|ecran|\blcd\b|\bcrt\b/],
+    ['users',/users|utilisateurs|people|groupe/],['user',/\buser\b|utilisateur|person|personne|client/],['building',/building|batiment|\bsite\b|agence|office/]],
+  PREFIX_RX:[['firewall',/^(fw|pfw)[-_.\d]/],['switch',/^(sw|swi)[-_.\d]/],['wifi',/^(ap|wap)[-_.\d]/],['router',/^(r|rt|rtr|gw)[-_.\d]/],['server',/^(srv|svr)[-_.\d]/],['desktop',/^(pc|ws)[-_.\d]/],['printer',/^(imp|prn)[-_.\d]/]],
+  iconFrom(s,withPrefix){s=norm(s);if(!s.trim())return null;if(withPrefix){const w=s.trim().split(/\s+/)[0];for(const[ic,rx]of this.PREFIX_RX)if(rx.test(w))return ic}
+    for(const[ic,rx]of this.ICON_RX)if(rx.test(s))return ic;return null},
+  mediaOf(s){s=norm(s);return/fib(re|er)|optique|optic|sfp|\bfo\b/.test(s)?'fibre':/wi-?fi|wireless|wlan|sans.?fil/.test(s)?'wifi':/vpn|ipsec|tunnel|wireguard|openvpn/.test(s)?'vpn':
+    /\b[45]g\b|\blte\b|cellul/.test(s)?'cell':/comm-?link|\bwan\b|mpls|internet|sdsl|operateur|\bisp\b|lightning/.test(s)?'wan':/serie|serial|console|rs-?232/.test(s)?'serial':''},
+  async parse(buf){const files=this.unzip(buf),root=await this.rels(files,''),docRel=[...root.values()].find(r=>/\/document$/.test(r.type))||{path:'visio/document.xml'};
+    const docRels=await this.rels(files,docRel.path),find=t=>([...docRels.values()].find(r=>r.type.endsWith('/'+t))||{}).path;
+    const pagesPath=find('pages')||'visio/pages/pages.xml',mastersPath=find('masters')||'visio/masters/masters.xml',pagesDoc=await this.xml(files,pagesPath);
+    if(!pagesDoc)throw new Error('vsdx');
+    /* gabarits : forme de tête et sous-formes, nom universel (NameU) et nom affiché */
+    const masters=new Map(),mDoc=await this.xml(files,mastersPath);
+    if(mDoc){const mr=await this.rels(files,mastersPath);for(const m of mDoc.getElementsByTagName('*')){if(m.localName!=='Master')continue;const rl=mr.get(this.rid(this.kids(m,'Rel')[0]));
+      const md=rl?await this.xml(files,rl.path):null,top=md?this.kids(this.kids(md.documentElement,'Shapes')[0],'Shape'):[],all=new Map();
+      if(md)for(const s of md.getElementsByTagName('*'))if(s.localName==='Shape')all.set(s.getAttribute('ID'),s);
+      masters.set(m.getAttribute('ID'),{nameU:m.getAttribute('NameU')||'',name:m.getAttribute('Name')||m.getAttribute('NameU')||'',top:top[0]||null,all})}}
+    const pr=await this.rels(files,pagesPath),pages=[];let count=0;
+    for(const p of this.kids(pagesDoc.documentElement,'Page')){if(p.getAttribute('Background')==='1')continue;const rl=pr.get(this.rid(this.kids(p,'Rel')[0]));if(!rl)continue;
+      const d=await this.xml(files,rl.path);if(!d)continue;const shapes=[],byId=new Map();
+      /* parcours des formes : position absolue sur la page (pouces, y vers le haut), groupes compris */
+      const visit=(el,parent,mst)=>{if(++count>this.MAX_SHAPES)throw new Error('shapes');
+        const mid=el.getAttribute('Master'),M=mid?masters.get(mid):mst,ms=mid?(M&&M.top):(M&&el.getAttribute('MasterShape')?M.all.get(el.getAttribute('MasterShape')):null);
+        const sh={el,id:el.getAttribute('ID'),chain:ms?[el,ms]:[el],master:mid?M:null,parent,kids:[]};
+        const px=this.num(sh,'PinX'),py=this.num(sh,'PinY'),w=Math.abs(this.num(sh,'Width')),h=Math.abs(this.num(sh,'Height'));
+        let ax=px,ay=py,ang=0;if(parent){const a=parent.ang,dx=px-parent.lpx,dy=py-parent.lpy;ax=parent.x+dx*Math.cos(a)-dy*Math.sin(a);ay=parent.y+dx*Math.sin(a)+dy*Math.cos(a);ang=a}
+        ang+=this.num(sh,'Angle');const c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang));
+        Object.assign(sh,{x:ax,y:ay,w:w*c+h*s,h:w*s+h*c,ang,lpx:this.num(sh,'LocPinX',w/2),lpy:this.num(sh,'LocPinY',h/2),
+          oneD:this.cell(sh,'BeginX')!=null&&this.cell(sh,'EndX')!=null,type:el.getAttribute('Type')||'Shape'});
+        /* extrémités d'un connecteur, ramenées sur la page */
+        if(sh.oneD){const tr=(X,Y)=>{if(!parent)return[X,Y];const a=parent.ang,dx=X-parent.lpx,dy=Y-parent.lpy;return[parent.x+dx*Math.cos(a)-dy*Math.sin(a),parent.y+dx*Math.sin(a)+dy*Math.cos(a)]};
+          sh.b=tr(this.num(sh,'BeginX'),this.num(sh,'BeginY'));sh.e=tr(this.num(sh,'EndX'),this.num(sh,'EndY'))}
+        shapes.push(sh);byId.set(sh.id,sh);if(parent)parent.kids.push(sh);
+        for(const ss of this.kids(el,'Shapes'))for(const k of this.kids(ss,'Shape'))visit(k,sh,M)};
+      for(const ss of this.kids(d.documentElement,'Shapes'))for(const s of this.kids(ss,'Shape'))visit(s,null,null);
+      const connects=[];for(const cs of this.kids(d.documentElement,'Connects'))for(const c of this.kids(cs,'Connect'))connects.push({from:c.getAttribute('FromSheet'),fromCell:c.getAttribute('FromCell')||'',to:c.getAttribute('ToSheet')});
+      pages.push({name:p.getAttribute('Name')||p.getAttribute('NameU')||'Page',shapes,byId,connects})}
+    if(!pages.length)throw new Error('vsdx');return pages},
+  /* une page Visio → une page Isomesh */
+  build(vp){const V=this,top=vp.shapes.filter(s=>!s.parent),referenced=new Set(),mName=s=>{const m=s.master||(s.parent&&V.ownerMaster(s));return m?(m.nameU+' '+m.name):''};
+    vp.connects.forEach(c=>{referenced.add(c.to);referenced.add(c.from)});
+    const isCont=s=>{const u=V.rows(s,'User').get('msvStructureType');return!!(u&&/container/i.test(u.Value||''))||/container|conteneur|swimlane|couloir/.test(norm(s.master?s.master.nameU+' '+s.master.name:''))};
+    /* formes à plat : un groupe sans gabarit qui contient des formes réseau ou des connecteurs est « transparent » */
+    const flat=[],anyDesc=(s,f)=>s.kids.some(k=>f(k)||anyDesc(k,f));
+    const take=s=>{if(s.type==='Group'&&!s.master&&!referenced.has(s.id)&&!isCont(s)&&anyDesc(s,k=>k.master||k.oneD||referenced.has(k.id)))return s.kids.forEach(take);flat.push(s)};top.forEach(take);
+    const owner=new Map();const own=(s,o)=>{owner.set(s.id,o);s.kids.forEach(k=>own(k,o))};flat.forEach(s=>own(s,s));
+    const two=flat.filter(s=>!s.oneD&&s.w>0&&s.h>0),one=flat.filter(s=>s.oneD);
+    for(const s of two){const t=V.text(s)||s.kids.map(k=>V.text(k)).filter(Boolean).join('\n');s.txt=t;s.mIcon=s.master?V.iconFrom(s.master.nameU+' '+s.master.name):null;s.props=V.rows(s,'Property')}
+    const inside=(a,b)=>Math.abs(b.x-a.x)<a.w/2&&Math.abs(b.y-a.y)<a.h/2&&b.w*b.h<a.w*a.h;
+    /* zones : conteneurs Visio, ou grands cadres sans gabarit réseau qui entourent des équipements */
+    const devLike=s=>s.mIcon||referenced.has(s.id);
+    const zones=two.filter(s=>!devLike(s)||isCont(s)).filter(s=>isCont(s)||(!referenced.has(s.id)&&two.some(o=>o!==s&&devLike(o)&&inside(s,o)&&s.w*s.h>=3*o.w*o.h)));
+    const zset=new Set(zones),cand=two.filter(s=>!zset.has(s));
+    /* liaisons : connexions collées, sinon forme la plus proche de chaque extrémité */
+    const near=pt=>{let best=null,bd=1e9;for(const s of cand){const dx=Math.max(0,Math.abs(pt[0]-s.x)-s.w/2),dy=Math.max(0,Math.abs(pt[1]-s.y)-s.h/2),dd=Math.hypot(dx,dy);if(dd<bd){bd=dd;best=s}}
+      return bd<=Math.max(.15,Math.min(.5,best?Math.max(best.w,best.h)*.4:0))?best:null};
+    const glue=new Map();for(const c of vp.connects){const f=vp.byId.get(c.from),t=owner.get(c.to);if(!f||!t)continue;const fo=owner.get(c.from);
+      if(fo&&fo.oneD){const g=glue.get(fo)||{};if(/^Begin/i.test(c.fromCell))g.b=t;else if(/^End/i.test(c.fromCell))g.e=t;glue.set(fo,g)}
+      else if(fo&&fo!==t&&!fo.oneD&&cand.includes(fo)&&cand.includes(t))glue.set({bus:true,id:c.from+'>'+c.to},{b:fo,e:t})}
+    const links=[];for(const c of one){const g=glue.get(c)||{},a=g.b&&cand.includes(g.b)?g.b:near(c.b),b=g.e&&cand.includes(g.e)?g.e:near(c.e);
+      if(a&&b&&a!==b)links.push({a,b,c,txt:V.text(c),ba:V.num(c,'BeginArrow'),ea:V.num(c,'EndArrow'),dash:V.num(c,'LinePattern',1)>1,name:mName(c)})}
+    for(const[k,g]of glue)if(k.bus&&!links.some(l=>(l.a===g.b&&l.b===g.e)||(l.a===g.e&&l.b===g.b)))links.push({a:g.b,b:g.e,txt:'',ba:0,ea:0,name:''});
+    const linked=new Set(links.flatMap(l=>[l.a,l.b])),ipOf=s=>{for(const[k,r]of s.props)if(/ip ?address|adresse ?ip|^ip$/i.test(k+' '+(r.Label||''))&&r.Value)return r.Value;return''};
+    let nodes=cand.filter(s=>s.mIcon||linked.has(s)||ipOf(s)),texts=cand.filter(s=>!nodes.includes(s)&&s.txt);
+    if(!nodes.length&&!zones.length){nodes=texts;texts=[]}
+    /* texte posé à côté d'un équipement sans nom : il devient son nom */
+    for(const t of texts.slice()){let best=null,bd=1e9;for(const n of nodes){if(n.txt)continue;const dd=Math.hypot(t.x-n.x,t.y-n.y);if(dd<bd){bd=dd;best=n}}
+      if(best&&bd<=Math.max(.8,1.3*Math.max(best.w,best.h))){best.txt=t.txt;texts.splice(texts.indexOf(t),1)}}
+    /* échelle : voisins les plus proches à environ 3 cases, comme les plans générés par les imports Nmap et CSV */
+    const pts=[...nodes,...texts],dn=nodes.map(a=>Math.min(...nodes.filter(b=>b!==a).map(b=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))))).filter(v=>isFinite(v)&&v>.05).sort((a,b)=>a-b);
+    const med=dn.length?dn[Math.floor(dn.length/2)]:1,sc=Math.max(.05,med/3);
+    const allX=[...pts.map(s=>s.x),...zones.map(z=>z.x-z.w/2)],allY=[...pts.map(s=>s.y),...zones.map(z=>z.y+z.h/2)],x0=allX.length?Math.min(...allX):0,y1=allY.length?Math.max(...allY):0;
+    const gx=x=>Math.round((x-x0)/sc)+1,gy=y=>Math.round((y1-y)/sc)+1,taken=new Map(),free=(x,y)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(taken.has((x+i)+','+(y+j)))return false;return true};
+    const place=(x,y)=>{for(let r=0;r<40;r++){let best=null;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r||!free(x+i,y+j))continue;const d=i*i+j*j;if(!best||d<best[2])best=[x+i,y+j,d]}if(best){taken.set(best[0]+','+best[1],1);return best}}return[x,y]};
+    const items=[],made=new Map(),ips=/\b(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?\b/;
+    nodes.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(s=>{const info={},cf=[];let lines=(s.txt||'').split('\n').filter(Boolean);
+      for(const[k,r]of s.props){const v=String(r.Value??'').trim(),lab=(r.Label||k).trim(),kk=norm(k+' '+lab);if(!v||v==='0'&&/port|nombre|number/.test(kk))continue;
+        if(/ip ?address|adresse ?ip|^ip /.test(kk)&&ip2n(v)!=null)info.ip=v;else if(/network ?name|nom (du )?reseau|hostname|nom d.hote/.test(kk))info.hostname=v;
+        else if(/operating ?system|systeme d.exploitation|\bos\b/.test(kk))info.os=v;else if(/^vlan/.test(kk))info.vlan=v;else if(/owner|responsable/.test(kk))info.owner=v;
+        else if(/product ?(number|description)|model|modele/.test(kk))info.model=[info.model,v].filter(Boolean).join(' ');else if(/manufacturer|fabricant|constructeur/.test(kk))cf.unshift([FE('Constructeur','Vendor'),v]);else if(/mac ?address|adresse mac|^mac\b/.test(kk))cf.unshift(['MAC',v]);
+        else cf.push([lab.slice(0,60),v.slice(0,300)])}
+      lines=lines.filter(l=>{const m=l.match(ips);if(m&&ip2n(m[1])!=null&&l.replace(m[0],'').replace(/^[\s:ip.-]*$/i,'').length<4){if(!info.ip)info.ip=m[1];return false}
+        const v=l.match(/^vlan\s*:?\s*(\d{1,4})$/i);if(v){if(!info.vlan)info.vlan=v[1];return false}return true});
+      const tTxt=[lines.join(' '),info.hostname,info.os,info.model].filter(Boolean).join(' '),tRx=V.iconFrom(tTxt),tPre=V.iconFrom(tTxt.split(/\s+/)[0]||'',true),tIcon=tRx&&!['server','desktop'].includes(tRx)?tRx:tPre||tRx;
+      let icon=s.mIcon||tIcon||'block';if(s.mIcon&&tIcon&&((s.mIcon==='server'&&['ad','dns','database','mail','storage','backup','hypervisor','monitoring','siem','waf','vm'].includes(tIcon))||(s.mIcon==='desktop'&&['laptop','monitoring'].includes(tIcon))||(s.mIcon==='cloud'&&tIcon==='globe')))icon=tIcon;
+      const label=lines[0]||info.hostname||(s.master?s.master.name.replace(/\.\d+$/,''):'')||'',o={info,...(label?{label:label.slice(0,80)}:{}),sub:lines.length===2?lines[1].slice(0,80):info.ip?'{ip}':'',
+        ...(lines.length>2?{desc:lines.slice(1).join('\n')}:{}),...(cf.length?{custom:cf.slice(0,30)}:{})};if(icon==='block')o.tag=(label||'?').split(/\s+/)[0].slice(0,8).toUpperCase();
+      const[x,y]=place(gx(s.x),gy(s.y)),n=mkNode(icon,x,y,o);made.set(s,n);items.push(n)});
+    /* zones : cadre Visio ramené sur la grille, agrandi pour contenir ses équipements (le plus petit cadre qui les entoure) */
+    const zItems=[];zones.sort((a,b)=>b.w*b.h-a.w*a.h).forEach((z,i)=>{let zx=gx(z.x-z.w/2),zy=gy(z.y+z.h/2),zx1=gx(z.x+z.w/2),zy1=gy(z.y-z.h/2);
+      for(const[s,n]of made){if(!inside(z,s))continue;zx=Math.min(zx,n.x-1);zy=Math.min(zy,n.y-1);zx1=Math.max(zx1,n.x+2);zy1=Math.max(zy1,n.y+2)}
+      const t=V.text(z)||z.kids.map(k=>V.text(k)).filter(Boolean)[0]||'',cidr=(t.match(/\b\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}\b/)||[''])[0],fill=V.cell(z,'FillForegnd')||'';
+      const rgb=/^#[0-9a-f]{6}$/i.test(fill)?[1,3,5].map(k=>parseInt(fill.slice(k,k+2),16)):null,lum=rgb?(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2])/255:1;
+      const col=rgb&&lum>.12&&lum<.8?fill.toLowerCase():ZONE_COLORS[i%ZONE_COLORS.length];
+      zItems.push(mkZone(zx,zy,Math.max(2,zx1-zx),Math.max(2,zy1-zy),{label:(t.split('\n')[0]||FE('Zone','Zone')).slice(0,80),...(cidr?{cidr}:{}),color:col,dashed:V.num(z,'LinePattern',1)>1}))});items.unshift(...zItems);
+    texts.forEach(s=>items.push(mkText(gx(s.x),gy(s.y),{text:s.txt,size:s.h>.6&&s.txt.length<60?22:15,bold:s.h>.6})));
+    for(const l of links){const a=made.get(l.a),b=made.get(l.b);if(!a||!b)continue;
+      let m=V.mediaOf(l.txt+' '+l.name);if(!m){const ic=[a.icon,b.icon];m=ic.some(i=>['globe','cloud'].includes(i))?'wan':ic.includes('wifi')&&ic.some(i=>['laptop','mobile','tablet','iot'].includes(i))?'wifi':'ethernet'}
+      const arrow=l.ba&&l.ea?'both':l.ea?'end':l.ba?'start':'none',bw=(l.txt.match(/\b\d+(?:[.,]\d+)?\s*(?:[kmgt]b(?:it)?\/s|[kmgt]bps|gbe)(?![a-z])/i)||[''])[0];
+      items.push(mkConn({id:arrow==='start'?b.id:a.id},{id:arrow==='start'?a.id:b.id},{media:m,color:MEDIA[m].color,width:2,style:l.dash&&m==='ethernet'?'dashed':MEDIA[m].style,arrow:arrow==='start'?'end':arrow,route:'xy',
+        label:l.txt.replace(bw,'').replace(/\s+/g,' ').trim().slice(0,60),...(bw?{bw:bw.replace(/\s+/g,' ')}:{})}))}
+    return{id:uid(),name:String(vp.name).slice(0,80),items}},
+  ownerMaster(s){while(s){if(s.master)return s.master;s=s.parent}return null}};
+async function importVisio(buf,name){let vps;
+  try{vps=await VISIO.parse(buf)}catch(e){const m=String(e&&e.message);
+    return toast(m==='size'||m==='shapes'?FE('⚠️ Fichier Visio trop volumineux pour être importé','⚠️ Visio file too large to import'):FE('⚠️ Ce fichier n\'est pas un dessin Visio lisible (.vsdx)','⚠️ This file is not a readable Visio drawing (.vsdx)'))}
+  const pages=vps.map(vp=>VISIO.build(vp)).filter(p=>p.items.length);
+  if(!pages.length)return toast(FE('Aucune forme exploitable dans ce dessin Visio','No usable shape in this Visio drawing'));
+  const t=(name||'Visio').replace(/\.[^.]+$/,''),cnt=k=>pages.reduce((n,p)=>n+p.items.filter(i=>i.kind===k).length,0);
+  placeGenerated(pages,t);toast(FE(`Import Visio : ${pages.length} page(s), ${cnt('node')} équipement(s), ${cnt('conn')} liaison(s), ${cnt('zone')} zone(s)`,`Visio import: ${pages.length} page(s), ${cnt('node')} device(s), ${cnt('conn')} link(s), ${cnt('zone')} zone(s)`))}
 /* ---------- import : routage des fichiers ---------- */
 CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['json','Fichier Isomesh','Un schéma enregistré (.json).','files'],
   ['csv','Inventaire CSV','Crée ou met à jour des équipements depuis un tableur (Excel → CSV). Colonnes reconnues : Nom, Type, Hostname, IP, VLAN, OS, Rôle, Responsable, Statut, Notes, Relié à, Liaison, + colonnes libres. Sur une page vide, le plan (zones, switchs, liaisons) est généré.','database'],
   ['nmap','Scan réseau Nmap','Cartographie un réseau existant à partir de :<code class="imp-cmd">nmap &#8209;sV &#8209;O &#8209;oX scan.xml 192.168.1.0/24</code>Une zone par sous-réseau, switchs et passerelles déduits, icônes devinées d\'après l\'OS et les ports ouverts.','monitoring'],
+  ['visio',FE('Schéma Microsoft Visio','Microsoft Visio diagram'),FE('Redessine un plan Visio (.vsdx) : une page par page Visio, équipements d\'après les formes réseau et leurs données (IP, nom, OS), connecteurs en liaisons, conteneurs en zones. La disposition du dessin est conservée.','Redraws a Visio diagram (.vsdx): one page per Visio page, devices from the network shapes and their data (IP, name, OS), connectors as links, containers as zones. The drawing layout is kept.'),'datacenter'],
   ['diff',FE('Comparer avec un nouveau scan','Compare with a new scan'),FE('Réimportez un scan Nmap (.xml) ou un inventaire (.csv) sur ce schéma : nouveaux équipements, disparus et changements d\'IP, de nom ou d\'OS, à accepter un par un.','Re-import an Nmap scan (.xml) or an inventory (.csv) onto this diagram: new devices, missing ones and IP, name or OS changes, to accept one by one.'),'firewall'],
   ['devout',FE('Sorties d\'équipements','Device outputs'),FE('Collez un <code>show cdp neighbors</code>, <code>show lldp neighbors</code>, une table ARP ou une table MAC : les voisins et les liaisons, ports compris, sont déduits.','Paste a <code>show cdp neighbors</code>, <code>show lldp neighbors</code>, an ARP table or a MAC table: neighbours and links, ports included, are deduced.'),'switch'],
   ['dsl','Texte → schéma','Décrivez l\'architecture en quelques lignes, le placement est automatique.','block'],
@@ -3673,10 +3834,12 @@ CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['pack','Pack d\'icônes','Un fichier .isomesh-icons.json exporté par un collègue ou depuis un autre schéma.','storage']]
   .map(([k,t,d,ic])=>`<div class="tcard"><div class="thumbs">${thumb(ICON_MAP[ic])}</div><b>${t}</b><p>${d}</p><button class="mini" data-imp="${k}">Choisir…</button></div>`).join('')}</div><div class="btns"><button class="btn" data-close>Fermer</button></div>`);
   c.onclick=e=>{const k=e.target.dataset.imp;if(!k)return;if(k==='dsl')return openDSL();if(k==='devout')return DEVOUT.open();if(k==='tpl')return openTemplates();if(k==='icons'){closeModals();return $('#fIcon').click()}if(k==='iconurl'){closeModals();return importIconUrl()}if(k==='pack'){closeModals();return importIconPack()}
-    if(k==='diff'){if(S.ro)return toast('🔒 Lecture seule');IMPORT_DIFF=true}const f=$('#fAny');f.accept={json:'.json',csv:'.csv,.txt',nmap:'.xml',diff:'.xml,.csv'}[k];f.click()}};
+    if(k==='diff'){if(S.ro)return toast('🔒 Lecture seule');IMPORT_DIFF=true}const f=$('#fAny');f.accept={json:'.json',csv:'.csv,.txt',nmap:'.xml',visio:'.vsdx,.vsdm,.vsd,.vdx',diff:'.xml,.csv'}[k];f.click()}};
 let IMPORT_DIFF=false;
 $('#fAny').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f){IMPORT_DIFF=false;return}if(!$('#invTable'))closeModals();openAny(f)});
 function openAny(f){const ext=(f.name.split('.').pop()||'').toLowerCase();if(ext==='json')return openFile(f);
+  if(['vsd','vdx','vss','vssx','vst','vstx'].includes(ext)){IMPORT_DIFF=false;return toast(/^vs[st]/.test(ext)?FE('⚠️ C\'est un gabarit ou un modèle Visio, pas un dessin : importez le fichier .vsdx du schéma','⚠️ This is a Visio stencil or template, not a drawing: import the diagram\'s .vsdx file'):FE('⚠️ Ancien format Visio : ouvrez-le dans Visio puis Fichier › Enregistrer sous › Dessin Visio (.vsdx), et importez ce fichier','⚠️ Old Visio format: open it in Visio, then File › Save As › Visio Drawing (.vsdx), and import that file'),7000)}
+  if(ext==='vsdx'||ext==='vsdm'){IMPORT_DIFF=false;if(S.ro&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');const r=new FileReader();r.onload=()=>importVisio(r.result,f.name);r.readAsArrayBuffer(f);return}
   const r=new FileReader();r.onload=()=>{const t=String(r.result);if(S.ro&&ext!=='txt'&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
     const fd=IMPORT_DIFF;IMPORT_DIFF=false;if(ext==='xml'||/<nmaprun/.test(t.slice(0,3000)))return importNmap(t,f.name,fd);if(ext==='csv')return importCSV(t,f.name,fd);openDSL(t)};r.readAsText(f)}
 Object.assign(CMDX,{palette:()=>openPalette('all'),inventory:()=>openInventory('eq'),checks:()=>openInventory('chk'),scenes:openScenes,versions:openVersions});
@@ -4168,8 +4331,8 @@ $('#hmMenu').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');
   h.addEventListener('dragleave',e=>{if(!e.relatedTarget||!h.contains(e.relatedTarget))h.classList.remove('fdrop')});
   h.addEventListener('drop',e=>{if(!isFile(e))return;e.preventDefault();h.classList.remove('fdrop');
     if(NET.me&&NET.me.role==='viewer')return toast('🔒 Compte en lecture seule : import impossible');
-    const fs=[...e.dataTransfer.files],f=fs.find(x=>/\.(json|csv|xml|txt)$/i.test(x.name));
-    if(!f)return toast('⚠️ Formats acceptés : schéma Isomesh (.json), inventaire (.csv), scan Nmap (.xml)');openAny(f)})}
+    const fs=[...e.dataTransfer.files],f=fs.find(x=>/\.(json|csv|xml|txt|vsdx|vsdm|vsd|vdx)$/i.test(x.name));
+    if(!f)return toast('⚠️ Formats acceptés : schéma Isomesh (.json), inventaire (.csv), scan Nmap (.xml), Visio (.vsdx)');openAny(f)})}
 /* filet de sécurité : un fichier lâché hors d'une zone prévue ne fait jamais quitter l'application (Chrome l'ouvrirait à la place de la page) */
 ['dragover','drop'].forEach(ev=>window.addEventListener(ev,e=>{if([...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files'))e.preventDefault()}));
 document.addEventListener('pointerdown',e=>{const m=$('#hmMenu');if(m.style.display==='block'&&!m.contains(e.target)&&!e.target.closest('[data-more],[data-fmore]'))m.style.display='none'});
