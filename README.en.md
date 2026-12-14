@@ -413,6 +413,8 @@ The **checks** (also shown in the diagram checks) report: a flow with no justifi
 
 A backup is a single file holding the accounts, settings, diagrams and their history, thumbnails, trash, folders, notifications and audit log (not open sessions). It is compressed then encrypted with **AES-256-GCM** using a key derived from the passphrase (**scrypt**): without the passphrase the file is unreadable, and a single changed byte makes it rejected. The server keeps the derived key for scheduled backups, never the passphrase. Files are in `data/sauvegardes`, or in the folder set by `ISOMESH_BACKUP_DIR`: **copy them regularly to another medium**, a backup left on the same disk does not protect against that disk failing.
 
+**Test the restore** without touching the production server: `node tests/restauration/test-restauration.js <file.isobak> [--docker]` restores the backup on a throwaway server, compares every file, reopens the diagrams and checks the audit log, then wipes everything ([procedure, in French](docs/TEST-RESTAURATION.md)).
+
 ---
 
 ## 🏢 Company sign-in (SSO)

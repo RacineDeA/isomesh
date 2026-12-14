@@ -41,6 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash tests/docker/smoke.sh
+      # reprise après sinistre : sauvegarde fictive restaurée dans un conteneur neuf, fichiers comparés, schémas rouverts
+      - run: node tests/restauration/test-restauration.js --demo --docker --image isomesh:smoke
 
   docker:
     needs: [e2e, smoke]

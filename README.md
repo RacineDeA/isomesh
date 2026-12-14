@@ -411,6 +411,8 @@ Les **contrôles** (repris dans les contrôles du schéma) signalent : un flux s
 
 Une sauvegarde est un seul fichier qui contient les comptes, les réglages, les schémas et leur historique, les aperçus, la corbeille, les dossiers, les notifications et le journal d'audit (pas les sessions ouvertes). Il est compressé puis chiffré en **AES-256-GCM** avec une clé tirée de la phrase secrète (**scrypt**) : sans la phrase, le fichier est illisible, et un octet modifié le fait refuser. Le serveur garde la clé dérivée pour les sauvegardes planifiées, jamais la phrase. Les fichiers sont dans `data/sauvegardes`, ou dans le dossier indiqué par `ISOMESH_BACKUP_DIR` : **copiez-les régulièrement sur un autre support**, une sauvegarde restée sur le même disque ne protège pas d'une panne de ce disque.
 
+**Testez la restauration** sans toucher au serveur de production : `node tests/restauration/test-restauration.js <fichier.isobak> [--docker]` restaure la sauvegarde sur un serveur jetable, compare chaque fichier, rouvre les schémas et vérifie le journal d'audit, puis efface tout ([procédure](docs/TEST-RESTAURATION.md)).
+
 ---
 
 ## 🏢 Connexion d'entreprise (SSO)

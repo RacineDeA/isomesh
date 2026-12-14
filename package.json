@@ -30,6 +30,7 @@
     "users": "node server/server.js users",
     "test": "playwright test",
     "test:docker": "bash tests/docker/smoke.sh",
+    "test:restauration": "node tests/restauration/test-restauration.js --demo",
     "test:pieges": "FUZZ_N=3000 playwright test tests/e2e/fichiers-pieges.spec.js --timeout=1200000"
   },
   "devDependencies": {
