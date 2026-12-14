@@ -33,6 +33,8 @@ test('dessin Visio : équipements, données de forme, liaisons, zones et pages',
     'Internet': 'globe', 'FW-01': 'firewall', 'SW-CORE': 'switch', 'SRV-AD01': 'ad', 'SRV-SQL01': 'database', 'SRV-FIC01': 'server', 'ERP': 'block',
     'PC-COMPTA-01': 'desktop', 'PORTABLE-DIR': 'laptop', 'AP-ETAGE1': 'wifi', 'IMP-ETAGE1': 'printer', 'PC-ACCUEIL': 'desktop',
   });
+  // noms de gabarits du modèle « Diagramme de réseau - Simple » de Visio
+  expect(await page.evaluate(() => ['Virtual PC', 'LCD Monitor', 'PDA'].map(n => VISIO.iconFrom(n)))).toEqual(['vm', 'desktop', 'mobile']);
   // données de forme Visio → fiche de l'équipement
   expect(N['FW-01'].info).toEqual({ ip: '10.0.0.254', model: 'FortiGate 60F' });
   expect(N['FW-01'].custom).toEqual([['Constructeur', 'Fortinet']]);

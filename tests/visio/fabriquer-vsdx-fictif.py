@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fabrique exemples/schema-visio-fictif.vsdx : un dessin Visio fictif, construit comme ceux qu'enregistre Visio
 (archive OPC, gabarits réseau groupés avec leurs données de forme, connecteurs dynamiques collés, conteneur,
-groupe fait à la main, ligne non collée, page d'arrière-plan). Sert d'exemple et aux tests de l'import Visio.
+groupe fait à la main, ligne non collée, page d'arrière-plan). Sert d'exemple et aux tests de l'import Visio,
+et s'ouvre dans Microsoft Visio : document.xml (styles) et theme1.xml viennent d'un dessin vierge enregistré
+par Visio (gabarit/), chaque page est reliée aux gabarits qu'elle utilise, comme Visio l'exige.
 
     python3 tests/visio/fabriquer-vsdx-fictif.py
 """
@@ -29,7 +31,10 @@ def props(values, defaults=False):
     rows = ''
     for key, label in NET_PROPS:
         if defaults or key in values:
-            rows += f"<Row N='{key}'>{cell('Value', values.get(key, ''))}<Cell N='Label' V={quoteattr(label)}/>{cell('Type', 0)}</Row>"
+            v = cell('Value', values[key]) if key in values else cell('Value', 0, 'No Formula')  # Visio note ainsi une donnée jamais remplie
+            rows += f"<Row N='{key}'>{v}<Cell N='Label' V={quoteattr(label)}/>{cell('Type', 0)}{cell('Invisible', 0)}</Row>"
+    if defaults:  # champ caché des gabarits réseau de Visio
+        rows += f"<Row N='ShapeClass'>{cell('Value', 'Equipment')}<Cell N='Label' V='ShapeClass'/>{cell('Type', 0)}{cell('Invisible', 1)}</Row>"
     return f"<Section N='Property'>{rows}</Section>" if rows else ''
 
 # gabarits, comme dans les gabarits « Réseau » de Visio : forme de tête groupée (ID 5) avec une sous-forme (ID 6)
@@ -56,22 +61,24 @@ def master_xml(kind):
 
 class Page:
     def __init__(self):
-        self.shapes, self.connects, self.next = [], [], 1
+        self.shapes, self.connects, self.next, self.masters = [], [], 1, set()
 
     def nid(self):
         self.next += 1
         return self.next - 1
 
     def dev(self, master, x, y, text=None, w=.75, h=.75, **pv):
+        self.masters.add(master)
         i = self.nid()
         sub = f"<Shapes><Shape ID='{self.nid()}' MasterShape='6'/></Shapes>"
         t = f"<Text>{escape(text)}</Text>" if text else ''
         self.shapes.append(f"<Shape ID='{i}' NameU='{escape(dict((m[0], m[1]) for m in MASTERS)[master])}.{i}' Type='Group' Master='{master}'>{cell('PinX', x)}{cell('PinY', y)}"
-                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{props(pv)}{sub}{t}</Shape>")
+                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{props(pv)}{t}{sub}</Shape>")
         return i
 
     def box(self, x, y, w, h, text='', master=None, dashed=False, fill=None):
         i = self.nid()
+        if master: self.masters.add(master)
         m = f" Master='{master}'" if master else ''
         self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m} LineStyle='3' FillStyle='3' TextStyle='3'>{cell('PinX', x)}{cell('PinY', y)}{cell('Width', w)}{cell('Height', h)}"
                            f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{cell('LinePattern', 2 if dashed else 1)}{cell('FillForegnd', fill) if fill else ''}"
@@ -80,9 +87,10 @@ class Page:
 
     def conn(self, a, b, pa, pb, text='', master=2, glue=True, end_arrow=0):
         i = self.nid()
+        if master: self.masters.add(master)
         (x1, y1), (x2, y2) = pa, pb
         m = f" Master='{master}'" if master else ''
-        geo = '' if master else "<Section N='Geometry' IX='0'><Row T='MoveTo' IX='1'><Cell N='X' V='0'/><Cell N='Y' V='0'/></Row><Row T='LineTo' IX='2'><Cell N='X' V='1'/><Cell N='Y' V='1'/></Row></Section>"
+        geo = '' if master else f"<Section N='Geometry' IX='0'><Row T='MoveTo' IX='1'><Cell N='X' V='0'/><Cell N='Y' V='0'/></Row><Row T='LineTo' IX='2'><Cell N='X' V='{x2 - x1}'/><Cell N='Y' V='{y2 - y1}'/></Row></Section>"
         self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m}>{cell('PinX', (x1 + x2) / 2)}{cell('PinY', (y1 + y2) / 2)}{cell('Width', x2 - x1)}{cell('Height', y2 - y1)}"
                            f"{cell('BeginX', x1)}{cell('BeginY', y1)}{cell('EndX', x2)}{cell('EndY', y2)}{cell('EndArrow', end_arrow)}{geo}"
                            + (f"<Text>{escape(text)}</Text>" if text else '') + '</Shape>')
@@ -126,6 +134,7 @@ pc2_inner = (f"<Shape ID='{grp_id + 1}' NameU='PC.{grp_id + 1}' Type='Group' Mas
 lbl_inner = (f"<Shape ID='{grp_id + 3}' Type='Shape'>{cell('PinX', .5)}{cell('PinY', .15)}{cell('Width', 1)}{cell('Height', .25)}{cell('LocPinX', .5)}{cell('LocPinY', .125)}"
              f"<Text>PC-ACCUEIL</Text></Shape>")
 p1.group(8.5, 1.3, 1, 1.25, [pc2_inner, lbl_inner])
+p1.masters.add(8)
 p1.next = grp_id + 4
 pc2 = grp_id + 1
 p1.conn(inet, fw, (5.5, 6.7), (5.5, 6.33), 'Fibre 1 Gb/s')
@@ -153,39 +162,67 @@ bg = Page()
 bg.box(5.5, .3, 6, .3, 'Confidentiel — document fictif')
 
 PAGES = [('Siège Lyon', p1, False), ('Agence Grenoble', p2, False), ('Fond', bg, True)]
-PAGE_SHEET = f"<PageSheet>{cell('PageWidth', 11)}{cell('PageHeight', 8.5)}</PageSheet>"
+PAGE_SHEET = (f"<PageSheet LineStyle='0' FillStyle='0' TextStyle='0'>{cell('PageWidth', 11)}{cell('PageHeight', 8.5)}{cell('ShdwOffsetX', .125)}{cell('ShdwOffsetY', -.125)}"
+              f"{cell('PageScale', 1)}{cell('DrawingScale', 1)}{cell('DrawingSizeType', 0)}{cell('DrawingScaleType', 0)}{cell('InhibitSnap', 0)}{cell('UIVisibility', 0)}"
+              f"{cell('ShdwType', 0)}{cell('ShdwObliqueAngle', 0)}{cell('ShdwScaleFactor', 1)}{cell('DrawingResizeType', 1)}{cell('PageShapeSplit', 1)}{cell('PrintPageOrientation', 2)}"
+              "<Section N='Layer'><Row IX='0'><Cell N='Name' V='Connector'/><Cell N='Color' V='255'/><Cell N='Status' V='0'/><Cell N='Visible' V='1'/><Cell N='Print' V='1'/>"
+              "<Cell N='Active' V='0'/><Cell N='Lock' V='0'/><Cell N='Snap' V='1'/><Cell N='Glue' V='1'/><Cell N='NameUniv' V='Connector'/><Cell N='ColorTrans' V='0'/></Row></Section></PageSheet>")
+MASTER_SHEET = (f"<PageSheet LineStyle='0' FillStyle='0' TextStyle='0'>{cell('PageWidth', 1)}{cell('PageHeight', 1)}{cell('PageScale', 1)}{cell('DrawingScale', 1)}"
+                f"{cell('DrawingSizeType', 4)}{cell('DrawingScaleType', 0)}{cell('InhibitSnap', 0)}{cell('UIVisibility', 0)}{cell('DrawingResizeType', 0)}</PageSheet>")
+GABARIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gabarit')
+RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+PKG = 'http://schemas.openxmlformats.org/'
 
 files = {}
 ct = ['<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>',
       '<Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/>',
       '<Override PartName="/visio/masters/masters.xml" ContentType="application/vnd.ms-visio.masters+xml"/>',
-      '<Override PartName="/visio/pages/pages.xml" ContentType="application/vnd.ms-visio.pages+xml"/>']
-files['_rels/.rels'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                        f'<Relationship Id="rId1" Type="{REL_NS}document" Target="visio/document.xml"/></Relationships>')
-files['visio/document.xml'] = (f"{HEAD}<VisioDocument {NS}><DocumentSettings TopPage='0' DefaultTextStyle='3' DefaultLineStyle='3' DefaultFillStyle='3'/>"
-                               "<Colors/><FaceNames/><StyleSheets><StyleSheet ID='0' NameU='No Style' Name='No Style'/>"
-                               "<StyleSheet ID='3' NameU='Normal' Name='Normal' LineStyle='0' FillStyle='0' TextStyle='0'/></StyleSheets></VisioDocument>")
-files['visio/_rels/document.xml.rels'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                                          f'<Relationship Id="rId1" Type="{REL_NS}masters" Target="masters/masters.xml"/><Relationship Id="rId2" Type="{REL_NS}pages" Target="pages/pages.xml"/></Relationships>')
-mrels, mlist = [], []
+      '<Override PartName="/visio/pages/pages.xml" ContentType="application/vnd.ms-visio.pages+xml"/>',
+      '<Override PartName="/visio/windows.xml" ContentType="application/vnd.ms-visio.windows+xml"/>',
+      '<Override PartName="/visio/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
+      '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>']
+files['_rels/.rels'] = (RELS + f'<Relationship Id="rId1" Type="{REL_NS}document" Target="visio/document.xml"/>'
+                        f'<Relationship Id="rId2" Type="{PKG}package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+                        f'<Relationship Id="rId3" Type="{PKG}officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>')
+files['docProps/core.xml'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+                              'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                              '<dc:title>Schéma réseau fictif (exemple Isomesh)</dc:title><dc:creator>Isomesh</dc:creator><dc:language>fr-FR</dc:language>'
+                              '<dcterms:created xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:modified></cp:coreProperties>')
+files['docProps/app.xml'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
+                             'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Microsoft Visio</Application><AppVersion>16.0000</AppVersion></Properties>')
+files['visio/document.xml'] = open(os.path.join(GABARIT, 'document.xml'), encoding='utf-8').read()
+files['visio/theme/theme1.xml'] = open(os.path.join(GABARIT, 'theme1.xml'), encoding='utf-8').read()
+files['visio/windows.xml'] = (f"{HEAD}<Windows ClientWidth='1600' ClientHeight='900' {NS}><Window ID='0' WindowType='Drawing' WindowState='1073741824' WindowLeft='0' WindowTop='0' "
+                              "WindowWidth='1600' WindowHeight='900' ContainerType='Page' Page='0' ViewScale='-1' ViewCenterX='5.5' ViewCenterY='4.25'><ShowRulers>1</ShowRulers>"
+                              "<ShowGrid>1</ShowGrid><ShowPageBreaks>0</ShowPageBreaks><ShowGuides>1</ShowGuides><ShowConnectionPoints>0</ShowConnectionPoints><GlueSettings>9</GlueSettings>"
+                              "<SnapSettings>3</SnapSettings><SnapExtensions>34</SnapExtensions><SnapAngles/><DynamicGridEnabled>1</DynamicGridEnabled><TabSplitterPos>0.5</TabSplitterPos></Window></Windows>")
+files['visio/_rels/document.xml.rels'] = (RELS + f'<Relationship Id="rId1" Type="{REL_NS}masters" Target="masters/masters.xml"/><Relationship Id="rId2" Type="{REL_NS}pages" Target="pages/pages.xml"/>'
+                                          f'<Relationship Id="rId3" Type="{REL_NS}windows" Target="windows.xml"/><Relationship Id="rId4" Type="{PKG}officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>')
+mrels, mlist, mfile = [], [], {}
 for k, (mid, nameu, name, kind) in enumerate(MASTERS, 1):
+    mfile[mid] = f'master{k}.xml'
     files[f'visio/masters/master{k}.xml'] = master_xml(kind)
     ct.append(f'<Override PartName="/visio/masters/master{k}.xml" ContentType="application/vnd.ms-visio.master+xml"/>')
     mrels.append(f'<Relationship Id="rId{k}" Type="{REL_NS}master" Target="master{k}.xml"/>')
-    mlist.append(f"<Master ID='{mid}' NameU={quoteattr(nameu)} Name={quoteattr(name)}><Rel r:id='rId{k}'/></Master>")
+    guid = '{%08X-0000-4000-8000-%012X}' % (0x15030000 + mid, mid)
+    extra = " MatchByName='1'" if kind == 'connector' else ''
+    mlist.append(f"<Master ID='{mid}' NameU={quoteattr(nameu)} IsCustomNameU='1' Name={quoteattr(name)} IsCustomName='1' IconSize='1' AlignName='2'{extra} "
+                 f"UniqueID='{guid}' BaseID='{guid}' PatternFlags='0' Hidden='0' MasterType='0'>{MASTER_SHEET}<Rel r:id='rId{k}'/></Master>")
 files['visio/masters/masters.xml'] = f"{HEAD}<Masters {NS}>{''.join(mlist)}</Masters>"
-files['visio/masters/_rels/masters.xml.rels'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                                                 + ''.join(mrels) + '</Relationships>')
+files['visio/masters/_rels/masters.xml.rels'] = RELS + ''.join(mrels) + '</Relationships>'
 prels, plist = [], []
 for k, (name, pg, background) in enumerate(PAGES, 1):
     files[f'visio/pages/page{k}.xml'] = pg.xml()
     ct.append(f'<Override PartName="/visio/pages/page{k}.xml" ContentType="application/vnd.ms-visio.page+xml"/>')
     prels.append(f'<Relationship Id="rId{k}" Type="{REL_NS}page" Target="page{k}.xml"/>')
+    # Visio exige une relation de la page vers chaque gabarit qu'elle utilise
+    if pg.masters: files[f'visio/pages/_rels/page{k}.xml.rels'] = RELS + ''.join(
+        f'<Relationship Id="rId{n}" Type="{REL_NS}master" Target="../masters/{mfile[m]}"/>' for n, m in enumerate(sorted(pg.masters), 1)) + '</Relationships>'
     bgattr = " Background='1'" if background else (" BackPage='2'" if k <= 2 else '')
-    plist.append(f"<Page ID='{k - 1}' NameU={quoteattr(name)} Name={quoteattr(name)}{bgattr}>{PAGE_SHEET}<Rel r:id='rId{k}'/></Page>")
+    plist.append(f"<Page ID='{k - 1}' NameU={quoteattr(name)} Name={quoteattr(name)}{bgattr} ViewScale='-1' ViewCenterX='5.5' ViewCenterY='4.25'>{PAGE_SHEET}<Rel r:id='rId{k}'/></Page>")
 files['visio/pages/pages.xml'] = f"{HEAD}<Pages {NS}>{''.join(plist)}</Pages>"
-files['visio/pages/_rels/pages.xml.rels'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                                             + ''.join(prels) + '</Relationships>')
+files['visio/pages/_rels/pages.xml.rels'] = RELS + ''.join(prels) + '</Relationships>'
 files['[Content_Types].xml'] = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                                 + ''.join(ct) + '</Types>')
 
