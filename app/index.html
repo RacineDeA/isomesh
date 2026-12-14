@@ -3695,7 +3695,7 @@ const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
   cell(sh,n){for(const s of sh.chain){const c=this.kids(s,'Cell').find(c=>c.getAttribute('N')===n);if(c)return c.getAttribute('V')}return null},
   num(sh,n,d=0){const v=parseFloat(this.cell(sh,n));return isFinite(v)?v:d},
   rows(sh,sec){const m=new Map();for(const s of[...sh.chain].reverse())for(const se of this.kids(s,'Section'))if(se.getAttribute('N')===sec)for(const r of this.kids(se,'Row')){const k=r.getAttribute('N')||r.getAttribute('IX');
-    const o={...(m.get(k)||{})};for(const c of this.kids(r,'Cell'))o[c.getAttribute('N')]=c.getAttribute('V');m.set(k,o)}return m},
+    const o={...(m.get(k)||{})};for(const c of this.kids(r,'Cell')){const n=c.getAttribute('N');o[n]=c.getAttribute('V');o['F:'+n]=c.getAttribute('F')||''}m.set(k,o)}return m},
   text(sh){for(const s of sh.chain){const t=this.kids(s,'Text')[0];if(!t)continue;const fl=this.rows(sh,'Field');let o='';
       const walk=el=>{for(const c of el.childNodes){if(c.nodeType===3)o+=c.nodeValue;else if(c.localName==='fld'){const f=fl.get(c.getAttribute('IX'));o+=f&&f.Value!=null?f.Value:c.textContent}else walk(c)}};walk(t);
       return o.replace(/[\u2028\u2029\r\v]/g,'\n').split('\n').map(l=>l.replace(/[\s ]+/g,' ').trim()).filter(Boolean).join('\n').slice(0,500)}return''},
@@ -3705,7 +3705,7 @@ const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
     ['wifi',/wi-?fi|wireless|\bwlan\b|sans.?fil/],['ont',/modem|\bbox\b|livebox|freebox|bbox|\bont\b|\bdsl/],['antenna',/antenn|radio tower|cell tower|relais|satellite/],
     ['globe',/internet|\bwan\b|world|globe/],['cloud',/cloud|nuage|azure|\baws\b|\bgcp\b/],['datacenter',/data ?cent(er|re)/],['patch',/patch ?panel|brassage/],['rack',/\brack\b|\bbaie\b|cabinet/],['ups',/\bups\b|onduleur/],
     ['ad',/domain controller|controleur de domaine|active directory|\bad\b|\bdc\d*\b|ldap|directory/],['dns',/\bdns\b/],['database',/database|base de donnee|\bbdd\b|\bdb\d*\b|sql|oracle|postgre|mongo/],['mail',/mail|exchange|messagerie|smtp/],
-    ['storage',/\bnas\b|\bsan\b|storage|stockage|file server|serveur de fichier|fichiers|disk array|baie de disque/],['backup',/backup|sauvegarde|veeam/],['hypervisor',/esxi|hyper-?v|proxmox|vmware|vsphere|hypervis/],['vm',/virtual machine|machine virtuelle|\bvm\b/],
+    ['storage',/\bnas\b|\bsan\b|storage|stockage|file server|serveur de fichier|fichiers|disk array|baie de disque/],['backup',/backup|sauvegarde|veeam/],['hypervisor',/esxi|hyper-?v|proxmox|vmware|vsphere|hypervis/],['vm',/virtual machine|virtual pc|machine virtuelle|\bvm\b/],
     ['siem',/siem|syslog|splunk|log server|journaux/],['monitoring',/supervision|monitoring|zabbix|nagios|centreon|prtg/],['camera',/camera|cctv|webcam|videosurveillance|video surveillance/],
     ['mobile',/smartphone|mobile|cell ?phone|iphone|android|\bpda\b/],['voip',/ip ?phone|telephone|phone|voip|\btel\b|\btoip\b/],['tablet',/tablet|tablette|ipad/],['printer',/printer|imprim|plotter|traceur|\bmfp\b|copieur|copier|scanner/],
     ['laptop',/laptop|portable|notebook|macbook/],['sbc',/raspberry|mini.?pc/],['projector',/projector|projecteur/],['badge',/badge|card reader/],['iot',/\biot\b|sensor|capteur|thermostat/],
@@ -3771,7 +3771,7 @@ const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
     const links=[];for(const c of one){const g=glue.get(c)||{},a=g.b&&cand.includes(g.b)?g.b:near(c.b),b=g.e&&cand.includes(g.e)?g.e:near(c.e);
       if(a&&b&&a!==b)links.push({a,b,c,txt:V.text(c),ba:V.num(c,'BeginArrow'),ea:V.num(c,'EndArrow'),dash:V.num(c,'LinePattern',1)>1,name:mName(c)})}
     for(const[k,g]of glue)if(k.bus&&!links.some(l=>(l.a===g.b&&l.b===g.e)||(l.a===g.e&&l.b===g.b)))links.push({a:g.b,b:g.e,txt:'',ba:0,ea:0,name:''});
-    const linked=new Set(links.flatMap(l=>[l.a,l.b])),ipOf=s=>{for(const[k,r]of s.props)if(/ip ?address|adresse ?ip|^ip$/i.test(k+' '+(r.Label||''))&&r.Value)return r.Value;return''};
+    const linked=new Set(links.flatMap(l=>[l.a,l.b])),ipOf=s=>{for(const[k,r]of s.props)if(/ip ?address|adresse ?ip|^ip$/i.test(k+' '+(r.Label||''))&&ip2n(r.Value)!=null)return r.Value;return''};
     let nodes=cand.filter(s=>s.mIcon||linked.has(s)||ipOf(s)),texts=cand.filter(s=>!nodes.includes(s)&&s.txt);
     if(!nodes.length&&!zones.length){nodes=texts;texts=[]}
     /* texte posé à côté d'un équipement sans nom : il devient son nom */
@@ -3785,7 +3785,7 @@ const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
     const place=(x,y)=>{for(let r=0;r<40;r++){let best=null;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r||!free(x+i,y+j))continue;const d=i*i+j*j;if(!best||d<best[2])best=[x+i,y+j,d]}if(best){taken.set(best[0]+','+best[1],1);return best}}return[x,y]};
     const items=[],made=new Map(),ips=/\b(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?\b/;
     nodes.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(s=>{const info={},cf=[];let lines=(s.txt||'').split('\n').filter(Boolean);
-      for(const[k,r]of s.props){const v=String(r.Value??'').trim(),lab=(r.Label||k).trim(),kk=norm(k+' '+lab);if(!v||v==='0'&&/port|nombre|number/.test(kk))continue;
+      for(const[k,r]of s.props){const v=String(r.Value??'').trim(),lab=(r.Label||k).trim(),kk=norm(k+' '+lab);if(!v||r.Invisible==='1'||/no formula/i.test(r['F:Value'])||v==='0'&&/port|nombre|number/.test(kk))continue;
         if(/ip ?address|adresse ?ip|^ip /.test(kk)&&ip2n(v)!=null)info.ip=v;else if(/network ?name|nom (du )?reseau|hostname|nom d.hote/.test(kk))info.hostname=v;
         else if(/operating ?system|systeme d.exploitation|\bos\b/.test(kk))info.os=v;else if(/^vlan/.test(kk))info.vlan=v;else if(/owner|responsable/.test(kk))info.owner=v;
         else if(/product ?(number|description)|model|modele/.test(kk))info.model=[info.model,v].filter(Boolean).join(' ');else if(/manufacturer|fabricant|constructeur/.test(kk))cf.unshift([FE('Constructeur','Vendor'),v]);else if(/mac ?address|adresse mac|^mac\b/.test(kk))cf.unshift(['MAC',v]);
