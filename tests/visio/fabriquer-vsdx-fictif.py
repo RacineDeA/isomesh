@@ -72,6 +72,13 @@ def master_xml(kind, mid=0):
               f"{sub_cells(.75, .75)}{cell('FillForegnd', FILL.get(mid, '#E2E8F0'))}{cell('FillPattern', 1)}{rect_geom()}</Shape></Shapes></Shape>")
     return f"{HEAD}<MasterContents {NS}><Shapes>{sh}</Shapes></MasterContents>"
 
+# nom de l'équipement : sous la forme, ou à côté quand des liaisons arrivent par-dessous
+# (le texte est centré dans son bloc : à côté de la forme, le bloc prend la largeur du texte pour rester collé)
+TW = lambda t: round(.3 + .09 * max([len(l) for l in (t or '').split('\n')] + [1]), 3)
+TXT = {'dessous': lambda w, h, t: txt_cells(w / 2, 0, 1.6, .45, .8, .45),
+       'droite': lambda w, h, t: txt_cells(w + .06, h / 2, TW(t), .45, 0, .225),
+       'gauche': lambda w, h, t: txt_cells(-.06, h / 2, TW(t), .45, TW(t), .225)}
+
 class Page:
     def __init__(self):
         self.shapes, self.connects, self.next, self.masters = [], [], 1, set()
@@ -80,13 +87,13 @@ class Page:
         self.next += 1
         return self.next - 1
 
-    def dev(self, master, x, y, text=None, w=.75, h=.75, **pv):
+    def dev(self, master, x, y, text=None, w=.75, h=.75, lab='dessous', **pv):
         self.masters.add(master)
         i = self.nid()
         sub = f"<Shapes><Shape ID='{self.nid()}' Type='Shape' MasterShape='6'>{sub_cells(w, h, True)}</Shape></Shapes>"
         t = f"<Text>{escape(text)}</Text>" if text else ''
         self.shapes.append(f"<Shape ID='{i}' NameU='{escape(dict((m[0], m[1]) for m in MASTERS)[master])}.{i}' Type='Group' Master='{master}'>{cell('PinX', x)}{cell('PinY', y)}"
-                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2, 0, 1.6, .45, .8, .45)}{props(pv)}{t}{sub}</Shape>")
+                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{TXT[lab](w, h, text)}{props(pv)}{t}{sub}</Shape>")
         return i
 
     def box(self, x, y, w, h, text='', master=None, dashed=False, fill=None):
@@ -105,8 +112,9 @@ class Page:
         m = f" Master='{master}'" if master else ''
         geo = f"<Section N='Geometry' IX='0'><Row T='MoveTo' IX='1'><Cell N='X' V='0'/><Cell N='Y' V='0'/></Row><Row T='LineTo' IX='2'><Cell N='X' V='{x2 - x1}'/><Cell N='Y' V='{y2 - y1}'/></Row></Section>"
         w, h = x2 - x1, y2 - y1
+        tw = round(.08 + .075 * len(text), 3)  # bloc de texte à la taille du texte : il reste collé au trait (le texte est centré dans son bloc)
         self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m} LineStyle='7' FillStyle='7' TextStyle='7'>{cell('PinX', (x1 + x2) / 2)}{cell('PinY', (y1 + y2) / 2)}{cell('Width', w)}{cell('Height', h)}"
-                           f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2 + .08, h / 2, 1.5, .25, 0, .125) if abs(h) > abs(w) else txt_cells(w / 2, h / 2 + .05, 1.5, .25, .75, 0)}{cell('BeginX', x1)}{cell('BeginY', y1)}{cell('EndX', x2)}{cell('EndY', y2)}{cell('EndArrow', end_arrow)}{cell('LinePattern', 2 if 'Wi-Fi' in text else 1)}{geo}"
+                           f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2 + .06, h / 2, tw, .22, 0, .11) if abs(h) > abs(w) else txt_cells(w / 2, h / 2 + .04, tw, .22, tw / 2, 0)}{cell('BeginX', x1)}{cell('BeginY', y1)}{cell('EndX', x2)}{cell('EndY', y2)}{cell('EndArrow', end_arrow)}{cell('LinePattern', 2 if 'Wi-Fi' in text else 1)}{geo}"
                            + (f"<Text>{escape(text)}</Text>" if text else '') + '</Shape>')
         if glue:
             self.connects.append(f"<Connect FromSheet='{i}' FromCell='BeginX' FromPart='9' ToSheet='{a}' ToCell='PinX' ToPart='3'/>")
@@ -127,9 +135,9 @@ class Page:
 # ---------- page 1 : siège ----------
 p1 = Page()
 p1.box(5.5, 8.05, 5, .5, 'Réseau du siège — Lyon')
-inet = p1.dev(3, 5.5, 7.1, 'Internet', w=1.2, h=.8)
-fw = p1.dev(4, 5.5, 5.95, 'FW-01', IPAddress='10.0.0.254', Manufacturer='Fortinet', ProductNumber='FortiGate 60F')
-core = p1.dev(5, 5.5, 4.75, 'SW-CORE\n10.0.0.2', w=1, h=.4, Manufacturer='Cisco', ProductNumber='Catalyst 9300')
+inet = p1.dev(3, 5.5, 7.1, 'Internet', w=1.2, h=.8, lab='droite')
+fw = p1.dev(4, 5.5, 5.95, 'FW-01', lab='droite', IPAddress='10.0.0.254', Manufacturer='Fortinet', ProductNumber='FortiGate 60F')
+core = p1.dev(5, 5.5, 4.75, 'SW-CORE\n10.0.0.2', w=1, h=.4, lab='droite', Manufacturer='Cisco', ProductNumber='Catalyst 9300')
 p1.box(2.5, 2.15, 4, 3.3, 'VLAN 10 — Serveurs (10.0.10.0/24)', master=14)
 ad = p1.dev(6, 1.3, 2.9, 'SRV-AD01\nActive Directory', IPAddress='10.0.10.10', OperatingSystem='Windows Server 2022')
 sql = p1.dev(7, 3.6, 2.9, 'SRV-SQL01', IPAddress='10.0.10.20', OperatingSystem='Windows Server 2019', MACAddress='00:15:5D:0A:14:20')
@@ -138,8 +146,8 @@ p1.box(1.3, .8, .9, .25, 'SRV-FIC01')  # étiquette posée sous le serveur, comm
 erp = p1.box(3.6, 1.45, .9, .6, 'ERP')
 p1.box(8.5, 2.15, 4, 3.3, 'VLAN 20 — Postes', dashed=True)
 pc = p1.dev(8, 7.3, 2.9, 'PC-COMPTA-01\n10.0.20.21')
-lap = p1.dev(9, 9.7, 2.9, 'PORTABLE-DIR')
-ap = p1.dev(10, 9.7, 1.45, 'AP-ETAGE1', w=.6, h=.4)
+lap = p1.dev(9, 9.7, 2.9, 'PORTABLE-DIR', lab='gauche')
+ap = p1.dev(10, 9.7, 1.45, 'AP-ETAGE1', w=.6, h=.4, lab='gauche')
 prn = p1.dev(11, 7.3, 1.45, 'IMP-ETAGE1\n10.0.20.50')
 # groupe fait à la main : un PC et son étiquette
 grp_id = p1.next
@@ -153,7 +161,7 @@ p1.next = grp_id + 4
 pc2 = grp_id + 1
 p1.conn(inet, fw, (5.5, 6.7), (5.5, 6.33), 'Fibre 1 Gb/s')
 p1.conn(fw, core, (5.5, 5.57), (5.5, 4.95))
-for dst, pt in [(ad, (1.3, 3.28)), (sql, (3.6, 3.28)), (fic, (1.3, 1.83)), (pc, (7.3, 3.28)), (prn, (7.3, 1.83)), (ap, (9.7, 1.65)), (pc2, (8.5, 1.53))]:
+for dst, pt in [(ad, (1.3, 3.28)), (sql, (3.6, 3.28)), (fic, (1.3, 1.83)), (pc, (7.3, 3.28)), (prn, (7.3, 1.83)), (ap, (9.7, 1.65)), (pc2, (8.5, 1.9))]:
     p1.conn(core, dst, (5.5, 4.55), pt)
 p1.conn(core, erp, (5.5, 4.55), (3.6, 1.75), 'HTTPS', end_arrow=4)
 p1.conn(ap, lap, (9.7, 1.65), (9.7, 2.52), 'Wi-Fi')
@@ -162,8 +170,8 @@ p1.conn(None, None, (3.6, 2.52), (3.6, 1.76), 'ODBC', master=None, glue=False)  
 # ---------- page 2 : agence ----------
 p2 = Page()
 wan = p2.dev(3, 2, 6, 'Réseau MPLS opérateur', w=1.4, h=.9)
-r = p2.dev(12, 5, 6, 'R-GRE', IPAddress='10.1.0.1', Manufacturer='Cisco', ProductNumber='ISR 1111')
-sw = p2.dev(5, 5, 4.5, 'SW-GRE', w=1, h=.4)
+r = p2.dev(12, 5, 6, 'R-GRE', lab='droite', IPAddress='10.1.0.1', Manufacturer='Cisco', ProductNumber='ISR 1111')
+sw = p2.dev(5, 5, 4.5, 'SW-GRE', w=1, h=.4, lab='droite')
 a = p2.dev(8, 4, 3, 'PC-GRE-01')
 b = p2.dev(8, 6, 3, 'PC-GRE-02')
 p2.conn(r, wan, (4.6, 6), (2.7, 6), 'Lien MPLS 100 Mb/s', master=13)
