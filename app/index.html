@@ -170,10 +170,13 @@ input.mfa-in{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em
 .pk-or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-size:12px}.pk-or::before,.pk-or::after{content:'';flex:1;height:1px;background:var(--line)}
 .pk-btn{width:100%;justify-content:center}
 .fl-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}.fl-ref{margin:2px 0 10px}
+.card.xwide.flwide{width:min(1800px,98vw)}
 .fl-wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}@media(max-width:900px){.fl-wrap{grid-template-columns:1fr}}
+/* matrice trop large pour garder le panneau à côté : le panneau passe dessous, la matrice garde la taille de ses cases */
+.fl-wrap.stack{grid-template-columns:1fr}.fl-wrap.tight .fl-m{border-spacing:4px}.fl-wrap.tight .fl-c{width:110px;min-width:104px}.fl-wrap.tight .fl-m tbody .fl-h>*{max-width:160px}.fl-wrap.tight .fl-m th{padding:5px 6px}.fl-wrap.stack .fl-det{position:static;max-height:none}.fl-wrap.stack .fl-grid{display:flex;flex-direction:column;align-items:center}
 .fl-grid{overflow:auto;padding:2px}.fl-m{border-collapse:separate;border-spacing:6px;font-size:13px}
 .fl-m th{font-weight:600;color:var(--muted);padding:6px 8px;text-align:left;vertical-align:bottom;border-radius:8px;transition:background .12s,color .12s}.fl-m tbody th{vertical-align:middle;min-width:130px}
-.fl-h .fl-hd{display:flex;align-items:center;gap:7px;white-space:nowrap}.fl-h .fl-hd i{width:10px;height:10px;border-radius:3px;flex:none}.fl-h b{color:var(--text);font-size:13.5px}.fl-h small{display:block;font-weight:400;font-size:11px;margin-left:17px;font-family:ui-monospace,Menlo,monospace}
+.fl-h .fl-hd{display:flex;align-items:flex-start;gap:7px;line-height:1.25}.fl-h .fl-hd i{width:10px;height:10px;border-radius:3px;flex:none;margin-top:3px}.fl-m thead .fl-h>*{max-width:116px}.fl-m tbody .fl-h>*{max-width:210px}.fl-h b{color:var(--text);font-size:13.5px}.fl-h small{display:block;font-weight:400;font-size:11px;margin-left:17px;font-family:ui-monospace,Menlo,monospace}
 .fl-m th.hl{background:var(--acc2);color:var(--acc)}.fl-m th.hl b{color:var(--acc)}
 .fl-corner{font-size:11px;font-weight:500}.fl-corner span{display:block}.fl-corner span:first-child{text-align:right}
 .fl-c{width:120px;min-width:110px;height:74px;text-align:center;border:1.5px solid var(--line);border-radius:11px;background:var(--panel2);cursor:pointer;transition:transform .1s,box-shadow .12s,border-color .12s;position:relative}
@@ -2794,7 +2797,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
           <tr class="fl-final"><td></td><td>${FE('Règle finale','Final rule')}</td><td>${FE('Tout','Any')}</td><td>${FE('Tout','Any')}</td><td><code>IP</code></td><td>${ACT.deny}</td><td colspan="6"><small>${FE('Tout flux non listé ci-dessus est interdit (ANSSI).','Any flow not listed above is denied (ANSSI).')}</small></td></tr></tbody></table></div>`
           :`<p class="tips" style="padding:10px">${FE('Aucun flux. Ajoutez-en un, ou partez du brouillon généré depuis les liaisons entre zones.','No flow yet. Add one, or start from the draft generated from the links between zones.')}</p>`)}
     else h=ck.length?`<div class="invwrap">${ck.map(c=>`<div class="issue"><i class="sev ${c.sev}"></i><span>${esc(c.msg)}</span>${c.flow&&!dis?`<button class="lb" data-fle="${c.flow}" title="${FE('Modifier','Edit')}">✎</button>`:''}${c.pair&&!dis?`<button class="mini" data-flp="${c.pair.join('|')}">+ ${FE('Documenter','Document')}</button>`:''}</div>`).join('')}</div>`:`<p style="padding:14px">✅ ${FE('Aucun problème : chaque flux est justifié, restreint et cohérent avec le schéma.','No problem: every flow is justified, restricted and consistent with the diagram.')}</p>`;
-    el.innerHTML=tabs+h;
+    el.innerHTML=tabs+h;this.fit(el);
     /* survol : la ligne et la colonne de la case s'allument ; double-clic : nouveau flux dans cette case */
     el.onmouseover=e=>{const c=e.target.closest('td[data-flc]'),m=el.querySelector('.fl-m');if(!m)return;m.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));if(!c)return;
       const r=+c.dataset.r,k=+c.dataset.k,rows=m.querySelectorAll('tbody tr');rows[r].querySelector('th').classList.add('hl');m.querySelectorAll('thead th.fl-h')[k].classList.add('hl');
@@ -2804,7 +2807,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
     el.onclick=e=>{const t=e.target,d=(t.closest('[data-flv],[data-fla],[data-flc],[data-fle],[data-fld],[data-flp],[data-flsel],[data-flswap],[data-flsee],[data-fladdsel]')||{}).dataset;if(!d)return;
       if(d.flv){st.view=d.flv;st.cell=null;return this.render(el)}
       /* sélection d'une case : seuls l'encadré et le panneau de droite changent (la matrice reste en place, double-clic compris) */
-      const pick=k=>{st.sel=k;el.querySelectorAll('td.fl-c.sel').forEach(x=>x.classList.remove('sel'));if(k){const c=el.querySelector(`td[data-flc="${k.join('|')}"]`);if(c)c.classList.add('sel')}const x=this._ctx;$('#flDet').innerHTML=this.detail(k,x.warnOf,x.tot,x.dis)};
+      const pick=k=>{st.sel=k;el.querySelectorAll('td.fl-c.sel').forEach(x=>x.classList.remove('sel'));if(k){const c=el.querySelector(`td[data-flc="${k.join('|')}"]`);if(c)c.classList.add('sel')}const x=this._ctx,dt=$('#flDet');dt.innerHTML=this.detail(k,x.warnOf,x.tot,x.dis);if(k&&dt.parentElement.classList.contains('stack'))dt.scrollIntoView({block:'nearest',behavior:'smooth'})};
       if(d.flc){const k=d.flc.split('|');return pick(st.sel&&st.sel.join('|')===d.flc&&e.detail<2?null:k)}
       if(d.flsel!==undefined)return pick(null);
       if(d.flswap!==undefined)return pick([st.sel[1],st.sel[0]]);
@@ -2818,6 +2821,9 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(d.fla==='draft')return this.draft(el);
       if(d.fle){st.edit={id:d.fle};st.back=st.view;st.view='edit';return this.render(el)}
       if(d.fld){uiConfirm(FE('Supprimer ce flux ?','Delete this flow?'),'',{danger:true,ok:FE('Supprimer','Delete')}).then(ok=>{if(!ok)return;this.save(this.list().filter(f=>f.id!==d.fld));this.render(el)})}}},
+  /* la matrice entière doit se voir sans défilement horizontal : si elle ne tient pas à côté du panneau de détail, le panneau passe dessous */
+  fit(el){const w=el.querySelector('.fl-wrap');if(!w)return;w.classList.remove('stack','tight');const g=w.querySelector('.fl-grid'),over=()=>g.scrollWidth>g.clientWidth+1;if(over())w.classList.add('stack');if(over())w.classList.add('tight');
+    if(!this._rz){this._rz=1;addEventListener('resize',()=>{const e=$('#invBody .fl-wrap');if(e)this.fit(e.parentElement)})}},
   /* brouillon : une ligne par paire de zones reliées sur le schéma sans flux, à compléter (ports, justification) */
   draft(el){const l=clone(this.list());let n=0;
     for(const{a,b,via}of this.reach().values()){if(l.some(f=>{const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===a&&B===b)||(A===b&&B===a)}))continue;
@@ -2869,7 +2875,7 @@ function openInventory(tab){if(tab)S.inv.tab=tab;fmodal('<div id="invBody"></div
     if(d.tab){S.inv.tab=d.tab;renderInv()}else if(d.sort){const s=S.inv.sort;S.inv.sort=[d.sort,s&&s[0]===d.sort?-s[1]:1];renderInvTable()}
     else if(d.loc)locate(d.loc);else if(d.invx)INVX[d.invx]();else if(d.fix==='orphans'){fixOrphans();renderInv()}}}
 const INVX={csvOut:()=>exportCSV(),csvIn:()=>{const f=$('#fAny');f.accept='.csv,.txt';f.click()},report:()=>{closeModals();EXPORTX.report()}};
-function renderInv(){const t=S.inv.tab,nChk=runChecks().filter(x=>x.sev!=='info').length;
+function renderInv(){const t=S.inv.tab,nChk=runChecks().filter(x=>x.sev!=='info').length;fCard.classList.toggle('flwide',t==='flux');
   $('#invBody').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap"><h3 style="margin:0">Inventaire du projet</h3><div class="tabs" style="margin:0">${[['eq','Équipements'],['links','Liaisons'],['ip','Plan d\'adressage'],['flux',FE('Matrice des flux','Flow matrix')],['chk','Contrôles'+(nChk?` (${nChk})`:'')]].map(([k,l])=>`<button class="tab${t===k?' on':''}" data-tab="${k}">${l}</button>`).join('')}</div><button class="lb" data-close style="font-size:18px">✕</button></div>
     ${t==='eq'||t==='links'?`<div class="invbar"><input id="invQ" placeholder="Filtrer : nom, IP, OS, rôle, page…" value="${esc(S.inv.q)}"><span style="flex:1"></span>${t==='eq'?`<button class="mini" data-invx="csvOut">Exporter CSV (Excel)</button>${S.ro?'':'<button class="mini" data-invx="csvIn">Importer CSV</button>'}`:''}<button class="mini" data-invx="report">Dossier technique</button></div>`:''}<div id="invTable"></div>`;renderInvTable()}
 function sortRows(rows,val){const s=S.inv.sort;if(!s)return rows;const[k,dir]=s;return rows.slice().sort((a,b)=>{const va=val(a,k),vb=val(b,k),ia=ip2n(va),ib=ip2n(vb);return(ia!=null&&ib!=null?ia-ib:String(va).localeCompare(String(vb),'fr',{numeric:true}))*dir})}

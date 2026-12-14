@@ -84,3 +84,20 @@ test('matrice des flux : brouillon depuis le schéma, contrôles ANSSI, enregist
   expect(csv).toContain('Internet;0.0.0.0/0;DMZ;10.0.1.0/24;TCP;443;permit');
   expect(csv).toMatch(/Règle finale;\*;0\.0\.0\.0\/0;\*;0\.0\.0\.0\/0;IP;;deny/);
 });
+
+test('matrice des flux : neuf zones aux noms longs se voient en entier, sans défilement horizontal, cases à leur taille', async ({ localPage: page }) => {
+  const names = ['Siège · Postes de travail', 'Siège · Serveurs', 'DMZ · Services publiés', 'Siège · Invités (accès Internet seul)', 'Siège · Administration réseau',
+    'Liaison cœurs → pare-feu', 'Agence · Postes de travail', 'Liaison pare-feu → routeur Internet'];
+  const items = names.map((label, i) => ({ kind: 'zone', id: 'z' + i, x: i * 8, y: 0, w: 6, h: 6, label, cidr: `10.0.${i}.0/24` }));
+  items.push({ kind: 'node', id: 'net', icon: 'globe', x: 0, y: 10, label: 'Internet' });
+  await page.evaluate(d => loadDoc(d), { v: 1, title: 'Lab', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items }] });
+  await page.evaluate(() => openInventory('flux'));
+  await expect(page.locator('.fl-m thead th.fl-h')).toHaveCount(9);
+  const m = await page.evaluate(() => { const g = document.querySelector('.fl-grid'); return { over: g.scrollWidth - g.clientWidth, cell: document.querySelector('.fl-c').getBoundingClientRect().width }; });
+  expect(m.over).toBeLessThanOrEqual(1);
+  expect(m.cell).toBeGreaterThanOrEqual(118); // les cases gardent leur taille : ce sont les en-têtes qui passent à la ligne
+  await expect(page.locator('.fl-wrap')).toHaveClass(/stack/); // la vue d'ensemble passe sous la matrice
+  // une case choisie : son détail s'affiche sous la matrice
+  await page.locator('td[data-flc="z0|z1"]').click();
+  await expect(page.locator('#flDet')).toContainText('Siège · Serveurs');
+});
