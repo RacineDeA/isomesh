@@ -179,3 +179,24 @@ test('zone : une passerelle hors du sous-réseau est signalée dès la saisie et
   await gw.fill('10.0.4.1');
   await expect(page.locator('[data-gwerr]')).toHaveCount(0);
 });
+
+test('masquer et réafficher la bibliothèque d\'icônes, sans décaler le schéma', async ({ localPage: page }) => {
+  const stageW = () => page.evaluate(() => document.getElementById('stage').getBoundingClientRect().width);
+  const nodeX = () => page.evaluate(() => document.querySelector('#gNodes > *').getBoundingClientRect().x);
+  const w0 = await stageW(), x0 = await nodeX();
+  await page.click('#libHead [data-cmd=libtoggle]');
+  await expect(page.locator('#left')).toBeHidden();
+  await expect(page.locator('#tools .lib-show')).toBeVisible();
+  expect(await stageW()).toBeGreaterThan(w0 + 200);
+  expect(Math.abs(await nodeX() - x0)).toBeLessThan(2);
+  // le choix est retenu au rechargement
+  await page.reload();
+  await expect(page.locator('#left')).toBeHidden();
+  await page.keyboard.press('b');
+  await expect(page.locator('#left')).toBeVisible();
+  await expect(page.locator('#tools .lib-show')).toBeHidden();
+  await page.click('#tools [data-tool=select]');
+  await page.click('#libHead [data-cmd=libtoggle]');
+  await page.click('#tools .lib-show');
+  await expect(page.locator('#lib .tile[data-icon="server"]')).toBeVisible();
+});

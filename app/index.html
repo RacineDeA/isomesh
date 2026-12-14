@@ -46,6 +46,9 @@ button{font:inherit;color:inherit}
 aside{background:var(--panel);overflow:auto}
 #left{grid-area:left;border-right:1px solid var(--line);display:flex;flex-direction:column}
 #right{grid-area:right;border-left:1px solid var(--line);padding:14px}
+#libHead{display:flex;align-items:center;gap:4px;margin:12px 8px 12px 12px}
+#libHead #search{margin:0;flex:1;min-width:0}
+#libHead .ib{padding:7px;color:var(--muted)}#libHead .ib:hover{color:var(--text)}
 #search{margin:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit}
 #lib{overflow:auto;padding:0 10px 20px;flex:1}
 .cat{margin-top:10px}
@@ -96,6 +99,7 @@ aside{background:var(--panel);overflow:auto}
 .card h4{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .utable{width:100%;border-collapse:collapse;font-size:12.5px}.utable td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.utable td:last-child{text-align:right;white-space:nowrap}.uchk{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .code{font:700 18px ui-monospace,Menlo,monospace;letter-spacing:.15em;text-transform:uppercase}
+body.ro #app,body.libhid #app{grid-template-columns:0 1fr 280px}body.libhid #left{display:none}#tools .lib-show{display:none}body.libhid:not(.ro) #tools .lib-show{display:inline-flex}#tools .lib-show+.tsep{display:none;height:1px;background:var(--line);margin:2px 4px}body.libhid:not(.ro) #tools .lib-show+.tsep{display:block}
 body.ro #app{grid-template-columns:0 1fr 280px}body.ro #left,body.ro #tools [data-tool=connect],body.ro #tools [data-tool=zone],body.ro #tools [data-tool=text],body.ro [data-cmd=undo],body.ro [data-cmd=redo],body.ro [data-cmd=new]{display:none!important}
 [hidden]{display:none!important}body.ro #addPage,body.ro #dupPage,body.ro .ptab .x{display:none!important}
 #roBadge{display:none}body.ro #roBadge{display:inline-flex}
@@ -501,7 +505,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     </div></div>
 </header>
 <aside id="left">
-  <input id="search" placeholder="Rechercher une icône…" spellcheck="false">
+  <div id="libHead"><input id="search" placeholder="Rechercher une icône…" spellcheck="false"><button class="ib" data-cmd="libtoggle" title="Masquer la bibliothèque d'icônes (B)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg></button></div>
   <div id="lib"></div>
 </aside>
 <main id="stage">
@@ -525,6 +529,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     </g>
   </svg>
   <div id="tools">
+    <button class="ib lib-show" data-cmd="libtoggle" title="Afficher la bibliothèque d'icônes (B)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></button><div class="tsep"></div>
     <button class="ib" data-tool="select" title="Sélection (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></button>
     <button class="ib" data-tool="pan" title="Déplacer la vue (H / Espace)"><svg viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-4.5a1.5 1.5 0 0 1 2.6-1.5L8 15"/></svg></button>
     <button class="ib" data-tool="connect" title="Connecteur (C)"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18h5.5a2 2 0 0 0 2-2V8.5"/></svg></button>
@@ -577,7 +582,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
     <kbd>T</kbd><span>Texte</span><kbd>Espace</kbd><span>+ glisser : déplacer la vue</span>
     <kbd>⌘ + molette</kbd><span>Zoom (pincer sur trackpad)</span><kbd>Molette</kbd><span>Déplacer la vue</span>
     <kbd>F</kbd><span>Ajuster à l'écran</span><kbd>0</kbd><span>Zoom 100 %</span>
-    <kbd>D</kbd><span>Basculer vue ISO / 2D</span><kbd>G</kbd><span>Afficher/masquer la grille</span><kbd>P</kbd><span>Mode présentation</span>
+    <kbd>D</kbd><span>Basculer vue ISO / 2D</span><kbd>G</kbd><span>Afficher/masquer la grille</span><kbd>B</kbd><span>Afficher/masquer la bibliothèque d'icônes</span><kbd>P</kbd><span>Mode présentation</span>
     <kbd>⇧ clic</kbd><span>Ajouter à la sélection</span><kbd>⌥ glisser</kbd><span>Sélection rectangulaire (même sur une zone)</span>
     <kbd>← → ↑ ↓</kbd><span>Déplacer la sélection d'une case</span><kbd>Suppr</kbd><span>Supprimer</span>
     <kbd>⌘C / ⌘V</kbd><span>Copier / coller</span><kbd>⌘D</kbd><span>Dupliquer</span>
@@ -689,7 +694,7 @@ I18N.add({
 'Supprimer':'Delete','Copier / coller':'Copy / paste','Dupliquer':'Duplicate','Tout sélectionner':'Select all','Annuler / rétablir':'Undo / redo',
 'Enregistrer le fichier':'Save file','Exporter':'Export','Échap':'Esc','Annuler l\'action en cours':'Cancel current action','Double-clic':'Double-click',
 'Éditer le libellé':'Edit label','Analyse réseau : chemin, pannes, SPOF':'Network analysis: paths, failures, SPOF','Épingler un commentaire':'Pin a comment',
-'Inventaire, plan IP et contrôles':'Inventory, IP plan and checks','Calques':'Layers','Palette : actions, équipements, icônes':'Palette: actions, devices, icons',
+'Inventaire, plan IP et contrôles':'Inventory, IP plan and checks','Calques':'Layers','Masquer la bibliothèque d\'icônes (B)':'Hide the icon library (B)','Afficher la bibliothèque d\'icônes (B)':'Show the icon library (B)','Afficher/masquer la bibliothèque d\'icônes':'Show/hide the icon library','Palette : actions, équipements, icônes':'Palette: actions, devices, icons',
 'Rechercher un équipement':'Find a device','En présentation : scène précédente / suivante':'In presentation: previous / next scene',
 'Variables utilisables dans les libellés':'Variables you can use in labels',
 'Le travail est sauvegardé automatiquement dans le navigateur. Utilisez « Enregistrer » pour garder un fichier':'Your work is saved automatically in the browser. Use "Save" to keep a file',
@@ -1722,7 +1727,7 @@ function afterDocChange(ops){S.cur=Math.max(0,Math.min(S.cur,S.doc.pages.length-
 function undo(){if(S.preview)return;commit();const h=S.hist.pop();if(!h)return toast('Rien à annuler');S.fut.push(h);applyLocal(h.inv)}
 function redo(){if(S.preview)return;const h=S.fut.pop();if(!h)return;S.hist.push(h);applyLocal(h.fwd)}
 function saveLocal(){if(NET.on)return;try{localStorage.setItem(KEY,JSON.stringify(S.base));autoVersion()}catch(e){if(!S.lsWarned){S.lsWarned=true;toast('⚠️ Sauvegarde auto indisponible ici — pensez à enregistrer le fichier (⌘S)')}}savePrefs()}
-function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({theme:S.theme,grid:S.grid,anim:S.anim,legend:S.legend,minimap:S.minimap,comments:S.showComments,cur:S.cur,views:S.views}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({theme:S.theme,grid:S.grid,anim:S.anim,legend:S.legend,minimap:S.minimap,comments:S.showComments,libHidden:S.libHidden,cur:S.cur,views:S.views}))}catch(e){}}
 /* Sécurité : couleurs et images d'un document sont limitées à des formats sûrs (anti-injection HTML/SVG) */
 const SAFE_COLOR=/^(#[0-9a-f]{3,8}|[a-z]{3,24}|(rgb|hsl)a?\([\d.,%\s]+\)|none|transparent|currentColor)$/i,SAFE_SRC=/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i;
 const SAFE_ID=/^[\w.:-]{1,80}$/,NUM_KEYS=new Set(['x','y','w','h','scale','size','width','labelH','opacity','i']);
@@ -1931,7 +1936,7 @@ window.addEventListener('keydown',e=>{
   if(mv&&S.sel.size){e.preventDefault();return moveSel(...mv)}
   if(k==='delete'||k==='backspace'){e.preventDefault();return delSel()}
   if(k==='escape'){if($('#layersPop').style.display==='block')return toggleLayers(false);if(S.focus){S.focus=null;return render()}if(S.draft){S.draft=null;S.panelKey=null;return render()}if(S.tool==='analyze')return setTool('select');if(S.drag){S.drag=null;$('#marquee').style.display='none';render();return}if(S.placing){S.placing=null;hint();setTool(S.tool);return}S.sel.clear();setTool('select');render();return}
-  const act={v:()=>setTool('select'),h:()=>setTool('pan'),c:()=>setTool('connect'),z:()=>setTool('zone'),t:()=>setTool('text'),g:toggleGrid,d:()=>setFlat(!FLAT()),f:fit,p:togglePresent,'?':()=>openModal('mHelp'),'+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(1/1.2),'0':()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/S.view.k)}}[e.key==='?'?'?':k]||KEYX[k];
+  const act={v:()=>setTool('select'),h:()=>setTool('pan'),c:()=>setTool('connect'),z:()=>setTool('zone'),t:()=>setTool('text'),g:toggleGrid,b:()=>{if(!document.body.classList.contains('ro'))toggleLib()},d:()=>setFlat(!FLAT()),f:fit,p:togglePresent,'?':()=>openModal('mHelp'),'+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(1/1.2),'0':()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/S.view.k)}}[e.key==='?'?'?':k]||KEYX[k];
   if(act){e.preventDefault();act()}});
 window.addEventListener('keyup',e=>{if(e.code==='Space'){S.space=false;svg.classList.toggle('panning',S.tool==='pan')}});
 window.addEventListener('resize',applyView);
@@ -1943,6 +1948,9 @@ function updFlat(){const f=FLAT();document.querySelectorAll('#viewToggle button'
   if(f){gp.setAttribute('width',FX);gp.setAttribute('height',FY);gp.setAttribute('x',-FX/2);gp.setAttribute('y',-FY/2);pa.setAttribute('d',`M0,0H${FX}M0,0V${FY}`)}
   else{gp.setAttribute('width',100);gp.setAttribute('height',50);gp.setAttribute('x',-50);gp.setAttribute('y',-25);pa.setAttribute('d','M0,25L50,0L100,25L50,50Z')}
   const gl=$('#bGrid span');if(gl)gl.textContent=f?'Grille':'Grille isométrique'}
+/* bibliothèque d'icônes repliable : le schéma garde sa place à l'écran */
+function toggleLib(){const w=$('#left').getBoundingClientRect().width;S.libHidden=!S.libHidden;document.body.classList.toggle('libhid',S.libHidden);
+  const d=S.libHidden?w:-$('#left').getBoundingClientRect().width;if(d){S.view.x+=d}applyView();scheduleMinimap();savePrefs()}
 function toggleGrid(){S.grid=!S.grid;$('#bGrid').classList.toggle('on',S.grid);applyView();savePrefs()}
 function togglePresent(){S.present=!S.present;document.body.classList.toggle('present',S.present);S.sel.clear();S.draft=null;if(S.present&&S.tool==='analyze')setTool('select');
   if(!S.present){S.focus=null;S.sceneIdx=null;presentStop()}updSceneBar();render();setTimeout(()=>{applyView();if(S.present)presentStart();else fit()},30)}
@@ -2409,7 +2417,7 @@ $('#avatars').addEventListener('click',e=>{const f=e.target.closest('[data-follo
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if(t)return setTool(t.dataset.tool);const b=e.target.closest('[data-cmd]');if(!b)return;
   const fn=({new:()=>openTemplates(),
     open:()=>$('#fOpen').click(),save:()=>NET.on?(saveFile(false),toast('Le schéma est enregistré automatiquement sur le serveur — copie locale téléchargée')):saveFile(false),
-    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),team:()=>NET.openTeam(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),shares:()=>NET.diag&&openShares(NET.diag),export:openExport,undo,redo,grid:toggleGrid,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
+    diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),team:()=>NET.openTeam(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),shares:()=>NET.diag&&openShares(NET.diag),export:openExport,undo,redo,grid:toggleGrid,libtoggle:toggleLib,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
     lang:()=>I18N.set(I18N.lang==='fr'?'en':'fr'),
     theme:()=>{S.theme=S.theme==='light'?'dark':'light';document.body.classList.toggle('dark',S.theme==='dark');savePrefs();render();applyView()},
     anim:()=>{S.anim=!S.anim;savePrefs();render()},legend:()=>{S.legend=!S.legend;savePrefs();renderLegend()},
@@ -2426,7 +2434,7 @@ document.addEventListener('DOMContentLoaded',async function init(){
   /* Anciens noms de l'app : reprise des données déjà enregistrées dans ce navigateur */
   try{for(const k of['doc','prefs','versions','clip']){const n='isomesh:'+k;for(const o of['isoefrei:'+k,'isoerei:'+k])if(localStorage.getItem(n)==null&&localStorage.getItem(o)!=null)localStorage.setItem(n,localStorage.getItem(o))}}catch(e){}
 let pr={};try{pr=JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){}
-  S.theme=pr.theme||'dark';S.grid=pr.grid!==false;S.anim=pr.anim!==false;S.legend=pr.legend!==false;S.minimap=pr.minimap!==false;S.showComments=pr.comments!==false;S.views=pr.views||{};
+  S.theme=pr.theme||'dark';S.grid=pr.grid!==false;S.anim=pr.anim!==false;S.legend=pr.legend!==false;S.minimap=pr.minimap!==false;S.showComments=pr.comments!==false;S.libHidden=!!pr.libHidden;document.body.classList.toggle('libhid',S.libHidden);S.views=pr.views||{};
   document.body.classList.toggle('dark',S.theme==='dark');$('#bGrid').classList.toggle('on',S.grid);$('#bMini').classList.toggle('on',S.minimap);
   S.doc=blankDoc();S.base=clone(S.doc);setTool('select');
   if(await GUEST.detect()){isoUnboot();return}
@@ -3284,7 +3292,7 @@ function actionList(){return[['Nouveau schéma / modèles','',()=>openTemplates(
   ['Inventaire des équipements','I',()=>openInventory('eq')],['Liste des liaisons','',()=>openInventory('links')],['Plan d\'adressage IP','',()=>openInventory('ip')],['Contrôles du schéma','',()=>openInventory('chk')],
   ['Analyse réseau : chemin, pannes, points critiques','A',()=>setTool('analyze')],['Épingler un commentaire','M',()=>setTool('comment')],['Calques','L',()=>toggleLayers(true)],['Scènes de présentation','',openScenes],['Mode présentation','P',togglePresent],
   ['Historique des versions','',openVersions],['Schéma en texte (as code)','',()=>openDSL()],['Dossier technique (HTML imprimable)','',()=>EXPORTX.report()],['Export PDF de toutes les pages','',()=>EXPORTX.pdf()],['Exporter l\'inventaire en CSV','',exportCSV],
-  ['Ajuster à l\'écran','F',fit],['Thème clair / sombre','',()=>$('[data-cmd=theme]').click()],['Afficher / masquer la grille','G',toggleGrid],['Mini-carte','',()=>CMDX.minimap()],['Raccourcis clavier','?',()=>openModal('mHelp')]]}
+  ['Ajuster à l\'écran','F',fit],['Thème clair / sombre','',()=>$('[data-cmd=theme]').click()],['Afficher / masquer la grille','G',toggleGrid],[FE('Afficher / masquer la bibliothèque d\'icônes','Show / hide the icon library'),'B',toggleLib],['Mini-carte','',()=>CMDX.minimap()],['Raccourcis clavier','?',()=>openModal('mHelp')]]}
 function openPalette(mode){pal.mode=mode||'all';pal.idx=0;const q=$('#palQ');q.value='';q.placeholder=pal.mode==='el'?'Rechercher un équipement : nom, IP, hostname, OS…':'Rechercher une action, un équipement, une zone, une icône…';$('#palette').classList.add('open');palRender();setTimeout(()=>q.focus(),10)}
 function closePalette(){$('#palette').classList.remove('open')}
 function palRender(){const q=norm($('#palQ').value.trim()),res=[];
