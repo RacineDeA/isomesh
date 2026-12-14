@@ -37,7 +37,7 @@ test('matrice des flux : brouillon depuis le schéma, contrôles ANSSI, enregist
 
   // les brouillons sont signalés : sans justification et sans port
   let ck = await page.evaluate(() => FLOWS.checks().map(c => c.msg).join('\n'));
-  expect(ck).toContain('pas de justification'); expect(ck).toContain('tous les ports');
+  expect(ck).toContain('pas de justification'); expect(ck).toContain('ports « any »');
 
   // compléter un flux par le formulaire : Internet → DMZ en HTTPS, justifié
   await page.click('[data-flv="list"]');
