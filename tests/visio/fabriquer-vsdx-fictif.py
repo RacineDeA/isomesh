@@ -77,7 +77,8 @@ def master_xml(kind, mid=0):
 TW = lambda t: round(.3 + .09 * max([len(l) for l in (t or '').split('\n')] + [1]), 3)
 TXT = {'dessous': lambda w, h, t: txt_cells(w / 2, 0, 1.6, .45, .8, .45),
        'droite': lambda w, h, t: txt_cells(w + .06, h / 2, TW(t), .45, 0, .225),
-       'gauche': lambda w, h, t: txt_cells(-.06, h / 2, TW(t), .45, TW(t), .225)}
+       'gauche': lambda w, h, t: txt_cells(-.06, h / 2, TW(t), .45, TW(t), .225),
+       'dessus': lambda w, h, t: txt_cells(w / 2, h + .02, 1.6, .3, .8, 0)}
 
 class Page:
     def __init__(self):
@@ -146,8 +147,8 @@ p1.box(1.3, .8, .9, .25, 'SRV-FIC01')  # étiquette posée sous le serveur, comm
 erp = p1.box(3.6, 1.45, .9, .6, 'ERP')
 p1.box(8.5, 2.15, 4, 3.3, 'VLAN 20 — Postes', dashed=True)
 pc = p1.dev(8, 7.3, 2.9, 'PC-COMPTA-01\n10.0.20.21')
-lap = p1.dev(9, 9.7, 2.9, 'PORTABLE-DIR', lab='gauche')
-ap = p1.dev(10, 9.7, 1.45, 'AP-ETAGE1', w=.6, h=.4, lab='gauche')
+lap = p1.dev(9, 9.7, 2.9, 'PORTABLE-DIR', lab='dessus')
+ap = p1.dev(10, 9.7, 1.45, 'AP-ETAGE1', w=.6, h=.4)
 prn = p1.dev(11, 7.3, 1.45, 'IMP-ETAGE1\n10.0.20.50')
 # groupe fait à la main : un PC et son étiquette
 grp_id = p1.next
@@ -161,7 +162,8 @@ p1.next = grp_id + 4
 pc2 = grp_id + 1
 p1.conn(inet, fw, (5.5, 6.7), (5.5, 6.33), 'Fibre 1 Gb/s')
 p1.conn(fw, core, (5.5, 5.57), (5.5, 4.95))
-for dst, pt in [(ad, (1.3, 3.28)), (sql, (3.6, 3.28)), (fic, (1.3, 1.83)), (pc, (7.3, 3.28)), (prn, (7.3, 1.83)), (ap, (9.7, 1.65)), (pc2, (8.5, 1.9))]:
+p1.conn(core, fic, (5.0, 4.75), (1.68, 1.8))
+for dst, pt in [(ad, (1.3, 3.28)), (sql, (3.6, 3.28)), (pc, (7.3, 3.28)), (prn, (7.3, 1.83)), (ap, (9.7, 1.65)), (pc2, (8.5, 1.9))]:
     p1.conn(core, dst, (5.5, 4.55), pt)
 p1.conn(core, erp, (5.5, 4.55), (3.6, 1.75), 'HTTPS', end_arrow=4)
 p1.conn(ap, lap, (9.7, 1.65), (9.7, 2.52), 'Wi-Fi')
