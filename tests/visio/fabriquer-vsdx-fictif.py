@@ -46,17 +46,30 @@ MASTERS = [  # (ID, NameU, Name affiché, type)
     (14, 'Container 1', 'Conteneur 1', 'container'),
 ]
 
-def master_xml(kind):
+FILL = {3: '#BFDBFE', 4: '#FCA5A5', 5: '#86EFAC', 6: '#93C5FD', 7: '#C4B5FD', 8: '#E2E8F0', 9: '#E2E8F0', 10: '#A5F3FC', 11: '#F1F5F9', 12: '#67E8F9'}
+
+def txt_cells(tx, ty, tw, th, lx, ly):
+    """bloc de texte de la forme (position et taille, en coordonnées locales)"""
+    return f"{cell('TxtPinX', tx)}{cell('TxtPinY', ty)}{cell('TxtWidth', tw)}{cell('TxtHeight', th)}{cell('TxtLocPinX', lx)}{cell('TxtLocPinY', ly)}{cell('TxtAngle', 0)}"
+
+def sub_cells(w, h, inh=False):
+    """sous-forme dessinée : elle suit la taille du groupe, comme dans les gabarits de Visio.
+    Dans le gabarit, formules vers la forme de tête (Sheet.5) ; sur la page, valeurs calculées et formules héritées (F='Inh')"""
+    f = (lambda x: 'Inh') if inh else (lambda x: x)
+    return (f"{cell('PinX', w / 2, f('Sheet.5!Width*0.5'))}{cell('PinY', h / 2, f('Sheet.5!Height*0.5'))}{cell('Width', w, f('Sheet.5!Width'))}{cell('Height', h, f('Sheet.5!Height'))}"
+            f"{cell('LocPinX', w / 2, f('Width*0.5'))}{cell('LocPinY', h / 2, f('Height*0.5'))}")
+
+def master_xml(kind, mid=0):
     if kind == 'connector':
         sh = (f"<Shape ID='5' Type='Shape' LineStyle='3' FillStyle='3' TextStyle='3'>{cell('PinX', 1.18)}{cell('PinY', 1.18)}{cell('Width', 1.18)}{cell('Height', -1.18)}"
-              f"{cell('BeginX', .59)}{cell('BeginY', 1.77)}{cell('EndX', 1.77)}{cell('EndY', .59)}{cell('ObjType', 2)}{cell('BeginArrow', 0)}{cell('EndArrow', 0)}{cell('LinePattern', 1)}</Shape>")
+              f"{cell('LocPinX', .59)}{cell('LocPinY', -.59)}{cell('BeginX', .59)}{cell('BeginY', 1.77)}{cell('EndX', 1.77)}{cell('EndY', .59)}{cell('ObjType', 2)}{cell('BeginArrow', 0)}{cell('EndArrow', 0)}{cell('LinePattern', 1)}</Shape>")
     elif kind == 'container':
         sh = (f"<Shape ID='5' Type='Shape' LineStyle='3' FillStyle='3' TextStyle='3'>{cell('PinX', 2)}{cell('PinY', 1.5)}{cell('Width', 4)}{cell('Height', 3)}{cell('LocPinX', 2)}{cell('LocPinY', 1.5)}"
               f"{cell('FillForegnd', '#ffffff')}<Section N='User'><Row N='msvStructureType'>{cell('Value', 'Container', '\"Container\"')}</Row></Section>{rect_geom()}</Shape>")
     else:
         sh = (f"<Shape ID='5' Type='Group' LineStyle='3' FillStyle='3' TextStyle='3'>{cell('PinX', .5)}{cell('PinY', .5)}{cell('Width', .75)}{cell('Height', .75)}"
-              f"{cell('LocPinX', .375)}{cell('LocPinY', .375)}{props({}, True)}<Shapes><Shape ID='6' Type='Shape'>{cell('PinX', .375)}{cell('PinY', .375)}"
-              f"{cell('Width', .75)}{cell('Height', .75)}{rect_geom()}</Shape></Shapes></Shape>")
+              f"{cell('LocPinX', .375)}{cell('LocPinY', .375)}{txt_cells(.375, 0, 1.6, .45, .8, .45)}{props({}, True)}<Shapes><Shape ID='6' Type='Shape' LineStyle='3' FillStyle='3' TextStyle='3'>"
+              f"{sub_cells(.75, .75)}{cell('FillForegnd', FILL.get(mid, '#E2E8F0'))}{cell('FillPattern', 1)}{rect_geom()}</Shape></Shapes></Shape>")
     return f"{HEAD}<MasterContents {NS}><Shapes>{sh}</Shapes></MasterContents>"
 
 class Page:
@@ -70,10 +83,10 @@ class Page:
     def dev(self, master, x, y, text=None, w=.75, h=.75, **pv):
         self.masters.add(master)
         i = self.nid()
-        sub = f"<Shapes><Shape ID='{self.nid()}' MasterShape='6'/></Shapes>"
+        sub = f"<Shapes><Shape ID='{self.nid()}' Type='Shape' MasterShape='6'>{sub_cells(w, h, True)}</Shape></Shapes>"
         t = f"<Text>{escape(text)}</Text>" if text else ''
         self.shapes.append(f"<Shape ID='{i}' NameU='{escape(dict((m[0], m[1]) for m in MASTERS)[master])}.{i}' Type='Group' Master='{master}'>{cell('PinX', x)}{cell('PinY', y)}"
-                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{props(pv)}{t}{sub}</Shape>")
+                           f"{cell('Width', w)}{cell('Height', h)}{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2, 0, 1.6, .45, .8, .45)}{props(pv)}{t}{sub}</Shape>")
         return i
 
     def box(self, x, y, w, h, text='', master=None, dashed=False, fill=None):
@@ -81,7 +94,7 @@ class Page:
         if master: self.masters.add(master)
         m = f" Master='{master}'" if master else ''
         self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m} LineStyle='3' FillStyle='3' TextStyle='3'>{cell('PinX', x)}{cell('PinY', y)}{cell('Width', w)}{cell('Height', h)}"
-                           f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{cell('LinePattern', 2 if dashed else 1)}{cell('FillForegnd', fill) if fill else ''}"
+                           f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2, h - .05, w, .35, w / 2, .35) if w > 2 else ''}{cell('LinePattern', 2 if dashed else 1)}{cell('FillForegnd', fill) if fill else ''}"
                            f"{'' if master else rect_geom()}<Text>{escape(text)}</Text></Shape>")
         return i
 
@@ -90,9 +103,10 @@ class Page:
         if master: self.masters.add(master)
         (x1, y1), (x2, y2) = pa, pb
         m = f" Master='{master}'" if master else ''
-        geo = '' if master else f"<Section N='Geometry' IX='0'><Row T='MoveTo' IX='1'><Cell N='X' V='0'/><Cell N='Y' V='0'/></Row><Row T='LineTo' IX='2'><Cell N='X' V='{x2 - x1}'/><Cell N='Y' V='{y2 - y1}'/></Row></Section>"
-        self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m}>{cell('PinX', (x1 + x2) / 2)}{cell('PinY', (y1 + y2) / 2)}{cell('Width', x2 - x1)}{cell('Height', y2 - y1)}"
-                           f"{cell('BeginX', x1)}{cell('BeginY', y1)}{cell('EndX', x2)}{cell('EndY', y2)}{cell('EndArrow', end_arrow)}{geo}"
+        geo = f"<Section N='Geometry' IX='0'><Row T='MoveTo' IX='1'><Cell N='X' V='0'/><Cell N='Y' V='0'/></Row><Row T='LineTo' IX='2'><Cell N='X' V='{x2 - x1}'/><Cell N='Y' V='{y2 - y1}'/></Row></Section>"
+        w, h = x2 - x1, y2 - y1
+        self.shapes.append(f"<Shape ID='{i}' Type='Shape'{m} LineStyle='7' FillStyle='7' TextStyle='7'>{cell('PinX', (x1 + x2) / 2)}{cell('PinY', (y1 + y2) / 2)}{cell('Width', w)}{cell('Height', h)}"
+                           f"{cell('LocPinX', w / 2)}{cell('LocPinY', h / 2)}{txt_cells(w / 2 + .08, h / 2, 1.5, .25, 0, .125) if abs(h) > abs(w) else txt_cells(w / 2, h / 2 + .05, 1.5, .25, .75, 0)}{cell('BeginX', x1)}{cell('BeginY', y1)}{cell('EndX', x2)}{cell('EndY', y2)}{cell('EndArrow', end_arrow)}{cell('LinePattern', 2 if 'Wi-Fi' in text else 1)}{geo}"
                            + (f"<Text>{escape(text)}</Text>" if text else '') + '</Shape>')
         if glue:
             self.connects.append(f"<Connect FromSheet='{i}' FromCell='BeginX' FromPart='9' ToSheet='{a}' ToCell='PinX' ToPart='3'/>")
@@ -130,7 +144,7 @@ prn = p1.dev(11, 7.3, 1.45, 'IMP-ETAGE1\n10.0.20.50')
 # groupe fait à la main : un PC et son étiquette
 grp_id = p1.next
 pc2_inner = (f"<Shape ID='{grp_id + 1}' NameU='PC.{grp_id + 1}' Type='Group' Master='8'>{cell('PinX', .5)}{cell('PinY', .85)}{cell('Width', .75)}{cell('Height', .75)}"
-             f"{cell('LocPinX', .375)}{cell('LocPinY', .375)}<Shapes><Shape ID='{grp_id + 2}' MasterShape='6'/></Shapes></Shape>")
+             f"{cell('LocPinX', .375)}{cell('LocPinY', .375)}{txt_cells(.375, 0, 1.6, .45, .8, .45)}<Shapes><Shape ID='{grp_id + 2}' Type='Shape' MasterShape='6'>{sub_cells(.75, .75, True)}</Shape></Shapes></Shape>")
 lbl_inner = (f"<Shape ID='{grp_id + 3}' Type='Shape'>{cell('PinX', .5)}{cell('PinY', .15)}{cell('Width', 1)}{cell('Height', .25)}{cell('LocPinX', .5)}{cell('LocPinY', .125)}"
              f"<Text>PC-ACCUEIL</Text></Shape>")
 p1.group(8.5, 1.3, 1, 1.25, [pc2_inner, lbl_inner])
@@ -202,7 +216,7 @@ files['visio/_rels/document.xml.rels'] = (RELS + f'<Relationship Id="rId1" Type=
 mrels, mlist, mfile = [], [], {}
 for k, (mid, nameu, name, kind) in enumerate(MASTERS, 1):
     mfile[mid] = f'master{k}.xml'
-    files[f'visio/masters/master{k}.xml'] = master_xml(kind)
+    files[f'visio/masters/master{k}.xml'] = master_xml(kind, mid)
     ct.append(f'<Override PartName="/visio/masters/master{k}.xml" ContentType="application/vnd.ms-visio.master+xml"/>')
     mrels.append(f'<Relationship Id="rId{k}" Type="{REL_NS}master" Target="master{k}.xml"/>')
     guid = '{%08X-0000-4000-8000-%012X}' % (0x15030000 + mid, mid)
