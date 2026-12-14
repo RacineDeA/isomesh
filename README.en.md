@@ -320,6 +320,7 @@ Create a **view link** (read-only, no account needed, with expiry) and copy the 
 |---|---|---|---|
 | `V` `H` | Select / hand | `C` `Z` `T` | Connector / zone / text |
 | `F` | Fit to screen | `G` | Grid |
+| `B` | Hide / show the icon library | `D` | ISO / 2D view |
 | `A` | Network analysis | `I` | Inventory and IP plan |
 | `L` | Layers (laser in presentation) | `M` | Comment |
 | `P` | Presentation | `⌘K` | Command palette |

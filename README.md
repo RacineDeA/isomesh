@@ -318,6 +318,7 @@ Créez un **lien de consultation** (lecture seule, sans compte, avec expiration)
 |---|---|---|---|
 | `V` `H` | Sélection / main | `C` `Z` `T` | Connecteur / zone / texte |
 | `F` | Ajuster à l'écran | `G` | Grille |
+| `B` | Masquer / afficher la bibliothèque d'icônes | `D` | Vue ISO / 2D |
 | `A` | Analyse réseau | `I` | Inventaire et plan IP |
 | `L` | Calques (laser en présentation) | `M` | Commentaire |
 | `P` | Présentation | `⌘K` | Palette de commandes |
