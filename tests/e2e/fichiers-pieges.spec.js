@@ -135,3 +135,24 @@ test('fichiers piégés : le serveur refuse proprement et reste debout', async (
   expect(statuses.filter(c => c[0] >= 500), 'réponses 5xx du serveur').toEqual([]);
   expect((await api.get('/healthz')).ok(), 'le serveur répond toujours').toBe(true);
 });
+
+// dessin Visio : on déforme le XML de la page dans une archive .vsdx reconstruite (entrées non compressées)
+const unzipNode = buf => { const out = {}, zlib = require('zlib'); let e = buf.length - 22; while (buf.readUInt32LE(e) !== 0x06054b50) e--;
+  let p = buf.readUInt32LE(e + 16); for (let k = buf.readUInt16LE(e + 10); k--;) { const m = buf.readUInt16LE(p + 10), cs = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), lh = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nl), st = lh + 30 + buf.readUInt16LE(lh + 26) + buf.readUInt16LE(lh + 28), d = buf.subarray(st, st + cs);
+    out[name] = (m === 8 ? zlib.inflateRawSync(d) : d).toString('utf8'); p += 46 + nl + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32); } return out; };
+test('fichiers piégés : dessin Visio (.vsdx)', async ({ localPage }) => {
+  const parts = unzipNode(fs.readFileSync(EX('schema-visio-fictif.vsdx')));
+  const zip = `const te=new TextEncoder(),files=Object.entries(P).map(([n,t])=>[te.encode(n),te.encode(t)]),chunks=[],cd=[];let off=0;
+    const u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];
+    for(const[n,d]of files){const h=new Uint8Array([...u32(0x04034b50),...u16(20),0,0,0,0,0,0,0,0,0,0,0,0,...u32(d.length),...u32(d.length),...u16(n.length),0,0]);chunks.push(h,n,d);
+      cd.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),0,0,0,0,0,0,0,0,0,0,0,0,...u32(d.length),...u32(d.length),...u16(n.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off)]),n);off+=h.length+n.length+d.length}
+    const cdl=cd.reduce((a,c)=>a+c.length,0);chunks.push(...cd,new Uint8Array([...u32(0x06054b50),0,0,0,0,...u16(files.length),...u16(files.length),...u32(cdl),...u32(off),0,0]));
+    const buf=await new Blob(chunks).arrayBuffer();`;
+  for (const part of ['visio/pages/page1.xml', 'visio/masters/master4.xml']) {
+    const r = await fuzz(localPage, 'visio:' + part.split('/').pop(), [parts[part]],
+      `const P=${JSON.stringify(parts)};P[${JSON.stringify(part)}]=input;${zip}await importVisio(buf,'piege.vsdx');render()`);
+    await dump(localPage, 'visio');
+    check(r);
+  }
+});

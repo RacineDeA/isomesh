@@ -57,6 +57,7 @@ for (const [kind, file, title] of [
   ['json', 'demo-isomesh.json', /Démo Isomesh/],
   ['csv', 'inventaire-fictif.csv', /inventaire-fictif/],
   ['nmap', 'scan-nmap-fictif.xml', /Scan réseau/],
+  ['visio', 'schema-visio-fictif.vsdx', /schema-visio-fictif/],
 ]) {
   test(`import ${kind.toUpperCase()} depuis le bouton « Importer » de l'accueil`, async ({ openAs, srv }) => {
     const page = await openAs();
