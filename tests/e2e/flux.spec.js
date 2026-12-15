@@ -131,7 +131,7 @@ test('matrice des flux : export CSV de politique FortiGate, objets et services r
     ['LAN > WAN Web', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '80, 443'],
     ['LAN > WAN DNS NTP', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP/UDP', '53, 123'],
     ['Téléphonie sortante', 'allow', '10.0.2.30/32', 'Internet', 'TCP/UDP', '5070'],
-    ['Téléphonie entrante', 'allow', 'Internet', '10.0.2.30/32', 'TCP/UDP', '5070'],
+    ['Téléphonie entrante', 'allow', 'Internet', '10.0.2.30/32', 'UDP', '5070'],
     ['Supervision', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '9443'],
     ['DMZ > LAN base', 'allow', 'WEB-01', 'BDD-01', 'TCP', '3306'],
     ['VPN vers LAN', 'allow', '10.212.134.192/27', 'LAN (10.0.2.0/24)', 'TCP', '445, 3389'],
