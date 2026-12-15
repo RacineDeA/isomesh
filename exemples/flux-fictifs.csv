@@ -1,0 +1,9 @@
+Nom;Source;Destination;Protocole;Ports;Action;Pare-feu;Justification;Responsable;Revue;Actif
+Postes vers Internet;VLAN 10 — USERS;Internet;TCP;80, 443;Autoriser;FW-01;Navigation web;Équipe réseau;30/06/2027;Oui
+Résolution DNS;10.0.10.0/24;SRV-AD01;TCP/UDP;53;Autoriser;SW-CORE;Annuaire et DNS internes;Équipe réseau;;Oui
+Partages de fichiers;VLAN 10 — USERS;10.0.20.11;;tcp/445;Autoriser;SW-CORE;Lecteurs réseau;;;Oui
+Publication du site;any;SRV-WEB01;;HTTPS;Autoriser;FW-01;Site vitrine public;Communication;2027-03-01;Oui
+Supervision SNMP;10.0.99.0/24;VLAN 20 — SERVEURS;UDP;161;Autoriser;;Sondes de supervision;;;Oui
+Ancien accès Telnet;Internet;10.0.99.11;TCP;23;Interdire;FW-01;Retiré en 2025;;;Non
+DMZ vers bureautique;DMZ;VLAN 10 — USERS;any;;Interdire;FW-01;Cloisonnement DMZ;;;Oui
+Ligne avec zone inconnue;Comptabilité;VLAN 20 — SERVEURS;TCP;443;Autoriser;;;;;

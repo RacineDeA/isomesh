@@ -2779,7 +2779,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
   render(el){const st=this.st,l=this.list(),ck=this.checks(),nW=ck.filter(c=>c.sev!=='info').length,dis=S.ro;
     if(st.view==='edit')return this.form(el);
     const tabs=`<div class="fl-bar"><div class="tabs" style="margin:0">${[['matrix',FE('Matrice','Matrix')],['list',FE('Liste','List')+` (${l.length})`],['chk',FE('Contrôles','Checks')+(nW?` (${nW})`:'')]].map(([k,t])=>`<button class="tab${st.view===k?' on':''}" data-flv="${k}">${t}</button>`).join('')}</div><span style="flex:1"></span>
-      ${dis?'':`<button class="mini" data-fla="draft" title="${FE('Une ligne à compléter pour chaque paire de zones reliées sur le schéma sans flux','One line to complete for each pair of zones linked on the diagram without a flow')}">${FE('Brouillon depuis le schéma','Draft from the diagram')}</button><button class="mini" data-fla="add">+ ${FE('Ajouter un flux','Add a flow')}</button><button class="mini" data-fla="cfg" title="${FE('Reprend les règles d\'un pare-feu ou les ACL d\'un routeur depuis sa configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)','Imports a firewall\'s rules or a router\'s ACLs from its configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)')}">${FE('Importer des règles de pare-feu…','Import firewall rules…')}</button>`}<button class="mini" data-fla="csv">${FE('Exporter CSV','Export CSV')}</button></div>
+      ${dis?'':`<button class="mini" data-fla="draft" title="${FE('Une ligne à compléter pour chaque paire de zones reliées sur le schéma sans flux','One line to complete for each pair of zones linked on the diagram without a flow')}">${FE('Brouillon depuis le schéma','Draft from the diagram')}</button><button class="mini" data-fla="add">+ ${FE('Ajouter un flux','Add a flow')}</button><button class="mini" data-fla="csvin" title="${FE('Flux d\'un tableur ou d\'un export de pare-feu : colonnes Source, Destination, Service ou Ports, Action… (l\'export CSV de la matrice se réimporte tel quel)','Flows from a spreadsheet or a firewall export: Source, Destination, Service or Ports, Action… columns (the matrix CSV export can be imported back as is)')}">${FE('Importer un CSV…','Import a CSV…')}</button><button class="mini" data-fla="cfg" title="${FE('Reprend les règles d\'un pare-feu ou les ACL d\'un routeur depuis sa configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)','Imports a firewall\'s rules or a router\'s ACLs from its configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)')}">${FE('Importer des règles de pare-feu…','Import firewall rules…')}</button>`}<button class="mini" data-fla="csv">${FE('Exporter CSV','Export CSV')}</button></div>
       <p class="tips fl-ref">${FE('Construite d\'après le guide de cartographie du SI de l\'ANSSI (vue de l\'infrastructure logique) et le modèle de flux de Mercator. Règle de filtrage recommandée par l\'ANSSI : seuls les flux listés et justifiés sont autorisés, <b>tout le reste est interdit</b>.','Built from the ANSSI information system mapping guide (logical infrastructure view) and the Mercator flow model. Filtering rule recommended by ANSSI: only listed and justified flows are allowed, <b>everything else is denied</b>.')}</p>`;
     let h='';
     if(st.view==='matrix'){const zs=this.zones(),keys=[...zs.map(x=>x.z.id)],hasNet=l.some(f=>[this.zoneKey(f.src),this.zoneKey(f.dst)].includes('internet'))||allNodes().some(({n})=>this.isInternet(n));if(hasNet)keys.push('internet');
@@ -2827,6 +2827,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(d.flp){const[a,b]=d.flp.split('|');st.back='chk';st.edit={new:true,src:{t:a==='internet'?'internet':'zone',id:a},dst:{t:b==='internet'?'internet':'zone',id:b}};st.view='edit';return this.render(el)}
       if(d.fla==='csv')return this.csv();
       if(d.fla==='cfg')return CFGIMP.rulesPick(el);
+      if(d.fla==='csvin')return FLOWCSV.pick(el);
       if(d.fla==='draft')return this.draft(el);
       if(d.fle){st.edit={id:d.fle};st.back=st.view;st.view='edit';return this.render(el)}
       if(d.fld){uiConfirm(FE('Supprimer ce flux ?','Delete this flow?'),'',{danger:true,ok:FE('Supprimer','Delete')}).then(ok=>{if(!ok)return;this.save(this.list().filter(f=>f.id!==d.fld));this.render(el)})}}},
@@ -2935,7 +2936,9 @@ const TYPE_EN={'access point':'wifi','ap':'wifi','domain controller':'ad','dc':'
 function iconFromType(t){const s=norm(t).trim();if(!s)return null;if(TYPE_EN[s]&&ICON_MAP[TYPE_EN[s]])return TYPE_EN[s];const ex=ICONS.find(i=>i.id===s||norm(i.name)===s||norm(I18N.en(i.name))===s);if(ex)return ex.id;const part=ICONS.find(i=>(norm(i.name)+' '+norm(I18N.en(i.name))).split(/[\s/()]+/).some(w=>w.length>2&&(w===s||s.startsWith(w)||w.startsWith(s))));return part?part.id:null}
 function statusFrom(v){const s=norm(v).trim();if(!s)return'';if(STATUS[s])return s;const e=Object.entries(STATUS).find(([k,x])=>[x.name,I18N.en(x.name)].some(nm=>norm(nm).startsWith(s)||s.startsWith(norm(nm).split(' ')[0])));return e?e[0]:''}
 function freeSpot(p){const ns=p.items.filter(i=>i.kind!=='conn'&&i.kind!=='comment');if(!ns.length)return{x:0,y:0};return{x:Math.max(...ns.map(i=>i.x+(i.w||1)-1))+3,y:Math.min(...ns.map(i=>i.y))}}
-function importCSV(text,name,forceDiff){const rows=parseCSV(text);if(rows.length<2)return toast('⚠️ CSV vide ou illisible');const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
+function importCSV(text,name,forceDiff){const rows=parseCSV(text);if(rows.length<2)return toast('⚠️ CSV vide ou illisible');
+  /* un tableau de flux (Source, Destination…) va dans la matrice des flux du schéma ouvert, pas dans l'inventaire */
+  if(!forceDiff&&FLOWCSV.isFlows(rows[0])){if(NET.on&&(HOME.isOpen()||!NET.diag))return toast(FE('Ce CSV contient des flux : ouvrez d\'abord le schéma concerné, puis importez-le depuis la matrice des flux','This CSV holds flows: open the diagram first, then import it from the flow matrix'),8000);if(S.ro)return toast('🔒 Lecture seule');return FLOWCSV.apply(rows,name)}const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
   // schéma neuf (depuis l'accueil) ou page vide : on génère le plan complet, zones et liaisons comprises ; page déjà remplie : comparaison avant d'appliquer
   const fresh=(NET.on&&(HOME.isOpen()||!NET.diag))||(!forceDiff&&!page().items.some(i=>i.kind==='node'));{const hosts=[];
     for(const r of rows.slice(1)){const rec={};head.forEach((h,i)=>{rec[h]=(r[i]||'').trim()});if(!rec.label&&!rec['info.hostname']&&!rec['info.ip'])continue;
@@ -4147,6 +4150,11 @@ const CFGIMP={
     const pub=g=>!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(g),sw=d.kind==='switch';
     for(const i of d.ifs){if(i.down)continue;const inNet=g=>i.addrs.some(a=>{const c=parseCidr(this.net(a.ip,a.len));return c&&inCidr(ip2n(g),c)});
       if((i.wan||(i.dhcp&&!sw)||(i.defrt&&!sw)||(i.zone&&/^(outside|wan|internet|untrust)/i.test(i.zone))||gwExt.filter(g=>pub(g)&&!sw).some(inNet))&&!d.gw.some(g=>ownerIp.has(g)&&ownerIp.get(g).d!==d&&inNet(g)))d.wanIf.add(i.name)}}},
+  svcGroups(svc){const tcp=new Set(),udp=new Set();let ip=false,icmp=false;const unres=[];
+      for(const s of svc){if(!s)continue;if(s.unres){unres.push(s.unres);continue}if(s.p==='IP')ip=true;else if(s.p==='ICMP')icmp=true;else for(const p of s.ports.length?s.ports:['*']){if(/TCP/.test(s.p))tcp.add(p);if(/UDP/.test(s.p))udp.add(p)}}
+      if(ip||(!tcp.size&&!udp.size&&!icmp))return{g:[{proto:'IP',ports:''}],unres};const fmt=s=>s.has('*')?'':[...s].sort((a,b)=>parseInt(a)-parseInt(b)).join(', ');const g=[];
+      if(tcp.size&&udp.size&&fmt(tcp)===fmt(udp))g.push({proto:'TCP/UDP',ports:fmt(tcp)});else{if(tcp.size)g.push({proto:'TCP',ports:fmt(tcp)});if(udp.size)g.push({proto:'UDP',ports:fmt(udp)})}
+      if(icmp)g.push({proto:'ICMP',ports:''});return{g,unres}},
   /* règles → flux ; ctx : zones [{id,cidr}], nodeOf(ip) → id d'équipement, via(d) → id du pare-feu sur le schéma */
   flowsFor(devs,ctx,existing=[]){const flows=[],zs=ctx.zones.filter(z=>parseCidr(z.cidr)),zoneOfCidr=new Map(zs.map(z=>[this.net(z.cidr.split('/')[0],+z.cidr.split('/')[1]),z]));
     const zoneHas=ip=>zs.filter(z=>inCidr(ip,parseCidr(z.cidr))).sort((a,b)=>parseCidr(b.cidr).bits-parseCidr(a.cidr).bits)[0];
@@ -4162,11 +4170,7 @@ const CFGIMP={
         if(!zoneHas(c.net)&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(spec.cidr))return[{t:'internet'}];
         return[{t:'net',v:spec.cidr}]}
       return[{t:'any'}]};
-    const svcGroups=svc=>{const tcp=new Set(),udp=new Set();let ip=false,icmp=false;const unres=[];
-      for(const s of svc){if(!s)continue;if(s.unres){unres.push(s.unres);continue}if(s.p==='IP')ip=true;else if(s.p==='ICMP')icmp=true;else for(const p of s.ports.length?s.ports:['*']){if(/TCP/.test(s.p))tcp.add(p);if(/UDP/.test(s.p))udp.add(p)}}
-      if(ip||(!tcp.size&&!udp.size&&!icmp))return{g:[{proto:'IP',ports:''}],unres};const fmt=s=>s.has('*')?'':[...s].sort((a,b)=>parseInt(a)-parseInt(b)).join(', ');const g=[];
-      if(tcp.size&&udp.size&&fmt(tcp)===fmt(udp))g.push({proto:'TCP/UDP',ports:fmt(tcp)});else{if(tcp.size)g.push({proto:'TCP',ports:fmt(tcp)});if(udp.size)g.push({proto:'UDP',ports:fmt(udp)})}
-      if(icmp)g.push({proto:'ICMP',ports:''});return{g,unres}};
+    const svcGroups=x=>this.svcGroups(x);
     const ekey=e=>e.t+':'+(e.id||e.v||''),fkey=(s,t,proto,ports,act)=>[ekey(s),ekey(t),proto,ports,act].join('|');
     const fk=new Set(existing.map(f=>f.src&&f.dst?fkey(f.src,f.dst,f.proto,f.ports||'',f.act==='deny'?'deny':'allow'):'')),rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10);let cut=0,dup=0;
     const uniq=l=>{const m=new Map();for(const e of l)m.set(ekey(e),e);return[...m.values()]};
@@ -4317,6 +4321,91 @@ const CFGIMP={
         f.onchange=()=>{const fs=[...f.files];if(fs.length){closeModals();this.readFiles(fs)}};f.click();return}
       if(e.target.closest('[data-cfggo]')){const t=$('#cfgText').value;if(!t.trim())return toast(FE('Collez une configuration ou choisissez des fichiers','Paste a configuration or choose files'));if(this.run([{name:'',text:t}]))closeModals()}}},
   readFiles(fs){Promise.all(fs.slice(0,200).map(f=>this.readOne(f))).then(l=>this.run(l))}};
+/* ---------- import de règles de flux en CSV dans la matrice des flux ----------
+   Format de l'export CSV d'Isomesh (colonnes des flux logiques de Mercator) et colonnes courantes des exports de pare-feu ou des tableurs
+   (Source, Destination, Service, Ports, Action…), en français ou en anglais. Sources et destinations sont rattachées aux zones (nom ou réseau)
+   et aux équipements (nom ou adresse IP) du schéma ; une adresse inconnue reste un réseau, « any » devient Tout, une adresse publique Internet. */
+const FLOWCSV={
+  COLS:{name:['name','nom','libelle','regle','rule','policy','politique','nom du flux','flux','flow','policy name','rule name'],
+    szone:['source zone','zone source','src zone','srczone','from zone','source interface','srcintf','interface source','from'],
+    srng:['source ip range','source','src','source ip','ip source','adresse source','srcaddr','source address','sources','source addr','src ip'],
+    dzone:['dest zone','destination zone','zone destination','dst zone','dstzone','to zone','destination interface','dstintf','interface destination','to'],
+    drng:['dest ip range','destination ip range','destination','dst','dest','destination ip','ip destination','adresse destination','dstaddr','destination address','destinations','dest ip','dst ip'],
+    proto:['protocol','protocole','proto','ip protocol'],
+    ports:['dest port','destination port','port','ports','port destination','ports de destination','dport','dst port','service','services','application','applications'],
+    act:['action','decision','autorisation','type'],
+    bidir:['bidirectional','bidirectionnel','both ways','deux sens'],
+    enc:['crypted','encrypted','chiffre','chiffrement','flux chiffre'],
+    via:['router','pare-feu','firewall','via','filtre par','filtered by','equipement','device','passerelle'],
+    why:['description','justification','commentaire','comment','comments','besoin','besoin metier','remarque','notes'],
+    owner:['owner','responsable','proprietaire','demandeur'],
+    review:['review date','revue','prochaine revue','next review','review','date de revue'],
+    on:['active','actif','status','statut','etat','enabled','en service','enable']},
+  key(h){return norm(h).replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim()},
+  map(head){const out={};head.forEach((h,i)=>{const k=this.key(h);for(const[f,l]of Object.entries(this.COLS))if(out[f]===undefined&&l.some(x=>this.key(x)===k)){out[f]=i;break}});return out},
+  /* un tableau de flux a au moins une source et une destination */
+  isFlows(head){const m=this.map(head||[]);return(m.srng!==undefined||m.szone!==undefined)&&(m.drng!==undefined||m.dzone!==undefined)},
+  /* extrémités d'une cellule zone + cellule adresses → [{t:…}] ; err : texte d'erreur si rien de connu */
+  ends(zt,rt,ctx){zt=String(zt||'').trim();rt=String(rt||'').trim();const out=[],anyW=/^(any|all|tout|tous|\*|0\.0\.0\.0\/0|0\.0\.0\.0|any4|n\/a)$/i;
+    const zoneBy=s=>{const k=norm(s.replace(/\s*\([\d.\/]+\)\s*$/,'')).trim();return ctx.zones.find(z=>norm(z.label||'').trim()===k)||ctx.zones.find(z=>k&&norm(z.label||'').includes(k)&&k.length>=3)||null};
+    const nodeBy=s=>{const k=norm(s).trim();return ctx.nodes.find(n=>norm(n.label||'').trim()===k||norm((n.info||{}).hostname||'').trim()===k)||null};
+    const tok=s=>s.split(/[\s,;|]+|\n/).map(x=>x.trim()).filter(Boolean);
+    const one=(t,isZone)=>{if(/^internet$|^wan$|^untrust$|^outside$/i.test(t))return{t:'internet'};if(anyW.test(t))return{t:'any'};
+      const ip=t.match(/^(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?$/),rg=t.match(/^(\d{1,3}(?:\.\d{1,3}){3})-(\d{1,3}(?:\.\d{1,3}){3})$/);
+      if(ip||rg){const cidr=ip?CFGIMP.net(ip[1],ip[2]?+ip[2]:32):rg[1]+'/32';if(!cidr||!parseCidr(cidr))return null;const c=parseCidr(cidr);
+        const z=ctx.zones.find(z=>{const zc=parseCidr(z.cidr);return zc&&zc.net===c.net&&zc.bits===c.bits});if(z)return{t:'zone',id:z.id};
+        if(c.bits===32){const n=ctx.nodes.find(n=>ipsOf(n).includes(n2ip(c.net)));if(n)return{t:'node',id:n.id}}
+        const inside=ctx.zones.some(z=>{const zc=parseCidr(z.cidr);return zc&&inCidr(c.net,zc)});
+        if(!inside&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(cidr))return{t:'internet'};return{t:'net',v:cidr}}
+      const n=!isZone&&nodeBy(t);if(n)return{t:'node',id:n.id};const z=zoneBy(t);if(z)return{t:'zone',id:z.id};const n2=nodeBy(t);if(n2)return{t:'node',id:n2.id};return null};
+    const bad=[];
+    /* adresses précises d'abord ; sinon la zone */
+    /* une cellule peut contenir un nom avec des espaces (« VLAN 10 — USERS ») : essai entier, puis par éléments séparés par , ; | ou retour à la ligne, puis par mots */
+    const cellEnds=(c,isZone)=>{const e=one(c,isZone);if(e){out.push(e);return}for(const part of c.split(/[,;|\n]+/).map(x=>x.trim()).filter(Boolean)){const f=one(part,isZone);if(f){out.push(f);continue}
+      for(const w of tok(part)){if(anyW.test(w))continue;const g=one(w,isZone);if(g)out.push(g);else bad.push(part.length<=40?part:w)}}};
+    if(rt&&!tok(rt).every(x=>anyW.test(x)))cellEnds(rt,false);
+    else if(zt)cellEnds(zt,true);
+    else if(rt)out.push({t:'any'});
+    if(!out.length&&!bad.length)out.push({t:'any'});
+    return{list:out,bad}},
+  /* protocole et ports : « TCP » + « 443, 8443 », « tcp/443 », « 443/udp », « HTTPS », « DNS », « any » */
+  svc(pt,st){const l=[];pt=String(pt||'').trim().toUpperCase();const toks=String(st||'').split(/[\s,;|]+/).map(x=>x.trim()).filter(Boolean);
+    const P=/^(TCP|UDP|ICMP|IP|ANY|TCP\/UDP|TCP-UDP|ALL)$/.test(pt)?pt.replace('TCP-UDP','TCP/UDP').replace(/^(ANY|ALL)$/,'IP'):'';
+    if(!toks.length)return[{p:P||'IP',ports:P==='TCP'||P==='UDP'||P==='TCP/UDP'?['*']:[]}];
+    for(const t of toks){let m;
+      if((m=t.match(/^(tcp|udp|tcp-udp)[\/:_-](\d{1,5}(?:-\d{1,5})?)$/i)))l.push({p:m[1].toUpperCase().replace('TCP-UDP','TCP/UDP'),ports:[m[2]]});
+      else if((m=t.match(/^(\d{1,5}(?:-\d{1,5})?)[\/:](tcp|udp)$/i)))l.push({p:m[2].toUpperCase(),ports:[m[1]]});
+      else if((m=t.match(/^(\d{1,5})(?:[-:](\d{1,5}))?$/)))l.push({p:P&&P!=='IP'?P:'TCP',ports:[m[2]?m[1]+'-'+m[2]:m[1]]});
+      else if(/^(any|all|\*|tous|tout)$/i.test(t))l.push({p:P||'IP',ports:P&&P!=='IP'&&P!=='ICMP'?['*']:[]});
+      else{const s=CFGIMP.svcName(t);l.push(s||{unres:t})}}
+    return l},
+  date(s){s=String(s||'').trim();let m;if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})/)))return m[0].slice(0,10);if((m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/)))return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return''},
+  /* lignes du CSV → flux ; renvoie {flows, skipped:[texte]} */
+  build(rows){const m=this.map(rows[0]),cp=page(),zones=FLOWS.zones().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(({z})=>z),nodes=allNodes().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(x=>x.n),ctx={zones,nodes},existing=FLOWS.list();
+    const ekey=e=>e.t+':'+(e.id||e.v||''),fk=new Set(existing.map(f=>f.src&&f.dst?[ekey(f.src),ekey(f.dst),f.proto,f.ports||'',f.act==='deny'?'deny':'allow'].join('|'):''));
+    const flows=[],skipped=[];let dup=0;const rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10),cell=(r,k)=>m[k]===undefined?'':String(r[m[k]]??'').trim();
+    for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r.some(c=>String(c||'').trim()))continue;if(flows.length>=1000){skipped.push(FE('au-delà de 1000 flux','beyond 1000 flows'));break}
+      const anyC=x=>/^(\*|any|tout|tous|all|0\.0\.0\.0\/0|)$/.test(norm(x));if(anyC(cell(r,'szone'))&&anyC(cell(r,'srng'))&&anyC(cell(r,'dzone'))&&anyC(cell(r,'drng'))&&/deny|drop|block|reject|refus|interd|bloqu/.test(norm(cell(r,'act'))))continue;
+      const S1=this.ends(cell(r,'szone'),cell(r,'srng'),ctx),D1=this.ends(cell(r,'dzone'),cell(r,'drng'),ctx);
+      if(!S1.list.length||!D1.list.length){skipped.push(FE('ligne ','line ')+(i+1)+FE(' : inconnu(e) ',': unknown ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));continue}
+      if(S1.bad.length||D1.bad.length)skipped.push(FE('ligne ','line ')+(i+1)+FE(' : ignoré ',': ignored ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));
+      const{g,unres}=CFGIMP.svcGroups(this.svc(cell(r,'proto'),cell(r,'ports')));
+      const at=norm(cell(r,'act')),act=/deny|drop|block|reject|refus|interd|bloqu|non/.test(at)?'deny':'allow',ot=norm(cell(r,'on')),on=!(m.on!==undefined&&/^(0|no|non|false|faux|disable|desactiv|inactive|off|hors)/.test(ot));
+      const vt=cell(r,'via'),vn=vt&&nodes.find(n=>norm(n.label||'')===norm(vt)||norm((n.info||{}).hostname||'')===norm(vt));
+      const et=norm(cell(r,'enc')),enc=/^(1|oui|yes|true|vrai|o|y)$/.test(et)?'oui':/^(0|non|no|false|faux|n)$/.test(et)?'non':'';
+      const base={name:cell(r,'name').slice(0,80),bidir:/^(1|oui|yes|true|vrai|both|deux)/.test(norm(cell(r,'bidir'))),enc,via:vn?vn.id:'',
+        why:[cell(r,'why'),unres.length?FE('Services non reconnus : ','Unrecognised services: ')+unres.join(', '):''].filter(Boolean).join(' — ').slice(0,500),owner:cell(r,'owner').slice(0,80),review:this.date(cell(r,'review'))||rv,on,act};
+      for(const s of S1.list)for(const t of D1.list)for(const p of g){const k=[ekey(s),ekey(t),p.proto,p.ports,act].join('|');if(fk.has(k)){dup++;continue}fk.add(k);
+        const f={id:uid(),...base,src:s,dst:t,proto:p.proto,ports:p.ports};if(!f.name)f.name=FLOWS.eName(s)+' → '+FLOWS.eName(t);flows.push(f)}}
+    return{flows,skipped,dup}},
+  pick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.accept='.csv,.txt,.tsv';
+    f.onchange=()=>{const x=f.files[0];if(x)CFGIMP.readOne(x).then(r=>this.apply(parseCSV(r.text),x.name,el))};f.click()},
+  apply(rows,name,el){if(!rows||rows.length<2)return toast(FE('⚠️ CSV vide ou illisible','⚠️ Empty or unreadable CSV'));
+    if(!this.isFlows(rows[0]))return toast(FE('⚠️ Colonnes « Source » et « Destination » introuvables dans ce CSV (en-têtes reconnus : celles de l\'export CSV de la matrice, ou Source, Destination, Service, Ports, Action…)','⚠️ No « Source » and « Destination » columns in this CSV (recognised headers: those of the matrix CSV export, or Source, Destination, Service, Ports, Action…)'),9000);
+    const r=this.build(rows);
+    if(!r.flows.length)return toast((r.dup?FE('Ces flux sont déjà dans la matrice','These flows are already in the matrix'):FE('⚠️ Aucun flux importé','⚠️ No flow imported'))+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · '):''),9000);
+    FLOWS.save([...FLOWS.list(),...r.flows]);FLOWS.st.view='list';FLOWS.st.cell=null;if(el)FLOWS.render(el);else openInventory('flux');
+    toast(FE(`${r.flows.length} flux importé(s) depuis ${name||'le CSV'}`,`${r.flows.length} flow(s) imported from ${name||'the CSV'}`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):'')+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · ')+(r.skipped.length>3?' …':''):''),10000)}};
 /* ---------- import : routage des fichiers ---------- */
 CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['json','Fichier Isomesh','Un schéma enregistré (.json).','files'],
