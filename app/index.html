@@ -3242,11 +3242,15 @@ const DEVOUT={
       pg.items.push(mkConn({id:sn.id},{id:n.id},o));l++};
     /* disposition en étages : voisins réseau sur une rangée derrière l'équipement, machines sur une rangée devant, 5 cases d'écart */
     const ipZone=x=>{const ip=ip2n(x.x.ip);return ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((u,v)=>u.w*u.h-v.w*v.h)[0]};
-    const lane=(n,dy)=>{const out=[];for(let i=0,k=0;out.length<n&&i<400;i++){const q={x:sn.x+(k-Math.floor((n-1)/2))*5,y:sn.y+dy};k++;if(!occ(q.x,q.y,4)){out.push(q);rsv.push(q)}else if(i>200)dy+=dy<0?-5:5}return out};
+    /* grille compacte (au plus 8 colonnes, 4 cases d'écart), rangées de plus en plus loin de l'équipement : plus de longue file de machines */
+    const lane=(n,dy)=>{const out=[];if(!n)return out;const cols=Math.max(1,Math.min(n,8,Math.ceil(Math.sqrt(n*2)))),sg=dy<0?-1:1;
+      for(let k=0;out.length<n&&k<n*6+64;k++){const c=k%cols,r=Math.floor(k/cols),q={x:Math.round(sn.x+(c-(cols-1)/2)*4),y:sn.y+dy+sg*r*4};if(!occ(q.x,q.y,3)){out.push(q);rsv.push(q)}}return out};
     const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!ipZone(x)).length,6);
     const near=up=>(up?upQ:dnQ).shift()||freeSpot(pg);
     const inZ=z=>{let q;const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y;rsv.push(q);return q};
     const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
+    const pk=x=>{const p=String((x.acc&&x.acc.port)||x.port||'');const d=p.match(/\d+/g)||[];return d.map(v=>v.padStart(5,'0')).join('.')};
+    {const hs=x=>x.t==='add'&&x.k!=='neigh';rows=[...rows.filter(x=>!hs(x)),...rows.filter(hs).sort((u,v)=>pk(u).localeCompare(pk(v)))]}
     for(const x of rows){
       if(x.t==='mod'){setF(x.n,x.f);m++;continue}
       if(x.t==='link'){setF(x.n,x.f);link(x.n,x.k==='neigh'?x.x.lport:x.port,x.k==='neigh'?x.x.rport:'',x.k==='neigh'?x.port:x.port);continue}

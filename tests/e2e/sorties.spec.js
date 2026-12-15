@@ -281,3 +281,18 @@ test('sorties d\'autres constructeurs : D-Link (DGS-1520, show fdb, show arp, LL
   expect((await P(F.huawei)).mac).toEqual([['10', '005056aa0020', 'GE0/0/1']]);
   expect((await P(F.junos)).mac).toEqual([['', '005056aa0020', 'ge-0/0/1.0']]);
 });
+
+test('sorties : 24 machines d\'une table MAC rangées en grille compacte, pas sur une longue file', async ({ localPage: page }) => {
+  let t = 'SW-ATELIER#show mac-address-table\n\nVLAN     MAC Address         Type      Ports\n-------  ------------------  --------  ------------------------\n';
+  for (let i = 1; i <= 24; i++) t += `50       00-50-56-AA-01-${String(i).padStart(2, '0')}   Dynamic   eth1/0/${i}\n`;
+  const box = await page.evaluate(x => {
+    S.doc.pages[S.cur].items = [mkNode('switch', 0, 0, { label: 'SW-ATELIER', info: { hostname: 'SW-ATELIER', ports: 28 } })]; commit();
+    const r = DEVOUT.parse(x), src = DEVOUT.source(r, ''); DEVOUT.apply(DEVOUT.diff(r, src).filter(y => y.t !== 'same'), src, r);
+    const n = page().items.filter(i => i.kind === 'node' && i.icon !== 'switch'), xs = n.map(i => i.x), ys = n.map(i => i.y);
+    return { n: n.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), free: n.every((a, i) => n.every((b, j) => i === j || Math.abs(a.x - b.x) >= 3 || Math.abs(a.y - b.y) >= 3)) };
+  }, t);
+  expect(box.n).toBe(24);
+  expect(box.w).toBeLessThanOrEqual(28); // 8 colonnes au plus (une file aurait fait 115 cases)
+  expect(box.h).toBeGreaterThan(0);
+  expect(box.free).toBe(true);
+});
