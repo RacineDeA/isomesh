@@ -125,7 +125,7 @@ test('matrice des flux : export CSV de politique FortiGate, objets et services r
   await fc.setFiles([require('path').join(__dirname, '../../exemples/fortigate-politique-fictive.csv')]);
   await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
   expect(await page.evaluate(() => $('#toast').textContent)).toContain('9 flux importé(s)');
-  expect(await page.evaluate(() => $('#toast').textContent)).toContain('comptées comme « Tout » : « INVITES »');
+  expect(await page.evaluate(() => $('#toast').textContent)).toContain('zones créées pour les interfaces sans zone : « INVITES »');
   const got = await page.evaluate(() => S.doc.flows.map(f => [f.name, f.act, FLOWS.eName(f.src), FLOWS.eName(f.dst), f.proto, f.ports]));
   expect(got).toEqual([
     ['LAN > WAN Web', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '80, 443'],
@@ -135,6 +135,8 @@ test('matrice des flux : export CSV de politique FortiGate, objets et services r
     ['Supervision', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '9443'],
     ['DMZ > LAN base', 'allow', 'WEB-01', 'BDD-01', 'TCP', '3306'],
     ['VPN vers LAN', 'allow', '10.212.134.192/27', 'LAN (10.0.2.0/24)', 'TCP', '445, 3389'],
-    ['Invités > WAN', 'allow', 'Tout', 'Internet', 'IP', ''],
+    ['Invités > WAN', 'allow', 'INVITES', 'Internet', 'IP', ''],
     ['Politique par défaut', 'deny', 'LAN (10.0.2.0/24)', 'Internet', 'IP', '']]);
+  // la zone de l'interface est sur le schéma, en pointillés ; « lan » ne se rattache pas à une zone « VLAN … » par erreur
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'zone').map(z => [z.label, !!z.dashed]))).toEqual([['INVITES', true], ['DMZ', false], ['LAN', false]]);
 });

@@ -4459,7 +4459,8 @@ const FLOWCSV={
   headAt(rows){for(let i=0;i<Math.min(rows.length-1,15);i++)if(this.isFlows(rows[i]))return i;return-1},
   /* extrémités d'une cellule zone + cellule adresses → [{t:…}] ; err : texte d'erreur si rien de connu */
   ends(zt,rt,ctx){zt=String(zt||'').trim();rt=String(rt||'').trim();const out=[],anyW=/^(any|all|tout|tous|\*|0\.0\.0\.0\/0|0\.0\.0\.0|any4|n\/a)$/i;
-    const zoneBy=s=>{const k=norm(s.replace(/\s*\([\d.\/]+\)\s*$/,'')).trim();return ctx.zones.find(z=>norm(z.label||'').trim()===k)||ctx.zones.find(z=>k&&norm(z.label||'').includes(k)&&k.length>=3)||null};
+    /* « WIFI ELEVES » trouve « VLAN 175 — WIFI-ELEVES » (mots entiers : « lan » ne trouve pas « VLAN 1 ») */
+    const zn=x=>norm(x).replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim(),zoneBy=s=>{const k=zn(s.replace(/\s*\([\d.\/]+\)\s*$/,''));if(!k)return null;const w=` ${k} `;return ctx.zones.find(z=>zn(z.label||'')===k)||(k.length>=3&&ctx.zones.find(z=>!z.made&&(' '+zn(z.label||'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ')+' ').includes(w)))||null};
     const nodeBy=s=>{const k=norm(s).trim();return ctx.nodes.find(n=>norm(n.label||'').trim()===k||norm((n.info||{}).hostname||'').trim()===k)||null};
     const tok=s=>s.split(/[\s,;|]+|\n/).map(x=>x.trim()).filter(Boolean);
     const one=(t,isZone)=>{if(/^(internet|wan\d*|untrust|outside|externe?|external|virtual-wan-link|sd-?wan)$/i.test(t))return{t:'internet'};if(anyW.test(t))return{t:'any'};
@@ -4475,7 +4476,8 @@ const FLOWCSV={
     /* une cellule peut contenir un nom avec des espaces (« VLAN 10 — USERS ») : essai entier, puis par éléments séparés par , ; | ou retour à la ligne, puis par mots */
     /* export FortiGate : les noms d'objets (adresses, groupes, IP virtuelles) sont résolus avec les sections « Address »… du même fichier ; un groupe d'utilisateurs n'est pas une adresse */
     const D=ctx.dict,dict=(c,isZone)=>{if(!D)return null;const r=D.res(c)||(isZone?D.res(c+' address'):null);if(r)return r.map(x=>one(x,false)).filter(Boolean);
-      if(isZone){if(ctx.loose)ctx.loose.add(c);return[{t:'any'}]}return null};
+      /* interface du pare-feu sans zone sur le schéma : une zone à son nom est créée à l'import (comptée « Tout », elle remplirait toute la matrice) */
+      if(isZone&&ctx.loose){const key=zn(c);let z=ctx.loose.get(key);if(!z){z={id:uid(),label:c.slice(0,60)};ctx.loose.set(key,z);ctx.zones.push({id:z.id,label:z.label,cidr:'',made:true})}return[{t:'zone',id:z.id}]}return null};
     const oneD=(c,isZone)=>{const e=one(c,isZone);if(e)return[e];return dict(c,isZone)};
     const cellEnds=(c,isZone)=>{const e=oneD(c,isZone);if(e){out.push(...e);return}for(const part of c.split(/[,;|\n]+/).map(x=>x.trim()).filter(Boolean)){const f=oneD(part,isZone);if(f){out.push(...f);continue}
       for(const w of tok(part)){if(anyW.test(w))continue;const g=one(w,isZone);if(g)out.push(g);else bad.push(part.length<=40?part:w)}}};
@@ -4497,7 +4499,7 @@ const FLOWCSV={
     return l},
   date(s){s=String(s||'').trim();let m;if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})/)))return m[0].slice(0,10);if((m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/)))return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return''},
   /* lignes du CSV → flux ; renvoie {flows, skipped:[texte]} */
-  build(rows,off=0){const cut=this.sections(rows),D=cut<0?null:this.forti(rows.slice(cut));if(cut>=0)rows=rows.slice(0,cut);const m=this.map(rows[0]),cp=page(),zones=FLOWS.zones().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(({z})=>z),nodes=allNodes().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(x=>x.n),ctx={zones,nodes,dict:D,loose:new Set()},existing=FLOWS.list();
+  build(rows,off=0){const cut=this.sections(rows),D=cut<0?null:this.forti(rows.slice(cut));if(cut>=0)rows=rows.slice(0,cut);const m=this.map(rows[0]),cp=page(),zones=FLOWS.zones().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(({z})=>z),nodes=allNodes().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(x=>x.n),ctx={zones,nodes,dict:D,loose:new Map()},existing=FLOWS.list();
     const ekey=e=>e.t+':'+(e.id||e.v||''),fk=new Set(existing.map(f=>f.src&&f.dst?[ekey(f.src),ekey(f.dst),f.proto,f.ports||'',f.act==='deny'?'deny':'allow'].join('|'):''));
     const flows=[],skipped=[];let dup=0;const rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10),cell=(r,k)=>m[k]===undefined?'':String(r[m[k]]??'').trim();
     for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r.some(c=>String(c||'').trim()))continue;if(flows.length>=1000){skipped.push(FE('au-delà de 1000 flux','beyond 1000 flows'));break}
@@ -4515,8 +4517,8 @@ const FLOWCSV={
         why:[cell(r,'why'),unres.length?FE('Services non reconnus : ','Unrecognised services: ')+unres.join(', '):''].filter(Boolean).join(' — ').slice(0,500),owner:cell(r,'owner').slice(0,80),review:this.date(cell(r,'review'))||rv,on,act};
       for(const s of S1.list)for(const t of D1.list)for(const p of g){const k=[ekey(s),ekey(t),p.proto,p.ports,act].join('|');if(fk.has(k)){dup++;continue}fk.add(k);
         const f={id:uid(),...base,src:s,dst:t,proto:p.proto,ports:p.ports};if(!f.name)f.name=FLOWS.eName(s)+' → '+FLOWS.eName(t);flows.push(f)}}
-    if(ctx.loose.size)skipped.push(FE('interfaces sans zone sur le schéma, comptées comme « Tout » : ','interfaces with no zone on the diagram, counted as « Any »: ')+[...ctx.loose].slice(0,6).map(x=>'« '+x.slice(0,30)+' »').join(', '));
-    return{flows,skipped,dup}},
+    const used=new Set(flows.flatMap(f=>[f.src.id,f.dst.id])),newZones=[...ctx.loose.values()].filter(z=>used.has(z.id));
+    return{flows,skipped,dup,newZones}},
   /* plus petit réseau qui contient une plage a-b (192.168.1.1-192.168.1.254 → 192.168.1.0/24) */
   span(a,b){const x=ip2n(a),y=ip2n(b);if(x==null||y==null)return a+'/32';let n=32;while(n>0&&(x>>>(32-n))!==(y>>>(32-n)))n--;return CFGIMP.net(a,n)},
   /* export CSV de politique FortiGate : après le tableau des règles viennent des sections « Address », « Service », « Virtual IP », « User Groups »…
@@ -4553,6 +4555,9 @@ const FLOWCSV={
     if(h)rows=rows.slice(h);
     const r=this.build(rows,h);
     if(!r.flows.length)return toast((r.dup?FE('Ces flux sont déjà dans la matrice','These flows are already in the matrix'):FE('⚠️ Aucun flux importé','⚠️ No flow imported'))+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · '):''),9000);
+    if(r.newZones&&r.newZones.length){const pg=page();let mx=0,my=1e9;for(const it of pg.items)if(it.kind==='zone'||it.kind==='node'){mx=Math.max(mx,it.x+(it.w||2));my=Math.min(my,it.y)}if(my===1e9)my=0;
+      r.newZones.forEach((z,i)=>pg.items.unshift(mkZone(mx+3,my+i*6,5,4,{id:z.id,label:z.label,dashed:true,color:'#94a3b8',desc:FE(`Zone créée à l'import des règles de pare-feu : interface « ${z.label} », réseau inconnu. Renommez-la, donnez-lui son réseau ou déplacez-y les équipements.`,`Zone created when importing firewall rules: interface « ${z.label} », unknown network. Rename it, give it its network or move devices into it.`)})));
+      r.skipped.unshift(FE('zones créées pour les interfaces sans zone : ','zones created for interfaces with no zone: ')+r.newZones.slice(0,6).map(z=>'« '+z.label.slice(0,30)+' »').join(', '))}
     FLOWS.save([...FLOWS.list(),...r.flows]);FLOWS.st.view='list';FLOWS.st.cell=null;if(el)FLOWS.render(el);else openInventory('flux');
     toast(FE(`${r.flows.length} flux importé(s) depuis ${name||'le CSV'}`,`${r.flows.length} flow(s) imported from ${name||'the CSV'}`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):'')+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · ')+(r.skipped.length>3?' …':''):''),10000)}};
 /* ---------- import : routage des fichiers ---------- */
