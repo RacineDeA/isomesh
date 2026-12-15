@@ -3124,7 +3124,7 @@ const DEVOUT={
     if(/\sS\s|\sB\s|switch|bridge/i.test(c)||/WS-C|catalyst|nexus|switch/i.test(p))return/\sR\s|router/i.test(c)?'switch':'switch';
     if(/\sR\s|router|ISR|ASR/i.test(c+p))return'router';
     return'server'},
-  parse(text){const t=String(text||'').replace(/\r/g,'').replace(/\t/g,'    '),out={host:'',neigh:[],arp:[],mac:[],fmt:[]},seen=new Set(),add=f=>{if(!out.fmt.includes(f))out.fmt.push(f)};
+  parse(text){const t=String(text||'').replace(/\r/g,'').replace(/\t/g,'    ').replace(this.MK,''),out={host:'',neigh:[],arp:[],mac:[],fmt:[],self:[]},seen=new Set(),add=f=>{if(!out.fmt.includes(f))out.fmt.push(f)};
     const pm=t.match(/^([A-Za-z0-9][\w.-]{0,62})(?::[\w-]+)?[#>]\s*(?:sh|sho|show|dis|display)\b/m);if(pm)out.host=pm[1];
     const pushN=n=>{n.name=String(n.name||'').replace(/\(.*\)$/,'').trim();if(!n.name&&!n.ip)return;n.lport=this.ifs(n.lport);n.rport=this.ifs(n.rport);
       const k=(n.name||n.ip)+'|'+n.lport;if(seen.has(k))return;seen.add(k);out.neigh.push(n)};
@@ -3155,7 +3155,7 @@ const DEVOUT={
     /* ARP : Cisco (show ip arp), Linux (ip neigh), Unix et macOS (arp -a), Windows (arp -a) */
     const arp=(ip,mac,ifc)=>{const h=this.mac(mac);if(!h||/^(ffffffffffff|01005e|3333)/.test(h)||/^0+$/.test(h))return;if(!out.arp.some(a=>a.ip===ip)){out.arp.push({ip,mac:h,ifc:ifc||''});add('ARP')}};
     /* Cisco : un âge « - » désigne une adresse de l'équipement lui-même, pas une machine voisine */
-    for(const m of t.matchAll(/^Internet\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+\S+\s*(\S*)/gim))if(m[2]!=='-')arp(m[1],m[3],m[4]);
+    for(const m of t.matchAll(/^Internet\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+\S+\s*(\S*)/gim))if(m[2]!=='-')arp(m[1],m[3],m[4]);else out.self.push(m[1]);
     for(const m of t.matchAll(/^(\d+\.\d+\.\d+\.\d+)\s+dev\s+(\S+)\s+lladdr\s+([0-9a-f:]{17})/gim))arp(m[1],m[3],m[2]);
     for(const m of t.matchAll(/\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?: \[\w+\])? on (\S+)/gim))arp(m[1],m[2].split(':').map(x=>x.padStart(2,'0')).join(''),m[3]);
     for(const m of t.matchAll(/^\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-f]{2}(?:-[0-9a-f]{2}){5})\s+(?:dynami|statiq|static)/gim))arp(m[1],m[2],'');
@@ -3173,7 +3173,7 @@ const DEVOUT={
     for(const l of L){const w=l.trim().split(/\s+/),lw=l.toLowerCase();
       if(/mac|hardware/.test(lw)&&/port|interface|learned-from|if\b/.test(lw)&&!w.some(x=>MX.test(x))){const pos=k=>{const i=lw.search(k);return i<0?1e9:i};cols={v:pos(/\bvlan\b|\bvid\b/),m:pos(/mac|hardware/),p:pos(/ports?\b|interfaces?\b|learned-from|\bif\b/),ip:pos(/\bip\b|address\s+hardware|\bip address|internet/)};if(!/\bip\b|internet|ip address/.test(lw))cols.ip=1e9;continue}
       const mi=w.findIndex(x=>MX.test(x));if(mi<0)continue;const h=this.mac(w[mi]);if(!h)continue;const ipi=w.findIndex(x=>/^\d+\.\d+\.\d+\.\d+$/.test(x));
-      if(ipi>=0){if(/^\s*Internet\s/i.test(l)||/\b(local|broadcast|self|incomplete|invalid)\b/i.test(l)||w.slice(mi+1).some(x=>/^(s|static|statique)$/i.test(x)))continue;arp(w[ipi],w[mi],'');continue}
+      if(ipi>=0){if(/\b(local|self)\b/i.test(l)&&!/broadcast/i.test(l)&&!/^\s*Internet\s/i.test(l))out.self.push(w[ipi]);if(/^\s*Internet\s/i.test(l)||/\b(local|broadcast|self|incomplete|invalid)\b/i.test(l)||w.slice(mi+1).some(x=>/^(s|static|statique)$/i.test(x)))continue;arp(w[ipi],w[mi],'');continue}
       if(!cols||cols.m===1e9||out.mac.some(x=>x.mac===h)||/^(ffffffffffff|01005e|3333|0180c2)/.test(h))continue;
       const bef=w.slice(0,mi).filter(x=>PX.test(x)&&!TY.test(x)),aft=w.slice(mi+1).filter(x=>PX.test(x)&&!TY.test(x));let vlan='',port='';
       if(cols.v<cols.m)vlan=bef.find(x=>/^\d{1,4}$/.test(x))||'';if(cols.p<cols.m)port=bef.filter(x=>x!==vlan).pop()||'';
@@ -3183,6 +3183,36 @@ const DEVOUT={
       if(!/^\d{1,4}$/.test(vlan))vlan='';if(!port||/cpu|self|router|switch|vlan|^vl\d/i.test(port)||/\b(cpu|self)\b/i.test(l))continue;
       out.mac.push({vlan,mac:h,port:this.ifs(port)});add(FE('table MAC','MAC table'))}
     return out},
+  /* repère « ### fichier : nom » mis devant chaque fichier ajouté à la fenêtre */
+  MK:/^#{3,}[ \t]*(?:fichier|file)[ \t]*:.*$/gim,
+  mark(name){return'### '+FE('fichier','file')+' : '+name},
+  /* découpe en sorties : chaque fichier, et chaque changement d'invite (SW1# puis SW2#), est une sortie à part */
+  split(text){const out=[];let cur=null;const PR=/^([A-Za-z0-9][\w.-]{0,62})(?::[\w-]+)?[#>]\s*(?:sh|sho|show|dis|display)\b/;
+    for(const l of String(text||'').replace(/\r/g,'').split('\n')){const f=l.match(/^#{3,}[ \t]*(?:fichier|file)[ \t]*:[ \t]*(.*?)[ \t]*$/i),pm=l.match(PR);
+      if(f){cur={name:f[1],host:'',l:[]};out.push(cur);continue}
+      if(pm&&cur&&cur.host&&cur.host!==pm[1]){cur={name:cur.name,host:'',l:[]};out.push(cur)}
+      if(!cur){cur={name:'',host:'',l:[]};out.push(cur)}if(pm&&!cur.host)cur.host=pm[1];cur.l.push(l)}
+    return out.map(x=>({name:x.name,text:x.l.join('\n')})).filter(x=>x.text.trim())},
+  /* équipement d'où vient une sortie, sans le choisir : invite (SW1#), nom système, adresse IP du switch lui-même, puis nom du fichier */
+  auto(r,seg){const nodes=allNodes(),hit=m=>m&&{n:m.n,p:m.p},byName=h=>{const hn=shortHost(h);return hn?nodes.find(x=>shortHost(x.n.label)===hn||shortHost((x.n.info||{}).hostname)===hn):null};
+    if(r.host&&byName(r.host))return hit(byName(r.host));
+    const t=seg?seg.text:'',sys=(t.match(/^\s*(?:hostname|sysname|snmp-server name|set hostname|config system global[\s\S]*?set hostname)\s+"?([\w.-]+)/im)||(!r.neigh.length&&t.match(/^\s*(?:System Name|SysName)\s*:\s*([\w.-]+)/im))||[])[1];
+    if(sys&&byName(sys))return hit(byName(sys));
+    for(const ip of r.self){const m=nodes.find(x=>ipsOf(x.n).includes(ip));if(m)return hit(m)}
+    const fn=seg&&seg.name?seg.name.replace(/\.[a-z0-9]{1,4}$/i,''):'';
+    if(fn){const k=s=>norm(s).replace(/[^a-z0-9]/g,''),f=k(fn),has=key=>{if(key.length<3)return false;for(let i=f.indexOf(key);i>=0;i=f.indexOf(key,i+1)){const a=f[i-1]||'',b=f[i+key.length]||'';if(!(/\d/.test(key[0])&&/\d/.test(a))&&!(/\d/.test(key.slice(-1))&&/\d/.test(b)))return true}return false};
+      const ipm=fn.match(/\d+\.\d+\.\d+\.\d+/);if(ipm){const m=nodes.find(x=>ipsOf(x.n).includes(ipm[0]));if(m)return hit(m)}
+      /* nom complet (ILL-SIR-SWI-001_mac.txt), sinon sa fin si elle est propre à un seul équipement (SWI-001.txt) ; les équipements réseau d'abord */
+      const net=x=>/^(switch|router|firewall|wifi|lb|vpn|nat|waf)$/.test(x.n.icon)?1:0,best=keys=>{let b=null,bl=0;for(const x of nodes)for(const key of keys(x))if(has(key)&&(key.length+net(x)*100>bl)){b=x;bl=key.length+net(x)*100}return b};
+      let m=best(x=>[k(x.n.label||''),k(shortHost((x.n.info||{}).hostname))]);if(m)return hit(m);
+      const tails=new Map(),tl=x=>{const w=String(x.n.label||'').split(/[-_.\s]+/).filter(Boolean);return w.length>2?[k(w.slice(-2).join('')),...(/\d/.test(w[w.length-1])&&w[w.length-1].length>=3?[k(w[w.length-1])]:[])]:[]};
+      for(const x of nodes)for(const key of tl(x))tails.set(key,(tails.get(key)||0)+1);
+      m=best(x=>tl(x).filter(key=>tails.get(key)===1));if(m)return hit(m)}
+    return r.host?{name:r.host}:sys?{name:sys}:{}},
+  /* sorties regroupées par équipement : une comparaison par switch, l'une après l'autre */
+  plan(text){const g=new Map();for(const seg of this.split(text)){const r=this.parse(seg.text);if(!(r.neigh.length+r.arp.length+r.mac.length))continue;const src=this.auto(r,seg),key=src.n?src.n.id:src.name?'+'+src.name:'?'+seg.name;
+      if(!g.has(key))g.set(key,{src,texts:[],files:[]});const x=g.get(key);x.texts.push(seg.text);if(seg.name&&!x.files.includes(seg.name))x.files.push(seg.name)}
+    return[...g.values()].map(x=>({src:x.src,files:x.files,r:this.parse(x.texts.join('\n\n'))}))},
   /* lignes de comparaison avec le schéma ; src : l'équipement d'où vient la sortie (null : à créer) */
   diff(r,src){const nodes=allNodes(),rows=[],byMac=new Map(),find=(name,ip,mac)=>{const hn=shortHost(name);
       return(mac&&nodes.find(x=>macOf(x.n)===mac))||(hn&&nodes.find(x=>shortHost((x.n.info||{}).hostname)===hn||shortHost(x.n.label)===hn))||(ip&&nodes.find(x=>ipsOf(x.n).includes(ip)))||null};
@@ -3213,38 +3243,43 @@ const DEVOUT={
       <div class="do-cmds"><code>show cdp neighbors detail</code><code>show lldp neighbors detail</code><code>show ip arp</code><code>show mac address-table</code><code>lldpctl</code><code>ip neigh</code><code>arp -a</code><code>show fdb</code><code>show lldp remote_ports</code></div>
       <textarea id="doText" rows="11" spellcheck="false" class="do-text" placeholder="SW-CORE#show cdp neighbors detail&#10;-------------------------&#10;Device ID: SW-ETAGE1&#10;  IP address: 10.0.10.2&#10;Platform: cisco WS-C2960X,  Capabilities: Switch IGMP&#10;Interface: GigabitEthernet1/0/1,  Port ID (outgoing port): GigabitEthernet0/49"></textarea>
       <div class="do-file"><button class="btn" data-dofile>📂 ${FE('Choisir des fichiers…','Choose files…')}</button> <small class="tips" id="doFiles">${FE('ou glissez-les sur la zone de texte (.txt, .log…)','or drop them on the text box (.txt, .log…)')}</small></div>
-      <div class="row2" style="margin-top:8px">${F(FE('Sortie de l\'équipement','Output of the device'),`<select id="doSrc"><option value="">${FE('— d\'après l\'invite (ex. SW1#) —','— from the prompt (e.g. SW1#) —')}</option>${ns.map(({n})=>`<option value="${n.id}">${esc(nodeName(n))}</option>`).join('')}<option value="+">${FE('+ Nouvel équipement','+ New device')}</option></select>`)}<div id="doDet" class="do-det tips"></div></div>
+      <div class="row2" style="margin-top:8px">${F(FE('Sortie de l\'équipement','Output of the device'),`<select id="doSrc"><option value="">${FE('— automatique (invite, nom du fichier…) —','— automatic (prompt, file name…) —')}</option>${ns.map(({n})=>`<option value="${n.id}">${esc(nodeName(n))}</option>`).join('')}<option value="+">${FE('+ Nouvel équipement','+ New device')}</option></select>`)}<div id="doDet" class="do-det tips"></div></div>
       <div class="btns"><button class="btn" data-close>${FE('Annuler','Cancel')}</button><button class="btn pri" data-dogo disabled>${FE('Comparer avec le schéma','Compare with the diagram')}</button></div>`,'wide');
-    const ta=$('#doText'),det=()=>{const r=this.parse(ta.value),src=this.source(r,$('#doSrc').value),n=r.neigh.length+r.arp.length+r.mac.length;
-      $('#doDet').innerHTML=n?`✓ ${FE('Détecté','Detected')} : ${[r.neigh.length?r.neigh.length+' '+FE('voisin(s)','neighbour(s)')+' '+r.fmt.filter(f=>/CDP|LLDP/.test(f)).join('/'):'',r.arp.length?r.arp.length+' '+FE('entrée(s) ARP','ARP entr(y/ies)'):'',r.mac.length?r.mac.length+' '+FE('adresse(s) de la table MAC','MAC table address(es)'):''].filter(Boolean).join(', ')}<br>${src.n?FE('Équipement : ','Device: ')+'<b>'+esc(nodeName(src.n))+'</b>':src.name?FE('Nouvel équipement : ','New device: ')+'<b>'+esc(src.name)+'</b>':`<span class="tm-warn">${FE('Choisissez l\'équipement d\'où vient la sortie','Choose the device the output comes from')}</span>`}`:ta.value.trim()?`<span class="tm-warn">${FE('Aucune sortie reconnue','No output recognised')}</span>`:'';
-      c.querySelector('[data-dogo]').disabled=!n||(!src.n&&!src.name)};
+    const ta=$('#doText'),det=()=>{const r=this.parse(ta.value),man=$('#doSrc').value,pl=man?[]:this.plan(ta.value),src=man?this.source(r,man):pl.length===1?pl[0].src:{},n=r.neigh.length+r.arp.length+r.mac.length,unk=pl.filter(x=>!x.src.n&&!x.src.name);
+      const who=pl.length>1?FE('Équipements détectés : ','Detected devices: ')+pl.map(x=>(x.src.n?'<b>'+esc(nodeName(x.src.n))+'</b>':x.src.name?'<b>'+esc(x.src.name)+'</b> ('+FE('nouveau','new')+')':`<span class="tm-warn">?</span>`)+(x.files.length?' <small>← '+esc(x.files.join(', '))+'</small>':'')).join(' · ')
+        +(unk.length?`<br><span class="tm-warn">${FE('Équipement introuvable pour ','Device not found for ')}${esc(unk.map(x=>x.files.join(', ')||FE('le texte collé','the pasted text')).join(', '))}${FE(' : mettez son nom dans le nom du fichier ou choisissez-le ci-dessous',': put its name in the file name or choose it below')}</span>`:''):'';
+      $('#doDet').innerHTML=n?`✓ ${FE('Détecté','Detected')} : ${[r.neigh.length?r.neigh.length+' '+FE('voisin(s)','neighbour(s)')+' '+r.fmt.filter(f=>/CDP|LLDP/.test(f)).join('/'):'',r.arp.length?r.arp.length+' '+FE('entrée(s) ARP','ARP entr(y/ies)'):'',r.mac.length?r.mac.length+' '+FE('adresse(s) de la table MAC','MAC table address(es)'):''].filter(Boolean).join(', ')}<br>${who?who:src.n?FE('Équipement : ','Device: ')+'<b>'+esc(nodeName(src.n))+'</b>':src.name?FE('Nouvel équipement : ','New device: ')+'<b>'+esc(src.name)+'</b>':`<span class="tm-warn">${FE('Choisissez l\'équipement d\'où vient la sortie','Choose the device the output comes from')}</span>`}`:ta.value.trim()?`<span class="tm-warn">${FE('Aucune sortie reconnue','No output recognised')}</span>`:'';
+      c.querySelector('[data-dogo]').disabled=!n||(man||pl.length<2?(!src.n&&!src.name):unk.length>0)};
     const names=[],add=fs=>{fs=[...fs].slice(0,50);if(!fs.length)return;Promise.all(fs.map(f=>CFGIMP.readOne(f))).then(l=>{const bad=[];
-        for(const x of l){const t=CFGIMP.clean(x.text||'').trim();if(!t){bad.push(x.name);continue}ta.value=(ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n\n':'')+t;names.push(x.name)}
+        for(const x of l){const t=CFGIMP.clean(x.text||'').trim();if(!t){bad.push(x.name);continue}ta.value=(ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n\n':'')+this.mark(x.name)+'\n'+t;names.push(x.name)}
         $('#doFiles').textContent=(names.length?names.join(', '):'')+(bad.length?(names.length?' · ':'')+FE('illisible(s) : ','unreadable: ')+bad.join(', '):'');det()})};
     c.querySelector('[data-dofile]').onclick=()=>{const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.log,.out,.cap,.text,text/plain';f.onchange=()=>add(f.files);f.click()};
     ta.ondragover=e=>{e.preventDefault();e.stopPropagation();ta.classList.add('drag')};ta.ondragleave=()=>ta.classList.remove('drag');
     ta.ondrop=e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();e.stopPropagation();ta.classList.remove('drag');add(e.dataTransfer.files)};
-    if(pre){ta.value=pre;if(pname){names.push(pname);$('#doFiles').textContent=pname}}
+    if(pre){ta.value=(pname?this.mark(pname)+'\n':'')+pre;if(pname){names.push(pname);$('#doFiles').textContent=pname}}
     ta.oninput=det;$('#doSrc').onchange=det;setTimeout(()=>{ta.focus();if(pre)det()},50);
-    c.onclick=async e=>{if(!e.target.closest('[data-dogo]'))return;const r=this.parse(ta.value);let src=this.source(r,$('#doSrc').value);
+    c.onclick=async e=>{if(!e.target.closest('[data-dogo]'))return;const man=$('#doSrc').value;
+      if(!man){const pl=this.plan(ta.value);if(pl.length>1){if(pl.some(x=>!x.src.n&&!x.src.name))return;this.q=pl.map((x,i)=>({...x,tag:` (${i+1}/${pl.length})`}));return this.next()}}
+      const r=this.parse(ta.value);let src=this.source(r,man);if(!man){const pl=this.plan(ta.value);if(pl.length===1)src=pl[0].src}
       if(!src.n&&src.name==='?'){const nm=await uiPrompt(FE('Nom de l\'équipement','Device name'),'',{placeholder:FE('ex. SW-CORE','e.g. SW-CORE')});if(!nm)return;src={name:nm}}
       this.compare(r,src)}},
   source(r,v){if(v&&v!=='+'){const f=findItem(v);return f?{n:f.it,p:S.doc.pages[f.pi]}:{}}if(v==='+')return{name:r.host||'?'};
     if(r.host){const hn=shortHost(r.host),m=allNodes().find(x=>shortHost(x.n.label)===hn||shortHost((x.n.info||{}).hostname)===hn);return m?{n:m.n,p:m.p}:{name:r.host}}return{}},
-  compare(r,src){closeModals();if(S.preview)stopPreview();const rows=this.diff(r,src),list=rows.filter(x=>x.t!=='same'),same=rows.length-list.length;
+  q:[],next(){const x=this.q.shift();if(x)this.compare(x.r,x.src,x.tag)},
+  compare(r,src,tag){closeModals();if(S.preview)stopPreview();const rows=this.diff(r,src),list=rows.filter(x=>x.t!=='same'),same=rows.length-list.length;
     S.mark=new Map(list.filter(x=>x.n).map(x=>[x.n.id,x.t==='link'?'add':x.t]));if(src.n)S.mark.set(src.n.id,'mod');render();
     const title=x=>x.t==='add'?(x.k==='neigh'?x.x.name||x.x.ip:x.x.ip||this.macFmt(x.x.mac)):nodeName(x.n),
       sub=x=>x.k==='neigh'?[x.x.ip,x.x.plat,x.port&&x.port].filter(Boolean).join(' · '):[x.x&&x.x.ip,x.x&&this.macFmt(x.x.mac),x.x&&(OUI.get(x.x.mac)||{}).vendor,x.port?FE('port ','port ')+x.port:'',x.acc&&x.acc.vlan?'VLAN '+x.acc.vlan:''].filter(Boolean).join(' · ');
     const draw=()=>{const g=t=>list.map((x,i)=>[x,i]).filter(([x])=>x.t===t),n=list.filter(x=>x.on).length,sname=src.n?nodeName(src.n):src.name;
       const row=([x,i])=>cmpRow(x.t==='link'?'add':x.t,`<label class="cmp-ck"><input type="checkbox" data-ci="${i}"${x.on?' checked':''}><b>${esc(title(x))}</b></label><small>${esc(x.t==='add'||x.t==='link'?sub(x):'')}${x.p?' · '+esc(x.p.name):''}</small>${x.f&&x.f.length?`<small>${x.f.map(f=>`${f.k==='mac'?'MAC':cmpLbl(f.k)}${FE(' : ',': ')}<s>${esc(f.old||'—')}</s> → ${esc(f.new)}`).join('<br>')}</small>`:''}${x.t==='add'&&x.k==='host'&&!x.x.ip?`<small>${(r.arp.length?FE('MAC seule (pas d\'IP connue) : décochée par défaut','MAC only (no known IP): unticked by default'):FE('MAC seule : l\'IP et le nom viendront d\'un inventaire CSV ou d\'un scan','MAC only: IP and name will come from a CSV inventory or a scan'))}</small>`:''}`,x.n?`data-cloc="${esc(x.n.id)}"`:'');
-      CMP.open(`<div class="cmp-h"><b>⇄ ${FE('Sorties de ','Outputs of ')}${esc(sname)}</b><button class="lb" data-cmpx title="${FE('Annuler','Cancel')}">✕</button></div>
+      CMP.open(`<div class="cmp-h"><b>⇄ ${FE('Sorties de ','Outputs of ')}${esc(sname)}${esc(tag||'')}</b><button class="lb" data-cmpx title="${FE('Annuler','Cancel')}">✕</button></div>
         <small class="cmp-sub">${esc(r.fmt.join(', '))} · ${same} ${FE('déjà sur le schéma','already on the diagram')}${src.n?'':' · '+FE('l\'équipement sera créé','the device will be created')}</small>
         <div class="cmp-chips"><span class="chip add">+${g('add').length} ${FE('nouveau(x)','new')}</span><span class="chip add">⟷ ${g('link').length} ${FE('liaison(s)','link(s)')}</span><span class="chip mod">~${g('mod').length} ${FE('complété(s)','completed')}</span></div>
         <div class="cmp-l">${list.length?[['add',FE('Nouveaux équipements','New devices'),FE('Voisins reliés à '+sname+' avec leurs ports ; machines ARP placées dans la zone de leur sous-réseau','Neighbours linked to '+sname+' with their ports; ARP hosts placed in their subnet\'s zone')],['link',FE('Liaisons à ajouter','Links to add'),FE('Équipements déjà dessinés, pas encore reliés à ','Devices already drawn, not yet linked to ')+sname],['mod',FE('Informations complétées','Details completed'),FE('Adresse MAC ou IP manquante','Missing MAC or IP address')]].map(([t,l,h])=>{const x=g(t);return x.length?`<h5>${l}<small>${esc(h)}</small></h5>`+x.map(row).join(''):''}).join(''):`<p class="tips">${FE('Rien de nouveau : le schéma est déjà à jour.','Nothing new: the diagram is already up to date.')}</p>`}</div>
         <div class="btns" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-cmpx>${FE('Annuler','Cancel')}</button> <button class="btn pri" data-cmpok${n?'':' disabled'}>${FE('Appliquer','Apply')} (${n})</button></div>`)};
     draw();const p=CMP.el();
     p.onchange=e=>{const t=e.target;if(t.dataset.ci!==undefined){list[+t.dataset.ci].on=t.checked;draw()}};
-    p.onclick=e=>{const t=e.target;if(t.closest('[data-cmpx]'))return CMP.close();if(t.closest('[data-cmpok]'))return this.apply(list.filter(x=>x.on),src,r);
+    p.onclick=e=>{const t=e.target;if(t.closest('[data-cmpx]')){CMP.close();return this.next()}if(t.closest('[data-cmpok]')){this.apply(list.filter(x=>x.on),src,r);return this.next()}
       if(t.closest('input,label'))return;const q=t.closest('[data-cloc]');if(q)locate(q.dataset.cloc)}},
   apply(rows,src,r){const pg=src.p||page(),rsv=[],occ=(x,y,d=3)=>pg.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<d&&Math.abs(i.y-y)<d)||rsv.some(q=>Math.abs(q.x-x)<d&&Math.abs(q.y-y)<d);let a=0,l=0,m=0;
     let sn=src.n;if(!sn){const sp=freeSpot(pg);sn=mkNode(r.mac.length?'switch':r.neigh.length?'switch':'router',sp.x,sp.y,{label:src.name,info:{hostname:src.name}});pg.items.push(sn);a++}
