@@ -150,6 +150,12 @@ test('SonicWall : la sauvegarde .exp (base64 de clé=valeur) donne le même sch�
   expect(d0).toMatchObject({ fmt: 'sonicos', host: 'FW-TZ-EXP', model: 'SonicWall TZ 370', gw: ['203.0.113.49'], rules: 3,
     ifs: ['X0 LAN 10.40.0.1/24', 'X1 WAN 203.0.113.50/29', 'X2 DMZ 10.40.50.1/24', 'X0:V30 LAN 10.40.30.1/24'] });
   expect(d0.json).not.toMatch(SECRETS);
+  // variantes vues sur de vrais exports : lignes de 76 caractères, « && » final, alphabet URL, en clair
+  const variants = await page.evaluate(t => {
+    const b = t.trim(), plain = atob(b);
+    return [b.replace(/(.{76})/g, '$1\r\n') + '\r\n', b + '&&', b.replace(/\+/g, '-').replace(/\//g, '_'), plain].map(x => { const d = CFGIMP.parse(x, 'x.exp'); return d ? d.host + ' ' + d.rules.length : null; });
+  }, fs.readFileSync(CFG('FW-SONICWALL-export.exp'), 'utf8'));
+  expect(variants).toEqual(Array(4).fill('FW-TZ-EXP 3'));
   await page.evaluate(() => { S.doc.flows = []; });
   await choisir(page, ['FW-SONICWALL-export.exp']);
   const d = await dump(page);
