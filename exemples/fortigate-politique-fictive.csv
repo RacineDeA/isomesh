@@ -1,0 +1,51 @@
+"Firewall Policy"
+"#","Name","From","To","Source","Destination","Schedule","Service","Users","Action","Security Profile","Log","NAT","Traffic Shaping","Bytes","Comments","ID","UUID",
+"1","LAN > WAN Web","lan","wan1","all","all","always","HTTP, HTTPS","","Accept","certificate-inspection","Log All Sessions","Enabled","","0 Bytes","Navigation","3","00000000-0000-0000-0000-000000000003",
+"2","LAN > WAN DNS NTP","lan","wan1","all","all","always","DNS, NTP","","Accept","","Log All Sessions","Enabled","","0 Bytes","","4","00000000-0000-0000-0000-000000000004",
+"3","Téléphonie sortante","lan","wan1","IPBX","Opérateur SIP","always","SIP-5070","","Accept","","Log All Sessions","Enabled","","0 Bytes","","5","00000000-0000-0000-0000-000000000005",
+"4","Téléphonie entrante","wan1","lan","Opérateur SIP","VIP_IPBX","always","SIP-5070","","Accept","","Log All Sessions","Enabled","","0 Bytes","","6","00000000-0000-0000-0000-000000000006",
+"5","Supervision","lan","wan1","LAN_Subnet","Supervision Cloud","always","APPLI - 9443","","Accept","","Log All Sessions","Enabled","","0 Bytes","","7","00000000-0000-0000-0000-000000000007",
+"6","DMZ > LAN base","dmz","lan","WEB-01","BDD-01","always","MYSQL","","Accept","","Log All Sessions","Disabled","","0 Bytes","","8","00000000-0000-0000-0000-000000000008",
+"7","VPN vers LAN","ssl.root","lan","VPN_Pool, Groupe-VPN","LAN_Subnet","always","Accès Windows","","Accept","","Log Security Events","Disabled","","0 Bytes","","9","00000000-0000-0000-0000-000000000009",
+"8","Invités > WAN","INVITES","wan1","all","all","always","ALL","","Accept","","Log All Sessions","Enabled","","0 Bytes","","10","00000000-0000-0000-0000-000000000010",
+"9","Politique par défaut","lan","wan1","all","all","always","ALL","","Deny","","Log Violation Traffic","Disabled","","0 Bytes","","2","00000000-0000-0000-0000-000000000002",
+"10","Implicit Deny","any","any","all, all","all, all","always","","","Deny","","No Log","Disabled","","0 Bytes","","","",
+
+"Address"
+"","Name","Type","Details","Interface","Comments",
+"","IPBX","Address","IP/MASK:10.0.2.30/255.255.255.255","lan","",
+"","LAN_Subnet","Address","IP Range:10.0.2.1-10.0.2.254","any","",
+"","Opérateur SIP","Address","IP/MASK:203.0.113.10/255.255.255.255","any","",
+"","Supervision Cloud","Address","FQDN: supervision.example.net","wan1","",
+"","WEB-01","Address","IP/MASK:10.0.1.10/255.255.255.255","dmz","",
+"","BDD-01","Address","IP/MASK:10.0.2.20/255.255.255.255","lan","",
+"","VPN_Pool","Address","IP Range:10.212.134.200-10.212.134.210","","",
+"","all","Address","IP/MASK:0.0.0.0/0.0.0.0","any","",
+"","all","IPv6 Address","IP/Netmask: ::/0","","",
+
+
+"Service"
+"","Name","Type","Details","Comments","Created Time","Last Modified",
+"","APPLI - 9443","Uncategoried","TCP/9443","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","DNS","Network Services","TCP/53, UDP/53","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","HTTP","Web Access","TCP/80","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","HTTPS","Web Access","TCP/443","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","MYSQL","VoIP, Messaging & Other Applications","TCP/3306","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","NTP","Network Services","TCP/123, UDP/123","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","RDP","Remote Access","TCP/3389","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","SIP-5070","VoIP, Messaging & Other Applications","TCP/5070:5060, UDP/5070:5060","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","SMB","File Access","TCP/445","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+"","Accès Windows","Firewall Group","RDP, SMB","","2026-01-01 00:00:00","2026-01-01 00:00:00",
+
+
+"Virtual IP"
+"","Name","Type","Interface","Details","Comments",
+"","VIP_IPBX","Virtual IP","any","198.51.100.20->10.0.2.30","",
+
+
+"User Groups"
+"","Group Name","Type","Members",
+"","Groupe-VPN","Firewall","alice, bob",
+
+
+
