@@ -1,3 +1,10 @@
 # Scripts Windows : fins de ligne CRLF conservées telles quelles (aussi via raw.githubusercontent.com)
 *.bat -text
 *.ps1 -text
+# Application, serveur et scripts Unix : toujours en LF, même dans un clone Windows (core.autocrlf) ;
+# l'image Docker construite depuis ce clone reste identique à celle de Linux et macOS
+app/** text eol=lf
+server/** text eol=lf
+bin/** text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf

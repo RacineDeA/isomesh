@@ -599,9 +599,11 @@ const SEC_HEADERS = {
   ...(COOKIE_SECURE ? { 'Strict-Transport-Security': 'max-age=31536000' } : {})
 };
 /* Pages HTML : seuls les scripts intégrés dont l'empreinte SHA-256 est connue peuvent s'exécuter
-   (un script ou un attribut onclick injecté dans un schéma serait bloqué par le navigateur). */
+   (un script ou un attribut onclick injecté dans un schéma serait bloqué par le navigateur).
+   Le navigateur calcule l'empreinte après avoir ramené les fins de ligne à « \n » : un fichier en CRLF (dépôt cloné sous Windows
+   avec core.autocrlf) doit donc être haché de la même façon, sinon tous les scripts de la page sont bloqués. */
 function pageCSP(html) {
-  const h = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m_ => `'sha256-${crypto.createHash('sha256').update(m_[1]).digest('base64')}'`).join(' ');
+  const h = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m_ => `'sha256-${crypto.createHash('sha256').update(m_[1].replace(/\r\n?/g, '\n')).digest('base64')}'`).join(' ');
   return `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src ${h || "'none'"}; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 }
 const pageCache = new Map();
