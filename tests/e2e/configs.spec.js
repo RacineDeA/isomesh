@@ -219,3 +219,46 @@ test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name »
   expect(d.conns).toEqual([expect.objectContaining({ a: 'SW-ATELIER', b: 'Passerelle 10.50.40.1', guess: true, pa: 1 })]);
   expect(d.nodes['fr.pool.ntp.org']).toBeUndefined();          // « ip host » hors des réseaux de l'équipement : pas de machine
 });
+
+test('matrice des flux : import d\'un CSV de règles (colonnes françaises) et réimport de l\'export CSV de la matrice', async ({ localPage: page }) => {
+  await choisir(page, SIEGE);
+  await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); });
+  const csv = async (file) => {
+    await page.evaluate(() => { $('#toast').textContent = ''; });
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-fla="csvin"]').click()]);
+    await fc.setFiles([file]);
+    await page.waitForFunction(() => /flux importé|déjà dans la matrice|Aucun flux/.test($('#toast').textContent));
+    return page.evaluate(() => $('#toast').textContent);
+  };
+  expect(await csv(EX('flux-fictifs.csv'))).toBe('7 flux importé(s) depuis flux-fictifs.csv · ligne 9 : inconnu(e) « Comptabilité »');
+  const d = await dump(page);
+  expect(d.flows).toEqual([
+    'allow VLAN 10 — USERS → internet TCP 80, 443 via FW-01',
+    'allow VLAN 10 — USERS → SRV-AD01 TCP/UDP 53 via SW-CORE',
+    'allow VLAN 10 — USERS → SRV-FIC01 TCP 445 via SW-CORE',
+    'allow any → SRV-WEB01 TCP 443 via FW-01',
+    '[off] deny internet → SW-ETAGE1 TCP 23 via FW-01',
+    'deny DMZ → VLAN 10 — USERS IP via FW-01',
+  ]);   // la supervision n'a pas de pare-feu : absente de ce résumé
+  const f = await page.evaluate(() => S.doc.flows.map(f => [f.name, f.review, f.owner]));
+  expect(f[0]).toEqual(['Postes vers Internet', '2027-06-30', 'Équipe réseau']);
+  expect(f[3]).toEqual(['Publication du site', '2027-03-01', 'Communication']);
+  expect(f.length).toBe(7);
+  // réimport du même fichier : rien en double
+  expect(await csv(EX('flux-fictifs.csv'))).toMatch(/^Ces flux sont déjà dans la matrice/);
+  // l'export CSV de la matrice se réimporte tel quel sur un schéma vidé de ses flux
+  const exp = await page.evaluate(() => new Promise(res => { const orig = window.download; window.download = (n, b) => { window.download = orig; b.text().then(res); }; FLOWS.csv(); }));
+  expect(exp.split('\n')[0]).toMatch(/^﻿?name;source_zone;source_ip_range/);
+  const tmp = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'flux-')), 'export.csv');
+  fs.writeFileSync(tmp, exp);
+  await page.evaluate(() => { S.doc.flows = []; commit(); FLOWS.st.view = 'list'; openInventory('flux'); });
+  const t2 = await csv(tmp);
+  const d2 = await dump(page);
+  expect(t2).toBe('7 flux importé(s) depuis export.csv');
+  expect(d2.flows).toEqual(d.flows);
+  // un CSV de flux déposé par le bouton Importer va aussi dans la matrice, pas dans l'inventaire
+  await page.evaluate(() => { S.doc.flows = []; commit(); closeModals(); $('#toast').textContent = ''; });
+  await page.locator('#fAny').setInputFiles(EX('flux-fictifs.csv'));
+  await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
+  expect(await page.evaluate(() => S.doc.flows.length)).toBe(7);
+});
