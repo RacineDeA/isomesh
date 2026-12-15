@@ -3098,7 +3098,7 @@ const DEVOUT={
   /* GigabitEthernet0/1, Gig 0/1, Gi0/1 → Gi0/1 */
   ifs(s){s=String(s||'').trim().replace(/\s+(?=\d)/,'');const m=s.match(/^([A-Za-z-]+)([\d\/.:]+)$/);if(!m)return s;
     const t=m[1].toLowerCase(),k=[[/^hundredgig|^hu$/,'Hu'],[/^fortygig|^fo$/,'Fo'],[/^twentyfivegig|^twe$/,'Twe'],[/^tengig|^te$/,'Te'],[/^gig|^gi$/,'Gi'],[/^fastethernet|^fa$/,'Fa'],[/^ethernet|^eth?$/,'Eth'],[/^port-channel|^po$/,'Po'],[/^vlan|^vl$/,'Vl']].find(([r])=>r.test(t));return(k?k[1]:m[1])+m[2]},
-  portNo(s){const m=String(s||'').match(/(\d+)$/);return m?+m[1]:0},
+  portNo(s){s=String(s||'');const st=s.match(/(\d+)[\/:]\d+[\/:](\d+)$/)||s.match(/^(\d+):(\d+)$/);if(st&&+st[1]>1)return 0;const m=s.match(/(\d+)$/);return m?+m[1]:0},
   /* type d'équipement d'après les capacités annoncées (CDP : R S H P…, LLDP : B R W T…) et la plateforme */
   icon(caps,plat,name){const c=' '+String(caps||'').replace(/,/g,' ')+' ',p=String(plat||''),nm=String(name||'');
     /* un pare-feu s'annonce souvent comme simple routeur : son modèle ou son nom (FW-01, PF-…, FGT-…) le trahit */
@@ -3113,7 +3113,7 @@ const DEVOUT={
     if(/\sR\s|router|ISR|ASR/i.test(c+p))return'router';
     return'server'},
   parse(text){const t=String(text||'').replace(/\r/g,'').replace(/\t/g,'    '),out={host:'',neigh:[],arp:[],mac:[],fmt:[]},seen=new Set(),add=f=>{if(!out.fmt.includes(f))out.fmt.push(f)};
-    const pm=t.match(/^([A-Za-z0-9][\w.-]{0,62})[#>]\s*(?:sh|sho|show|dis|display)\b/m);if(pm)out.host=pm[1];
+    const pm=t.match(/^([A-Za-z0-9][\w.-]{0,62})(?::[\w-]+)?[#>]\s*(?:sh|sho|show|dis|display)\b/m);if(pm)out.host=pm[1];
     const pushN=n=>{n.name=String(n.name||'').replace(/\(.*\)$/,'').trim();if(!n.name&&!n.ip)return;n.lport=this.ifs(n.lport);n.rport=this.ifs(n.rport);
       const k=(n.name||n.ip)+'|'+n.lport;if(seen.has(k))return;seen.add(k);out.neigh.push(n)};
     /* CDP détaillé : un bloc par « Device ID: » */
@@ -3126,6 +3126,10 @@ const DEVOUT={
     if(/^Interface:\s+\S+, via:/m.test(t)){add('LLDP');for(const b of t.split(/(?=^Interface:\s+\S+, via:)/m).filter(x=>/^Interface:/.test(x))){const g=r=>(b.match(r)||[])[1]||'';
       const caps=[...b.matchAll(/Capability:\s*(\w+), on/g)].map(m=>m[1]).join(' ');
       pushN({via:'LLDP',name:g(/SysName:\s*(\S+)/),ip:g(/MgmtIP:\s*(\d+\.\d+\.\d+\.\d+)/),plat:g(/SysDescr:\s*([^\n]+)/).trim(),caps,lport:g(/^Interface:\s+([^,]+),/),rport:g(/PortID:\s*(?:ifname|local|ifalias)?\s*(\S+)/)})}}
+    /* LLDP D-Link (show lldp remote_ports, show lldp neighbors detail des DGS) : « Port ID : <port local> » puis « Remote Entities Count », un bloc par « Entity N » */
+    if(/Remote Entities Count/i.test(t)){for(const sec of t.split(/(?=^[ \t]{0,2}Port ID\s*:\s*\S+[ \t]*\n(?:[-= \t]*\n)?\s*Remote Entities Count)/mi)){const lp=(sec.match(/^[ \t]{0,2}Port ID\s*:\s*(\S+)/i)||[])[1];if(!lp||!/Remote Entities Count/i.test(sec))continue;
+      for(const b of sec.split(/(?=^\s*Entity\s+\d+)/mi).filter(x=>/^\s*Entity\s+\d+/i.test(x))){const g=r=>((b.match(r)||[])[1]||'').trim();add('LLDP');
+        pushN({via:'LLDP',name:g(/System Name\s*:\s*(\S+)/i),ip:g(/Address\s*:\s*(\d+\.\d+\.\d+\.\d+)/i),plat:g(/System Description\s*:\s*([^\n]+)/i),caps:g(/System Capabilities\s*:\s*([^\n]+)/i).replace(/,\s*$/,''),lport:lp,rport:g(/^\s+Port ID\s*:\s*(\S+)/mi)})}}}
     /* tableaux résumés : « show cdp neighbors », « show lldp neighbors » */
     const L=t.split('\n');let mode='';
     for(let i=0;i<L.length;i++){let l=L[i];
@@ -3150,6 +3154,22 @@ const DEVOUT={
        les adresses du switch lui-même (Self, port VlanN) sont ignorées */
     for(const m of t.matchAll(/^\s*([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(Dynamic|Static|Secure|Self|Learned|Sticky)\s+(\d+)\s+(\S+)\s*$/gim)){if(/^self$/i.test(m[2])||/^(vlan|vl\d|cpu|router|switch)/i.test(m[4]))continue;
       const h=this.mac(m[1]);if(h&&!out.mac.some(x=>x.mac===h)){out.mac.push({vlan:m[3],mac:h,port:this.ifs(m[4])});add(FE('table MAC','MAC table'))}}
+    /* autres constructeurs (D-Link, HPE/Aruba, Huawei/H3C, Juniper, Netgear, TP-Link…) : MAC écrites 00-11-22-33-44-55, 00:11:…, 0011-2233-4455 ou 001122-334455.
+       Table MAC : l'en-tête (VLAN/VID, MAC, Port/Interface) donne l'ordre des colonnes ; table ARP : une IP et une MAC sur la même ligne */
+    const MX=/^(?:[0-9a-f]{2}([-:])[0-9a-f]{2}(?:\1[0-9a-f]{2}){4}|[0-9a-f]{4}([-.])[0-9a-f]{4}\2[0-9a-f]{4}|[0-9a-f]{6}-[0-9a-f]{6})$/i,PX=/^(?:(?:[a-z][a-z-]*|port)\s?\d+(?:[\/:.]\d+)*|\d+(?:[\/:]\d+){0,2})$/i,TY=/^(dynamic|static|learned|secure|sticky|permanent|delete-on-timeout|delete-on-reset|mgmt|management|config|d|s|l|dyn|stat)$/i;
+    let cols=null;
+    for(const l of L){const w=l.trim().split(/\s+/),lw=l.toLowerCase();
+      if(/mac|hardware/.test(lw)&&/port|interface|learned-from|if\b/.test(lw)&&!w.some(x=>MX.test(x))){const pos=k=>{const i=lw.search(k);return i<0?1e9:i};cols={v:pos(/\bvlan\b|\bvid\b/),m:pos(/mac|hardware/),p:pos(/ports?\b|interfaces?\b|learned-from|\bif\b/),ip:pos(/\bip\b|address\s+hardware|\bip address|internet/)};if(!/\bip\b|internet|ip address/.test(lw))cols.ip=1e9;continue}
+      const mi=w.findIndex(x=>MX.test(x));if(mi<0)continue;const h=this.mac(w[mi]);if(!h)continue;const ipi=w.findIndex(x=>/^\d+\.\d+\.\d+\.\d+$/.test(x));
+      if(ipi>=0){if(/^\s*Internet\s/i.test(l)||/\b(local|broadcast|self|incomplete|invalid)\b/i.test(l)||w.slice(mi+1).some(x=>/^(s|static|statique)$/i.test(x)))continue;arp(w[ipi],w[mi],'');continue}
+      if(!cols||cols.m===1e9||out.mac.some(x=>x.mac===h)||/^(ffffffffffff|01005e|3333|0180c2)/.test(h))continue;
+      const bef=w.slice(0,mi).filter(x=>PX.test(x)&&!TY.test(x)),aft=w.slice(mi+1).filter(x=>PX.test(x)&&!TY.test(x));let vlan='',port='';
+      if(cols.v<cols.m)vlan=bef.find(x=>/^\d{1,4}$/.test(x))||'';if(cols.p<cols.m)port=bef.filter(x=>x!==vlan).pop()||'';
+      if(cols.v>cols.m&&cols.p>cols.m){if(cols.v<cols.p){vlan=aft[0]||'';port=aft[1]||''}else{port=aft[0]||'';vlan=aft[1]||''}}
+      else if(cols.p>cols.m)port=aft.pop()||'';
+      else if(cols.v>cols.m)vlan=aft.find(x=>/^\d{1,4}$/.test(x))||'';
+      if(!/^\d{1,4}$/.test(vlan))vlan='';if(!port||/cpu|self|router|switch|vlan|^vl\d/i.test(port)||/\b(cpu|self)\b/i.test(l))continue;
+      out.mac.push({vlan,mac:h,port:this.ifs(port)});add(FE('table MAC','MAC table'))}
     return out},
   /* lignes de comparaison avec le schéma ; src : l'équipement d'où vient la sortie (null : à créer) */
   diff(r,src){const nodes=allNodes(),rows=[],byMac=new Map(),find=(name,ip,mac)=>{const hn=shortHost(name);
@@ -3178,7 +3198,7 @@ const DEVOUT={
   open(pre,pname){if(S.ro)return toast('🔒 Lecture seule');const ns=allNodes().filter(x=>x.pi===S.cur).sort((a,b)=>(PORTS.isNet(b.n)?1:0)-(PORTS.isNet(a.n)?1:0)||nodeName(a.n).localeCompare(nodeName(b.n)));
     const c=fmodal(`<h3>${FE('Importer des sorties d\'équipements','Import device outputs')}</h3>
       <p class="tips" style="margin-top:0">${FE('Collez ce qu\'affiche un switch, un routeur ou un serveur, ou choisissez des fichiers texte (capture PuTTY, journal de session…). Plusieurs sorties à la suite sont acceptées.','Paste what a switch, router or server displays, or choose text files (PuTTY log, session capture…). Several outputs one after the other are accepted.')}</p>
-      <div class="do-cmds"><code>show cdp neighbors detail</code><code>show lldp neighbors detail</code><code>show ip arp</code><code>show mac address-table</code><code>lldpctl</code><code>ip neigh</code><code>arp -a</code></div>
+      <div class="do-cmds"><code>show cdp neighbors detail</code><code>show lldp neighbors detail</code><code>show ip arp</code><code>show mac address-table</code><code>lldpctl</code><code>ip neigh</code><code>arp -a</code><code>show fdb</code><code>show lldp remote_ports</code></div>
       <textarea id="doText" rows="11" spellcheck="false" class="do-text" placeholder="SW-CORE#show cdp neighbors detail&#10;-------------------------&#10;Device ID: SW-ETAGE1&#10;  IP address: 10.0.10.2&#10;Platform: cisco WS-C2960X,  Capabilities: Switch IGMP&#10;Interface: GigabitEthernet1/0/1,  Port ID (outgoing port): GigabitEthernet0/49"></textarea>
       <div class="do-file"><button class="btn" data-dofile>📂 ${FE('Choisir des fichiers…','Choose files…')}</button> <small class="tips" id="doFiles">${FE('ou glissez-les sur la zone de texte (.txt, .log…)','or drop them on the text box (.txt, .log…)')}</small></div>
       <div class="row2" style="margin-top:8px">${F(FE('Sortie de l\'équipement','Output of the device'),`<select id="doSrc"><option value="">${FE('— d\'après l\'invite (ex. SW1#) —','— from the prompt (e.g. SW1#) —')}</option>${ns.map(({n})=>`<option value="${n.id}">${esc(nodeName(n))}</option>`).join('')}<option value="+">${FE('+ Nouvel équipement','+ New device')}</option></select>`)}<div id="doDet" class="do-det tips"></div></div>
