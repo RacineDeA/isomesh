@@ -39,7 +39,7 @@
 - 💻 **Appareils connectés** : chaque session listée dans « Mon compte », déconnexion à distance, alerte quand le compte se connecte depuis une adresse inhabituelle
 - 🏢 **Connexion d'entreprise (SSO OpenID Connect)** : Microsoft Entra ID, Google Workspace, Keycloak, Authentik… avec des droits qui suivent les groupes ([mise en place](#-connexion-dentreprise-sso))
 - 🧱 **Matrice des flux entre zones** : qui parle à qui, sur quels ports et pourquoi, contrôlée selon les recommandations de l'ANSSI et confrontée au schéma ([détails](#-matrice-des-flux-entre-zones))
-- 🔌 **Import de sorties d'équipements** : collez un `show cdp neighbors`, un `show lldp neighbors`, une table ARP ou une table MAC, les voisins et les liaisons sont déduits, ports compris
+- 🔌 **Import de sorties d'équipements** : collez (ou choisissez en fichier) un `show cdp neighbors`, un `show lldp neighbors`, une table ARP ou une table MAC, les voisins et les liaisons sont déduits, ports compris
 - 💾 **Sauvegardes chiffrées** planifiées, vérifiables et restaurables en un clic, y compris sur un serveur neuf ([détails](#-sauvegardes-chiffrées))
 - 🔗 **Journal d'audit infalsifiable** : chaque ligne est scellée avec l'empreinte de la précédente, un bouton vérifie la chaîne
 - 🔏 **Distribution signée** : image Docker signée avec cosign, avec son SBOM ; installeurs publiés avec des empreintes SHA-256 signées ([vérifier](#verifier))
@@ -483,7 +483,7 @@ Un plan réseau vieillit dès qu'on le dessine. Isomesh le confronte au réseau 
 
 **Comparer une version.** **Fichier › Historique des versions › Comparer** : le schéma passe en lecture seule et montre ce qui a changé depuis cette version, ajouts en vert, modifications en orange, suppressions en fantôme rouge. Le panneau détaille chaque changement (par exemple `IP : 10.0.0.10 → 10.0.0.20`) et indique **qui** l'a fait. Créez une version nommée avant des travaux (« Avant migration ») pour comparer ensuite.
 
-**Importer des sorties d'équipements.** **Fichier › Importer › Sorties d'équipements**, puis collez ce qu'affiche l'équipement, plusieurs commandes à la suite si besoin : `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. L'équipement d'origine est reconnu d'après l'invite (`SW-CORE#`), ou choisi dans la liste.
+**Importer des sorties d'équipements.** **Fichier › Importer › Sorties d'équipements**, puis collez ce qu'affiche l'équipement, ou choisissez un ou plusieurs fichiers texte (journal PuTTY, capture de session, `.txt`, `.log`, y compris en UTF-16), plusieurs commandes à la suite si besoin : `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. L'équipement d'origine est reconnu d'après l'invite (`SW-CORE#`), ou choisi dans la liste. Exemple : [sorties-equipements-fictives.txt](exemples/sorties-equipements-fictives.txt).
 
 - **CDP et LLDP** donnent les voisins directs : chacun est relié à l'équipement avec ses deux ports (`Gi1/0/1 ↔ Gi0/49`), placés aussi sur la façade du switch ; son type (switch, routeur, borne Wi-Fi, téléphone, pare-feu) est deviné d'après les capacités annoncées.
 - **ARP** donne les machines connues (IP et adresse MAC) ; celles qui manquent sont placées dans la zone de leur sous-réseau.

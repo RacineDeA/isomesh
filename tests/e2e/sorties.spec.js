@@ -219,3 +219,36 @@ Interface: FastEthernet1/4,  Port ID (outgoing port): eth0
   expect(srvI.icon).toBe('server');
   for (const n of [inv, srvI]) { expect(n.x).toBeGreaterThanOrEqual(20); expect(n.x).toBeLessThan(30); expect(n.y).toBeLessThan(12); }
 });
+
+test('sorties : depuis des fichiers (bouton, PuTTY en UTF-16) et par le bouton Importer, sans copier-coller', async ({ srv, openAs }) => {
+  const path = require('path'), fs = require('fs'), os = require('os');
+  const doc = { v: 1, title: 'Fichiers', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    { kind: 'node', id: 'sw', icon: 'switch', x: 2, y: 2, label: 'SW-CORE', info: { hostname: 'SW-CORE', ports: 24 } }] }] };
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Fichiers', doc } }); const id = (await r.json()).id;
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  const ex = fs.readFileSync(path.join(__dirname, '../../exemples/sorties-equipements-fictives.txt'), 'utf8');
+  const cut = ex.indexOf('SW-CORE#show ip arp');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sorties-'));
+  const f1 = path.join(dir, 'cdp-lldp.log'), f2 = path.join(dir, 'arp-mac.txt');
+  fs.writeFileSync(f1, ex.slice(0, cut));
+  fs.writeFileSync(f2, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(ex.slice(cut).replace(/\n/g, '\r\n'), 'utf16le')])); // capture PowerShell / PuTTY
+  // deux fichiers choisis d'un coup par le bouton de la fenêtre : textes mis bout à bout
+  await page.evaluate(() => DEVOUT.open());
+  const fc = page.waitForEvent('filechooser');
+  await page.click('[data-dofile]');
+  await (await fc).setFiles([f1, f2]);
+  await expect(page.locator('#doFiles')).toContainText('cdp-lldp.log, arp-mac.txt');
+  await expect(page.locator('#doDet')).toContainText('3 voisin(s)');
+  await expect(page.locator('#doDet')).toContainText('2 entrée(s) ARP');
+  await expect(page.locator('#doDet')).toContainText('6 adresse(s) de la table MAC');
+  await expect(page.locator('#doDet')).toContainText('SW-CORE');
+  expect(await page.inputValue('#doText')).not.toContain('\r');
+  await page.evaluate(() => closeModals());
+  // le même fichier ouvert par Importer (ou glissé sur le schéma) ouvre la fenêtre, déjà remplie
+  await page.locator('#fAny').setInputFiles(path.join(__dirname, '../../exemples/sorties-equipements-fictives.txt'));
+  await expect(page.locator('#doFiles')).toContainText('sorties-equipements-fictives.txt');
+  await expect(page.locator('#doDet')).toContainText('3 voisin(s)');
+  await page.click('[data-dogo]');
+  await expect(page.locator('#cmpPanel')).toContainText('SW-ETAGE1');
+});
