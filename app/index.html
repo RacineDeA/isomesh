@@ -3092,6 +3092,9 @@ function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)
    On colle ce que l'équipement affiche ; Isomesh en déduit ses voisins directs (CDP, LLDP : liaison certaine, ports compris),
    les machines connues (ARP : IP et adresse MAC) et, avec la table MAC d'un switch, le port où chacune est branchée.
    Rien n'est appliqué sans passer par le panneau de comparaison, ligne par ligne. Aucun accès aux équipements : du texte collé. */
+/* fabricant d'après le début de l'adresse MAC (OUI), liste intégrée : rien n'est demandé à l'extérieur. L'icône n'est changée que pour les fabricants d'un seul type d'appareil */
+const OUI={T:[["VMware", "vm", ["005056", "000c29", "000569", "001c14"]], ["Microsoft Hyper-V", "vm", ["00155d"]], ["VirtualBox", "vm", ["080027"]], ["QEMU/KVM", "vm", ["525400"]], ["Proxmox", "vm", ["bc2411"]], ["Xen", "vm", ["00163e"]], ["Yealink", "voip", ["001565", "805ec0", "805e0c"]], ["Polycom", "voip", ["0004f2", "64167f"]], ["Snom", "voip", ["000413"]], ["Grandstream", "voip", ["000b82", "c074ad"]], ["Axis", "camera", ["00408c", "accc8e", "b8a44f"]], ["Hikvision", "camera", ["4419b6", "bcad28", "c056e3", "4cbd8f", "2857be"]], ["Dahua", "camera", ["3cef8c", "9002a9", "e0508b"]], ["Hanwha Vision", "camera", ["000918"]], ["APC", "ups", ["00c0b7", "282986"]], ["Eaton", "ups", ["002085"]], ["Synology", "storage", ["001132", "9009d0"]], ["QNAP", "storage", ["245ebe", "00089b"]], ["Brother", "printer", ["008077", "30055c", "001ba9"]], ["Lexmark", "printer", ["000400", "0021b7"]], ["Kyocera", "printer", ["00c0ee"]], ["Ricoh", "printer", ["002673", "583879"]], ["Xerox", "printer", ["0000aa", "9c934e"]], ["Epson", "printer", ["0026ab", "64eb8c"]], ["Konica Minolta", "printer", ["00206b"]], ["Supermicro", "server", ["002590", "ac1f6b"]], ["Raspberry Pi", "", ["b827eb", "dca632", "e45f01", "d83add", "2ccf67"]], ["Dell", "", ["001422", "f8bc12", "b8ac6f", "1866da", "d4bed9"]], ["Ubiquiti", "", ["24a43c", "0418d6", "802aa8", "f09fc2", "788a20", "fcecda"]]],
+  M:null,get(h){h=String(h||'').toLowerCase();if(!this.M){this.M=new Map();for(const[v,i,l]of this.T)for(const o of l)this.M.set(o,{vendor:v,icon:i})}if(h.length===12&&parseInt(h[1],16)&2)return{vendor:FE('adresse aléatoire (Wi-Fi privé, machine virtuelle…)','random address (private Wi-Fi, virtual machine…)'),icon:'',rnd:true};return this.M.get(h.slice(0,6))||null}};
 const DEVOUT={
   mac(s){const h=String(s||'').toLowerCase().replace(/[^0-9a-f]/g,'');return h.length===12?h:''},
   macFmt(h){return h.match(/../g).join(':')},
@@ -3189,7 +3192,7 @@ const DEVOUT={
     const hosts=r.arp.map(a=>({ip:a.ip,mac:a.mac})),seenN=new Set();for(const e of byMac.values())if(!hosts.some(h=>h.mac===e.mac))hosts.push({ip:'',mac:e.mac});
     const findH=(ip,mac)=>(ip&&nodes.find(x=>ipsOf(x.n).includes(ip)))||(mac&&nodes.find(x=>macOf(x.n)===mac))||null;
     for(const h of hosts){const acc=byMac.get(h.mac),m=findH(h.ip,h.mac);if(m&&sn&&m.n.id===sn.id)continue;if(m){if(seenN.has(m.n.id))continue;seenN.add(m.n.id)}
-      if(!m){if(h.ip&&neighIp.has(h.ip))continue;if(h.ip||acc)rows.push({t:'add',k:'host',x:h,acc,port:acc?acc.port:'',on:!!h.ip});continue}
+      if(!m){if(h.ip&&neighIp.has(h.ip))continue;if(h.ip||acc)rows.push({t:'add',k:'host',x:h,acc,port:acc?acc.port:'',on:!!h.ip||!r.arp.length});continue}
       const f=[];if(!macOf(m.n))f.push({k:'mac',old:'',new:this.macFmt(h.mac)});if(h.ip&&!ipsOf(m.n).includes(h.ip))f.push({k:'ip',old:(m.n.info||{}).ip||'',new:h.ip});
       if(acc&&sn&&!linked(sn,m.n)&&!done.has(m.n.id)){rows.push({t:'link',k:'host',x:h,n:m.n,p:m.p,port:acc.port,f,on:true});done.add(m.n.id)}
       else if(f.length)rows.push({t:'mod',n:m.n,p:m.p,f,on:true});else rows.push({t:'same',n:m.n,p:m.p})}
@@ -3222,9 +3225,9 @@ const DEVOUT={
   compare(r,src){closeModals();if(S.preview)stopPreview();const rows=this.diff(r,src),list=rows.filter(x=>x.t!=='same'),same=rows.length-list.length;
     S.mark=new Map(list.filter(x=>x.n).map(x=>[x.n.id,x.t==='link'?'add':x.t]));if(src.n)S.mark.set(src.n.id,'mod');render();
     const title=x=>x.t==='add'?(x.k==='neigh'?x.x.name||x.x.ip:x.x.ip||this.macFmt(x.x.mac)):nodeName(x.n),
-      sub=x=>x.k==='neigh'?[x.x.ip,x.x.plat,x.port&&x.port].filter(Boolean).join(' · '):[x.x&&x.x.ip,x.x&&this.macFmt(x.x.mac),x.port?FE('port ','port ')+x.port:''].filter(Boolean).join(' · ');
+      sub=x=>x.k==='neigh'?[x.x.ip,x.x.plat,x.port&&x.port].filter(Boolean).join(' · '):[x.x&&x.x.ip,x.x&&this.macFmt(x.x.mac),x.x&&(OUI.get(x.x.mac)||{}).vendor,x.port?FE('port ','port ')+x.port:'',x.acc&&x.acc.vlan?'VLAN '+x.acc.vlan:''].filter(Boolean).join(' · ');
     const draw=()=>{const g=t=>list.map((x,i)=>[x,i]).filter(([x])=>x.t===t),n=list.filter(x=>x.on).length,sname=src.n?nodeName(src.n):src.name;
-      const row=([x,i])=>cmpRow(x.t==='link'?'add':x.t,`<label class="cmp-ck"><input type="checkbox" data-ci="${i}"${x.on?' checked':''}><b>${esc(title(x))}</b></label><small>${esc(x.t==='add'||x.t==='link'?sub(x):'')}${x.p?' · '+esc(x.p.name):''}</small>${x.f&&x.f.length?`<small>${x.f.map(f=>`${f.k==='mac'?'MAC':cmpLbl(f.k)}${FE(' : ',': ')}<s>${esc(f.old||'—')}</s> → ${esc(f.new)}`).join('<br>')}</small>`:''}${x.t==='add'&&x.k==='host'&&!x.x.ip?`<small>${FE('MAC seule (pas d\'IP connue) : décochée par défaut','MAC only (no known IP): unticked by default')}</small>`:''}`,x.n?`data-cloc="${esc(x.n.id)}"`:'');
+      const row=([x,i])=>cmpRow(x.t==='link'?'add':x.t,`<label class="cmp-ck"><input type="checkbox" data-ci="${i}"${x.on?' checked':''}><b>${esc(title(x))}</b></label><small>${esc(x.t==='add'||x.t==='link'?sub(x):'')}${x.p?' · '+esc(x.p.name):''}</small>${x.f&&x.f.length?`<small>${x.f.map(f=>`${f.k==='mac'?'MAC':cmpLbl(f.k)}${FE(' : ',': ')}<s>${esc(f.old||'—')}</s> → ${esc(f.new)}`).join('<br>')}</small>`:''}${x.t==='add'&&x.k==='host'&&!x.x.ip?`<small>${(r.arp.length?FE('MAC seule (pas d\'IP connue) : décochée par défaut','MAC only (no known IP): unticked by default'):FE('MAC seule : l\'IP et le nom viendront d\'un inventaire CSV ou d\'un scan','MAC only: IP and name will come from a CSV inventory or a scan'))}</small>`:''}`,x.n?`data-cloc="${esc(x.n.id)}"`:'');
       CMP.open(`<div class="cmp-h"><b>⇄ ${FE('Sorties de ','Outputs of ')}${esc(sname)}</b><button class="lb" data-cmpx title="${FE('Annuler','Cancel')}">✕</button></div>
         <small class="cmp-sub">${esc(r.fmt.join(', '))} · ${same} ${FE('déjà sur le schéma','already on the diagram')}${src.n?'':' · '+FE('l\'équipement sera créé','the device will be created')}</small>
         <div class="cmp-chips"><span class="chip add">+${g('add').length} ${FE('nouveau(x)','new')}</span><span class="chip add">⟷ ${g('link').length} ${FE('liaison(s)','link(s)')}</span><span class="chip mod">~${g('mod').length} ${FE('complété(s)','completed')}</span></div>
@@ -3245,7 +3248,16 @@ const DEVOUT={
     /* grille compacte (au plus 8 colonnes, 4 cases d'écart), rangées de plus en plus loin de l'équipement : plus de longue file de machines */
     const lane=(n,dy)=>{const out=[];if(!n)return out;const cols=Math.max(1,Math.min(n,8,Math.ceil(Math.sqrt(n*2)))),sg=dy<0?-1:1;
       for(let k=0;out.length<n&&k<n*6+64;k++){const c=k%cols,r=Math.floor(k/cols),q={x:Math.round(sn.x+(c-(cols-1)/2)*4),y:sn.y+dy+sg*r*4};if(!occ(q.x,q.y,3)){out.push(q);rsv.push(q)}}return out};
-    const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!ipZone(x)).length,6);
+    /* machines sans zone d'adresse mais avec un VLAN (table MAC) : dans la zone de ce VLAN, créée devant l'équipement si elle n'existe pas */
+    const vzs=new Map(),vOf=x=>x.k!=='neigh'&&x.acc&&/^\d{1,4}$/.test(String(x.acc.vlan||''))?String(+x.acc.vlan):'';
+    {const cnt=new Map();for(const x of rows)if(x.t==='add'&&!ipZone(x)&&vOf(x))cnt.set(vOf(x),(cnt.get(vOf(x))||0)+1);let ox=0;const tot=[...cnt.values()].reduce((a,b)=>a+Math.max(1,Math.min(b,8,Math.ceil(Math.sqrt(b*2))))*4+4,0);
+      for(const[v,n]of[...cnt].sort((a,b)=>+a[0]-+b[0])){const cols=Math.max(1,Math.min(n,8,Math.ceil(Math.sqrt(n*2))));
+        let z=pg.items.find(i=>i.kind==='zone'&&(String(i.vlan||'')===v||new RegExp('\\bvlan\\s*0*'+v+'\\b','i').test(i.label||'')));
+        if(z){if(!pg.items.some(i=>i.kind==='node'&&inZone(i,z))&&z.w<cols*4+1)z.w=cols*4+1}
+        else{const pal=['#4f7cf7','#22c55e','#f97316','#a855f7','#06b6d4','#eab308','#ec4899'];z=mkZone(Math.round(sn.x-tot/2+ox),sn.y+5,cols*4+1,4,{label:'VLAN '+v,vlan:v,color:pal[vzs.size%pal.length]});pg.items.unshift(z)}
+        ox+=cols*4+4;vzs.set(v,z)}}
+    const zoneOf=x=>ipZone(x)||(vOf(x)&&vzs.get(vOf(x)))||null;
+    const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!zoneOf(x)).length,6);
     const near=up=>(up?upQ:dnQ).shift()||freeSpot(pg);
     const inZ=z=>{let q;const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y;rsv.push(q);return q};
     const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
@@ -3256,8 +3268,8 @@ const DEVOUT={
       if(x.t==='link'){setF(x.n,x.f);link(x.n,x.k==='neigh'?x.x.lport:x.port,x.k==='neigh'?x.x.rport:'',x.k==='neigh'?x.port:x.port);continue}
       if(x.k==='neigh'){const ic=this.icon(x.x.caps,x.x.plat,x.x.name),zn=/^(switch|router|firewall|wifi)$/.test(ic)?null:ipZone(x),q=zn?inZ(zn):near(1),n=mkNode(ic,q.x,q.y,{label:x.x.name||x.x.ip,info:{hostname:x.x.name||'',ip:x.x.ip||'',model:x.x.plat||''}});if(x.x.ip&&x.x.name)n.sub='{ip}';pg.items.push(n);a++;link(n,x.x.lport,x.x.rport,x.port);continue}
       /* machine connue par ARP / table MAC : dans la zone de son sous-réseau, sinon près de l'équipement */
-      const z=ipZone(x),q=z?inZ(z):near(0);
-      const n=mkNode('desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)]]});pg.items.push(n);a++;
+      const z=zoneOf(x),q=z?inZ(z):near(0),ou=OUI.get(x.x.mac);
+      const n=mkNode(ou&&ou.icon||'desktop',q.x,q.y,{label:x.x.ip||this.macFmt(x.x.mac),info:{ip:x.x.ip||''},custom:[['MAC',this.macFmt(x.x.mac)],...(ou?[[FE('Fabricant','Vendor'),ou.vendor]]:[])]});if(ou&&!ou.rnd)n.sub=ou.vendor;pg.items.push(n);a++;
       if(x.acc)link(n,x.acc.port,'',x.acc.port);else{const sw=z&&pg.items.find(i=>i.kind==='node'&&i.icon==='switch'&&inZone(i,z));if(sw)pg.items.push(mkConn({id:n.id},{id:sw.id},{media:'ethernet',color:MEDIA.ethernet.color,width:2,style:'solid',arrow:'none',route:'xy',guess:true}))}}
     CMP.close();commit();render();requestAnimationFrame(fit);if($('#invTable'))renderInvTable();
     toast(FE(`Sorties appliquées : ${a} équipement(s), ${l} liaison(s), ${m} complété(s) · ⌘Z pour annuler`,`Outputs applied: ${a} device(s), ${l} link(s), ${m} completed · ⌘Z to undo`))}};

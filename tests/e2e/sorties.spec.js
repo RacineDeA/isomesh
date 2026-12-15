@@ -296,3 +296,27 @@ test('sorties : 24 machines d\'une table MAC rangées en grille compacte, pas su
   expect(box.h).toBeGreaterThan(0);
   expect(box.free).toBe(true);
 });
+
+test('sorties : zone par VLAN de la table MAC, type d\'appareil d\'après le fabricant, puis noms et IP complétés par un inventaire CSV avec MAC (baux DHCP)', async ({ localPage: page }) => {
+  let t = 'SW-ATELIER#show mac-address-table\n\nVLAN     MAC Address         Type      Ports\n-------  ------------------  --------  ------------------------\n';
+  for (let i = 1; i <= 6; i++) t += `50       F0-1F-AF-AA-01-0${i}   Dynamic   eth1/0/${i}\n`;
+  t += '20       00-15-65-11-22-33   Dynamic   eth1/0/15\n30       AC-CC-8E-01-02-03   Dynamic   eth1/0/17\n30       30-05-5C-01-02-03   Dynamic   eth1/0/18\n';
+  const z = await page.evaluate(x => {
+    S.doc.pages[S.cur].items = [mkNode('switch', 0, 0, { label: 'SW-ATELIER', info: { hostname: 'SW-ATELIER', ports: 28 } }),
+      mkZone(-30, 20, 6, 6, { label: 'VLAN 50 — Bureaux', color: '#4f7cf7' })]; commit();
+    const r = DEVOUT.parse(x), src = DEVOUT.source(r, ''); DEVOUT.apply(DEVOUT.diff(r, src).filter(y => y.t !== 'same'), src, r);
+    return page().items.filter(i => i.kind === 'zone').map(zz => [zz.label, page().items.filter(i => i.kind === 'node' && inZone(i, zz)).map(n => n.icon + (n.sub ? ':' + n.sub : '')).sort()]).sort();
+  }, t);
+  // la zone « VLAN 50 » existante est réutilisée (élargie car vide), les VLAN 20 et 30 sont créés
+  expect(z).toEqual([
+    ['VLAN 20', ['voip:Yealink']],
+    ['VLAN 30', ['camera:Axis', 'printer:Brother']],
+    ['VLAN 50 — Bureaux', Array(6).fill('desktop')]]);
+  // inventaire CSV issu de l'AD et des baux DHCP : rapproché par la MAC, il donne nom, IP et OS aux postes « MAC seule »
+  const csv = 'Nom;Type;Hostname;IP;MAC;OS\nPC-COMPTA-01;Poste;pc-compta-01.lab.local;10.0.50.11;F0:1F:AF:AA:01:01;Windows 11 Pro\n';
+  await page.evaluate(c => importCSV(c, 'ad-isomesh.csv', true), csv);
+  await expect(page.locator('#cmpPanel')).toContainText('PC-COMPTA-01');
+  await page.locator('#cmpPanel [data-cmpok]').click();
+  const n = await page.evaluate(() => { const x = page().items.find(i => i.kind === 'node' && i.label === 'PC-COMPTA-01'); return x && [x.info.ip, x.info.hostname, x.info.os, (x.custom || []).find(c => c[0] === 'MAC')[1]]; });
+  expect(n).toEqual(['10.0.50.11', 'pc-compta-01.lab.local', 'Windows 11 Pro', 'f0:1f:af:aa:01:01']);
+});
