@@ -11,6 +11,7 @@ const SIEGE = ['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt'
 const SECRETS = /SECRET|COMMUNAUTE|PASSWORD-DLINK|ENC SH2|\$9\$|\$6\$|\$2y\$|\$1\$/;
 
 const choisir = async (page, files) => {
+  await page.evaluate(() => { $('#toast').textContent = ''; });
   await page.evaluate(() => CMDX.import());
   await page.locator('[data-imp="config"]').click();
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-cfgf]').click()]);
@@ -179,4 +180,29 @@ test('serveur : l\'import depuis l\'accueil crée un schéma avec ses flux', asy
   const r = await (await srv.admin.api.get('/api/diagrams/' + id)).json(), doc = r.doc || r;
   expect(doc.flows.length).toBe(13);
   expect(JSON.stringify(doc)).not.toMatch(SECRETS);
+});
+
+test('fichiers venus de Windows : UTF-16 (PowerShell « > »), copie PuTTY avec « --More-- », sauvegardes chiffrées expliquées', async ({ localPage: page }) => {
+  const ios = fs.readFileSync(CFG('SW-ETAGE1-ios.txt'), 'utf8');
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfg-'));
+  const u16 = path.join(tmp, 'SW-ETAGE1-utf16.txt');
+  fs.writeFileSync(u16, Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(ios.replace(/\n/g, '\r\n'), 'utf16le')]));
+  const putty = path.join(tmp, 'putty.log');
+  fs.writeFileSync(putty, '=~=~=~=~=~=~=~=~=~=~=~= PuTTY log 2026.12.15 =~=~=~=~=~=~=~=~=~=~=~=\r\nSW-ETAGE1#show running-config\r\n' +
+    ios.replace('interface GigabitEthernet0/25', ' --More-- \b\b\b\b\b\b\b\b\b\b          \b\b\b\b\b\b\b\b\b\binterface GigabitEthernet0/25').replace(/\n/g, '\r\n'));
+  const chiffre = path.join(tmp, 'FW-chiffre.conf');
+  fs.writeFileSync(chiffre, Buffer.concat([Buffer.from('#FGBK'), Buffer.from(Array.from({ length: 400 }, (_, i) => (i * 37) % 256))]));
+  for (const f of [u16, putty]) {
+    await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); $('#toast').textContent = ''; });
+    await page.locator('#fAny').setInputFiles(f);
+    await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
+    const n = await page.evaluate(() => { const p = S.doc.pages[S.doc.pages.length - 1]; const sw = p.items.find(i => i.label === 'SW-ETAGE1'); return sw && { ip: sw.info.ip, desc: /Uplink SW-CORE/.test(sw.desc) }; });
+    expect(n, f).toEqual({ ip: '10.0.99.11', desc: true });
+  }
+  await page.evaluate(() => { $('#toast').textContent = ''; });
+  await page.locator('#fAny').setInputFiles(chiffre);
+  await page.waitForFunction(() => /Aucune configuration/.test($('#toast').textContent));
+  expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/FW-chiffre\.conf : sauvegarde binaire ou chiffrée/);
+  expect(await page.evaluate(() => [CFGIMP.why('sysname CORE\n#\ninterface Vlanif10'), CFGIMP.why('---- BEGIN config.xml ----\nabc')]))
+    .toEqual(['format Huawei / H3C, pas encore pris en charge', 'sauvegarde pfSense chiffrée : refaites-la sans cocher « Encrypt this configuration file »']);
 });
