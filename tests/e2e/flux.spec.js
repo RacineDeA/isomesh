@@ -117,3 +117,24 @@ test('matrice des flux : un « Tout → Tout » autorisé apparaît dans chaque 
   await expect(page.locator('td.fl-c.ok')).toHaveCount(9);
   await expect(page.locator('td.fl-c.gap')).toHaveCount(0);
 });
+
+test('matrice des flux : export CSV de politique FortiGate, objets et services résolus avec les sections du fichier', async ({ localPage: page }) => {
+  await page.evaluate(d => loadDoc(d), DOC);
+  await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); $('#toast').textContent = ''; });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-fla="csvin"]').click()]);
+  await fc.setFiles([require('path').join(__dirname, '../../exemples/fortigate-politique-fictive.csv')]);
+  await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
+  expect(await page.evaluate(() => $('#toast').textContent)).toContain('9 flux importé(s)');
+  expect(await page.evaluate(() => $('#toast').textContent)).toContain('comptées comme « Tout » : « INVITES »');
+  const got = await page.evaluate(() => S.doc.flows.map(f => [f.name, f.act, FLOWS.eName(f.src), FLOWS.eName(f.dst), f.proto, f.ports]));
+  expect(got).toEqual([
+    ['LAN > WAN Web', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '80, 443'],
+    ['LAN > WAN DNS NTP', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP/UDP', '53, 123'],
+    ['Téléphonie sortante', 'allow', '10.0.2.30/32', 'Internet', 'TCP/UDP', '5070'],
+    ['Téléphonie entrante', 'allow', 'Internet', '10.0.2.30/32', 'TCP/UDP', '5070'],
+    ['Supervision', 'allow', 'LAN (10.0.2.0/24)', 'Internet', 'TCP', '9443'],
+    ['DMZ > LAN base', 'allow', 'WEB-01', 'BDD-01', 'TCP', '3306'],
+    ['VPN vers LAN', 'allow', '10.212.134.192/27', 'LAN (10.0.2.0/24)', 'TCP', '445, 3389'],
+    ['Invités > WAN', 'allow', 'Tout', 'Internet', 'IP', ''],
+    ['Politique par défaut', 'deny', 'LAN (10.0.2.0/24)', 'Internet', 'IP', '']]);
+});
