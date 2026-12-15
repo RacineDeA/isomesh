@@ -4249,12 +4249,14 @@ const CFGIMP={
     const ip=v=>{v=String(v||'').trim();if(/^\d{4,10}$/.test(v)&&+v<4294967296)v=n2ip(+v>>>0);return ip2n(v)!=null&&v!=='0.0.0.0'?v:''};
     const idx=pre=>{const out=[];const re=new RegExp('^'+pre+'_(\\d+)$');for(const k in m){const q=k.match(re);if(q)out.push(+q[1])}return out.sort((a,b)=>a-b)};
     d.host=g('firewallName')||g('sysName')||g('applianceName');const mod=g('shortProdName')||g('productName');if(mod)d.model=/sonicwall/i.test(mod)?mod:'SonicWall '+mod;const ver=g('firmwareVersion')||g('buildNum');if(ver)d.os+=' '+ver.replace(/^SonicOS\s*(Enhanced\s*)?/i,'');
-    const wanZ=new Set(['wan']);for(const i of idx('zoneObjId')){const z=g('zoneObjId_'+i);if(z&&g('zoneObjZoneType_'+i)==='1')wanZ.add(z.toLowerCase())}
+    /* zone côté Internet : par son nom (WAN…) ou parce qu'une de ses interfaces a une adresse publique ; le code de type de zone varie selon les versions, on ne s'y fie pas */
+    const wanZ=new Set();for(const i of idx('zoneObjId')){const z=g('zoneObjId_'+i);if(/^(wan|untrust(ed)?|internet|outside|external)$/i.test(z))wanZ.add(z.toLowerCase())}wanZ.add('wan');
+    const pub=a=>a&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|127\.)/.test(a);
     for(const n of idx('iface_name')){const nm=g('iface_name_'+n);if(!nm)continue;const vl=g('iface_vlan_tag_'+n),i=this.ifc(d,vl&&vl!=='0'&&!/:V\d+$/i.test(nm)?nm+':V'+vl:nm);if(vl&&vl!=='0')i.vlan=vl;
-      i.zone=g('interface_Zone_'+n)||g('iface_zone_'+n);if(i.zone&&wanZ.has(i.zone.toLowerCase()))i.wan=true;i.desc=g('iface_comment_'+n);
+      i.zone=g('interface_Zone_'+n)||g('iface_zone_'+n);i.desc=g('iface_comment_'+n);
       let a='',k='';for(const f of['iface_lan_ip','iface_static_ip','iface_mgmt_ip','iface_ip']){a=ip(g(f+'_'+n));if(a){k=ip(g(f.replace(/_ip$/,'_mask')+'_'+n))||g(f.replace(/_ip$/,'_mask')+'_'+n);break}}
-      if(a&&k&&this.len(k)!=null)i.addrs.push({ip:a,len:this.len(k)});else if(i.wan&&!a)i.dhcp=true;
-      const gw=ip(g('iface_static_gateway_'+n))||ip(g('iface_lan_default_gw_'+n));if(gw&&i.wan)d.gw.push(gw)}
+      if(a&&k&&this.len(k)!=null)i.addrs.push({ip:a,len:this.len(k)});if(pub(a)&&i.zone)wanZ.add(i.zone.toLowerCase());i._gw=ip(g('iface_static_gateway_'+n));i._a=a}
+    for(const i of d.ifs){if(i.zone&&wanZ.has(i.zone.toLowerCase()))i.wan=true;if(i.wan&&!i._a)i.dhcp=true;if(i.wan&&i._gw)d.gw.push(i._gw);delete i._gw;delete i._a}
     for(const n of idx('addrObjId')){const nm=g('addrObjId_'+n),t=+g('addrObjType_'+n),a1=ip(g('addrObjIp1_'+n)),a2=g('addrObjIp2_'+n),z=g('addrObjZone_'+n);if(!nm)continue;
       if(t===8){d.grp[nm]=d.grp[nm]||[];continue}let e=null;
       if(t===1&&a1)e={cidr:a1+'/32',name:nm};else if(t===2&&a1&&ip(a2))e={range:[a1,ip(a2)],name:nm};else if(t===4&&a1&&this.len(ip(a2)||a2)!=null)e={cidr:this.net(a1,this.len(ip(a2)||a2)),name:nm};
