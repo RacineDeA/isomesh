@@ -11,6 +11,7 @@ const SIEGE = ['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt'
 const SECRETS = /SECRET|COMMUNAUTE|PASSWORD-DLINK|ENC SH2|\$9\$|\$6\$|\$2y\$|\$1\$/;
 
 const choisir = async (page, files) => {
+  await page.evaluate(() => { $('#toast').textContent = ''; });
   await page.evaluate(() => CMDX.import());
   await page.locator('[data-imp="config"]').click();
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-cfgf]').click()]);
@@ -165,7 +166,9 @@ test('règles de pare-feu ajoutées à la matrice d\'un schéma existant, sans d
 test('un fichier de configuration ouvert ou glissé seul est reconnu ; un texte quelconque ne l\'est pas', async ({ localPage: page }) => {
   await page.locator('#fAny').setInputFiles(CFG('SW-ETAGE1-ios.txt'));
   await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
-  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node').map(n => n.label))).toEqual(['SW-ETAGE1']);
+  // switch seul : sa passerelle par défaut (absente des fichiers) est ajoutée comme routeur déduit, relié par son port montant
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node').map(n => n.label))).toEqual(['Passerelle 10.0.99.1', 'SW-ETAGE1']);
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'conn').map(c => [c.guess, c.pa]))).toEqual([[true, 25]]);
   expect(await page.evaluate(() => ['Internet -> FW -> LAN', 'hello\nworld', '<nmaprun></nmaprun>'].map(t => CFGIMP.detect(t)))).toEqual([null, null, null]);
 });
 
@@ -179,4 +182,40 @@ test('serveur : l\'import depuis l\'accueil crée un schéma avec ses flux', asy
   const r = await (await srv.admin.api.get('/api/diagrams/' + id)).json(), doc = r.doc || r;
   expect(doc.flows.length).toBe(13);
   expect(JSON.stringify(doc)).not.toMatch(SECRETS);
+});
+
+test('fichiers venus de Windows : UTF-16 (PowerShell « > »), copie PuTTY avec « --More-- », sauvegardes chiffrées expliquées', async ({ localPage: page }) => {
+  const ios = fs.readFileSync(CFG('SW-ETAGE1-ios.txt'), 'utf8');
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfg-'));
+  const u16 = path.join(tmp, 'SW-ETAGE1-utf16.txt');
+  fs.writeFileSync(u16, Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(ios.replace(/\n/g, '\r\n'), 'utf16le')]));
+  const putty = path.join(tmp, 'putty.log');
+  fs.writeFileSync(putty, '=~=~=~=~=~=~=~=~=~=~=~= PuTTY log 2026.12.15 =~=~=~=~=~=~=~=~=~=~=~=\r\nSW-ETAGE1#show running-config\r\n' +
+    ios.replace('interface GigabitEthernet0/25', ' --More-- \b\b\b\b\b\b\b\b\b\b          \b\b\b\b\b\b\b\b\b\binterface GigabitEthernet0/25').replace(/\n/g, '\r\n'));
+  const chiffre = path.join(tmp, 'FW-chiffre.conf');
+  fs.writeFileSync(chiffre, Buffer.concat([Buffer.from('#FGBK'), Buffer.from(Array.from({ length: 400 }, (_, i) => (i * 37) % 256))]));
+  for (const f of [u16, putty]) {
+    await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); $('#toast').textContent = ''; });
+    await page.locator('#fAny').setInputFiles(f);
+    await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
+    const n = await page.evaluate(() => { const p = S.doc.pages[S.doc.pages.length - 1]; const sw = p.items.find(i => i.label === 'SW-ETAGE1'); return sw && { ip: sw.info.ip, desc: /Uplink SW-CORE/.test(sw.desc) }; });
+    expect(n, f).toEqual({ ip: '10.0.99.11', desc: true });
+  }
+  await page.evaluate(() => { $('#toast').textContent = ''; });
+  await page.locator('#fAny').setInputFiles(chiffre);
+  await page.waitForFunction(() => /Aucune configuration/.test($('#toast').textContent));
+  expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/FW-chiffre\.conf : sauvegarde binaire ou chiffrée/);
+  expect(await page.evaluate(() => [CFGIMP.why('sysname CORE\n#\ninterface Vlanif10'), CFGIMP.why('---- BEGIN config.xml ----\nabc')]))
+    .toEqual(['format Huawei / H3C, pas encore pris en charge', 'sauvegarde pfSense chiffrée : refaites-la sans cocher « Encrypt this configuration file »']);
+});
+
+test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name », sans ligne hostname)', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); });
+  await choisir(page, ['SW-ATELIER-dgs1520.txt']);
+  const d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.nodes['SW-ATELIER']).toMatchObject({ icon: 'switch', info: { hostname: 'SW-ATELIER', ip: '10.50.40.21', model: 'DGS-1520-28', os: 'D-Link 1.00.029', vlan: '40, 41, 200', ports: 9 } });
+  expect(d.zones).toEqual([{ label: 'VLAN 40 — ADMIN', cidr: '10.50.40.0/24', vlan: '40' }]);
+  expect(d.conns).toEqual([expect.objectContaining({ a: 'SW-ATELIER', b: 'Passerelle 10.50.40.1', guess: true, pa: 1 })]);
+  expect(d.nodes['fr.pool.ntp.org']).toBeUndefined();          // « ip host » hors des réseaux de l'équipement : pas de machine
 });

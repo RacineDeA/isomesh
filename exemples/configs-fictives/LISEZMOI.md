@@ -9,6 +9,6 @@ Les faux secrets (`SECRET-…`, `ENC …`) servent aux tests : ils ne doivent ja
 | Siège | `FW-01-fortigate.conf` (FortiGate), `SW-CORE-ios-xe.txt` (Cisco Catalyst 9300), `SW-ETAGE1-ios.txt` (Cisco IOS), `SW-ETAGE2-dlink.cfg` (D-Link DGS-1210, ancienne syntaxe) |
 | Agence | `FW-AGENCE-pfsense.xml` (pfSense), `SW-AGENCE-dgs1510.txt` (D-Link DGS-1510, syntaxe standard) |
 | Datacenter | `FW-DC-asa.txt` (Cisco ASA), `SW-DC-nxos.txt` (Cisco Nexus) |
-| Autres | `FW-JUNIPER-srx.conf` (Juniper SRX), `FW-SONICWALL.txt` (SonicWall SonicOS) |
+| Autres | `FW-JUNIPER-srx.conf` (Juniper SRX), `FW-SONICWALL.txt` (SonicWall SonicOS), `SW-ATELIER-dgs1520.txt` (D-Link DGS-1520 empilé, seul : sa passerelle est déduite) |
 
 Importez les fichiers d'un même site ensemble : les liaisons entre équipements sont déduites des descriptions d'interfaces et des réseaux partagés.

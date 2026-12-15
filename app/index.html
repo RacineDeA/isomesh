@@ -3843,6 +3843,7 @@ const CFGIMP={
     if(/^\s*access-rule ipv4 from /m.test(t)||/^\s*ip-assignment \S+ \S+/m.test(t)||/^\s*firewall-name /m.test(t))return'sonicos';
     if(/^\s*#\s+D[EGX]S-\S+.*Configuration/im.test(t)||(/^config (ipif|snmp system_name|vlan \S+ (add|delete))\b/m.test(t)&&/^create vlan /m.test(t)))return'dlink';
     if(/^(ASA|PIX|FWSM) Version /m.test(t)||(/^\s+nameif \S+/m.test(t)&&/^\s+security-level \d+/m.test(t)))return'asa';
+    if(/^[!#].*\b(?:DGS|DES|DXS)-\d|D-Link Corporation/m.test(t)&&/^interface \S+/m.test(t)&&/^\s+switchport |^interface Vlan ?\d/m.test(t))return'ios';
     if(/^hostname \S+/m.test(t)&&/^interface \S+/m.test(t)){if(/^(feature|vdc) \S+/m.test(t)||/NX-?OS|^switchname /m.test(t))return'nxos';return'ios'}
     if(/^switchname \S+/m.test(t)&&/^interface \S+/m.test(t))return'nxos';
     return null},
@@ -3883,7 +3884,8 @@ const CFGIMP={
     const pid=(t.match(/^license udi pid (\S+)/m)||t.match(/^!\s*(?:Model|Hardware)[:\s]+(\S+)/mi)||[])[1];if(pid)d.model=pid;
     if(/^ip routing\b/m.test(t)||/^feature interface-vlan/m.test(t))d.l3=true;
     const nameMap=d.names={};for(const m of t.matchAll(/^name (\d+\.\d+\.\d+\.\d+) (\S+)/gm)){nameMap[m[2]]=m[1];d.hosts.push({name:m[2],ip:m[1]})}
-    if(/^#.*\b(?:DGS|DES|DXS)-\d/m.test(t)){d.vendor='D-Link';d.os='D-Link';d.model=(t.match(/\b((?:DGS|DES|DXS)-[\w-]+)/)||[])[1]||''}
+    if(/^[#!].*\b(?:DGS|DES|DXS)-\d|D-Link Corporation/m.test(t)){d.vendor='D-Link';d.model=(t.match(/\b((?:DGS|DES|DXS)-[\w-]+)/)||[])[1]||'';const fw=(t.match(/Firmware:\s*(?:Build\s*)?([\w.]+)/i)||[])[1];d.os='D-Link'+(fw?' '+fw:'');
+      const sn=(t.match(/^snmp-server name\s+"?([^"\n]+?)"?\s*$/m)||[])[1];if(sn&&!/^hostname /m.test(t))d.host=sn.trim()}
     const ipOf=s=>ip2n(s)!=null?s:nameMap[s]||null;
     for(const b of B){const h=b.h;let m;
       if((m=h.match(/^(?:hostname|switchname)\s+"?([^"\s]+)/)))d.host=m[1];
@@ -3939,7 +3941,7 @@ const CFGIMP={
     for(const a of applied){const L=acl[a.acl];if(!L)continue;
       for(const e of L){const r=this.ace(e.s,e.std,d,fmt);if(!r)continue;r.from=a.dir==='in'&&a.ifn?[a.ifn]:[];r.to=a.dir==='out'&&a.ifn?[a.ifn]:[];r.name=a.acl;d.rules.push(r)}}
     return d},
-  isPhys(n){return/^(gi|gigabit|fa|fast|te|ten|tw|twe|two|fo|forty|hu|hundred|fi|five|eth|ethernet|mgmt|management|port|x\d|wan\d|lan\d|internal\d|dmz$|ge-|xe-|et-|mge-|em\d|igb\d|ix\d|re\d|vtnet\d|bge\d|X\d+$|U\d+$)/i.test(n)&&!/\.\d+$|:V\d+$/i.test(n)},
+  isPhys(n){return/^(gi|gigabit|fa|fast|te|ten|tw|twe|two|fo|forty|hu|hundred|fi|five|eth|ethernet|port|x\d|wan\d|lan\d|internal\d|dmz$|ge-|xe-|et-|mge-|em\d|igb\d|ix\d|re\d|vtnet\d|bge\d|X\d+$|U\d+$)/i.test(n)&&!/\.\d+$|:V\d+$/i.test(n)},
   isFibre(n){return/^(te|ten|tw|twe|two|fo|forty|hu|hundred|fi|xe-|et-|ix\d|sfp)/i.test(n)||/^x\d/.test(n)},
   /* une entrée d'ACL Cisco : [n°] permit|deny proto source [port] destination [port] */
   ace(s,std,d,fmt){const w=s.trim().split(/\s+/);let i=0;if(/^\d+$/.test(w[0]))i++;if(w[i]==='extended')i++;const act=w[i++];if(act!=='permit'&&act!=='deny')return null;
@@ -4114,7 +4116,26 @@ const CFGIMP={
     /* ports dans l'ordre */
     d.ifs.sort((a,b)=>{const n=x=>/^Port /.test(x.name)?x.name.slice(5).split(':').reduce((s,v)=>s*100+ +v,0):-1;return n(a)-n(b)});
     return d},
-  parse(text,name){const t=String(text||'').replace(/\r/g,'');const f=this.detect(t);if(!f)return null;
+  /* octets d'un fichier → texte : UTF-8, UTF-16 (PowerShell « > », exports Windows) ou Windows-1252 */
+  decode(buf){const b=new Uint8Array(buf);let enc='utf-8';
+    if(b[0]===0xFF&&b[1]===0xFE)enc='utf-16le';else if(b[0]===0xFE&&b[1]===0xFF)enc='utf-16be';
+    else{let z0=0,z1=0;const n=Math.min(b.length,4000);for(let i=0;i<n;i++)if(!b[i]){if(i%2)z1++;else z0++}if(z1>n/8&&z1>4*z0)enc='utf-16le';else if(z0>n/8&&z0>4*z1)enc='utf-16be'}
+    let t=new TextDecoder(enc).decode(b);if(enc==='utf-8'&&(t.match(/\uFFFD/g)||[]).length>3)t=new TextDecoder('windows-1252').decode(b);return t},
+  readOne(f){return f.size>this.MAXB?Promise.resolve({name:f.name,text:''}):f.arrayBuffer().then(b=>({name:f.name,text:this.decode(b)}))},
+  /* copie de console : BOM, octets nuls, séquences ANSI, « --More-- » et retours arrière de PuTTY */
+  clean(t){return String(t||'').replace(/^\uFEFF/,'').replace(/\u0000/g,'').replace(/\r\n?/g,'\n').replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'')
+    .replace(/ ?-+ ?(More|Suite|Plus) ?-+ ?(\x08+ +\x08+)?/gi,'').replace(/[^\n\x08]\x08/g,'').replace(/\x08/g,'')},
+  /* fichier non reconnu : pourquoi, en une phrase */
+  why(t){t=this.clean(t).slice(0,200000);if(!t.trim())return FE('fichier vide ou illisible','empty or unreadable file');
+    if(/^#FGBK|^#config-version=FG[^\n]*\n[^\n]*[\x00-\x08\x0e-\x1f]/m.test(t)||/[\x00-\x08\x0e-\x1f]{20,}/.test(t.slice(0,2000)))return FE('sauvegarde binaire ou chiffrée, illisible en dehors de l\'équipement : récupérez la configuration en texte (D-Link « web smart » : show config current_config en SSH ; FortiGate : sauvegarde sans chiffrement ; sinon copie de la console)','binary or encrypted backup, unreadable outside the device: get the configuration as text (D-Link web smart: show config current_config over SSH; FortiGate: backup without encryption; otherwise copy the console output)');
+    if(/---- BEGIN config\.xml ----/.test(t))return FE('sauvegarde pfSense chiffrée : refaites-la sans cocher « Encrypt this configuration file »','encrypted pfSense backup: make it again without « Encrypt this configuration file »');
+    if(/^\[Global\]|^\[(Filter|Network|Object)\]|stormshield|^ConfigVersion=/mi.test(t))return FE('format Stormshield, pas encore pris en charge','Stormshield format, not supported yet');
+    if(/^sysname \S+/m.test(t))return FE('format Huawei / H3C, pas encore pris en charge','Huawei / H3C format, not supported yet');
+    if(/^\/(interface|ip address|system identity)/m.test(t))return FE('format MikroTik RouterOS, pas encore pris en charge','MikroTik RouterOS format, not supported yet');
+    if(/^; \S+ Configuration Editor|^hostname "[^"]+"\s*$/m.test(t)&&/^\s*untagged /m.test(t))return FE('format HPE Aruba / ProCurve, pas encore pris en charge','HPE Aruba / ProCurve format, not supported yet');
+    if(/^(show|sh) (run|conf)/m.test(t)&&!/^interface /m.test(t))return FE('la sortie ne contient pas la configuration (commande coupée ?)','the output does not contain the configuration (command cut off?)');
+    return FE('format non reconnu','unrecognised format')},
+  parse(text,name){const t=this.clean(text);const f=this.detect(t);if(!f)return null;
     const d=f==='fortios'?this.fortios(t):f==='pfsense'||f==='opnsense'?this.pfsense(t,f):f==='junos'?this.junos(t):f==='sonicos'?this.sonicos(t):f==='dlink'?this.dlink(t):this.cisco(t,f);
     if(!d)return null;d.file=name||'';if(!d.host)d.host=String(name||'').replace(/\.[^.]+$/,'').replace(/[-_ ](running|startup|config|conf|backup|cfg).*$/i,'')||this.FMT[f];d.host=d.host.slice(0,60);
     for(const i of d.ifs){i.addrs=i.addrs.filter(a=>ip2n(a.ip)!=null&&Number.isInteger(a.len)&&a.len>=0&&a.len<=32);i.phys=this.isPhys(i.name)||/^Port /.test(i.name);i.fibre=i.phys&&this.isFibre(i.name)}
@@ -4218,6 +4239,12 @@ const CFGIMP={
     /* 4. Internet */
     let inet=null;const wanDevs=devs.filter(d=>d.wanIf.size&&!d.gw.some(g=>ownerIp.has(g)&&ownerIp.get(g).d!==d));
     if(wanDevs.length){inet=mkNode('globe',0,0,{label:'Internet',sub:''});for(const d of wanDevs){const i=d.ifs.find(x=>d.wanIf.has(x.name));addLink(d.node,inet,{media:'wan',pa:pidx(d,i&&i.name),bw:'',lbl:i?(i.addrs[0]?i.addrs[0].ip:i.dhcp?'DHCP':''):'',ifa:i?i.name:''})}}
+    /* passerelle par défaut interne qui n'est pas dans les fichiers importés (un switch seul) : routeur déduit, relié en pointillés */
+    const gwNodes=new Map();
+    for(const d of devs)for(const g of d.gw){if(ownerIp.has(g)||!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(g))continue;
+      let n=gwNodes.get(g);if(!n){n=mkNode('router',0,0,{label:FE('Passerelle ','Gateway ')+g,sub:FE('déduite','inferred'),info:{ip:g,role:FE('Passerelle par défaut','Default gateway')},desc:FE('Équipement déduit : passerelle par défaut des équipements importés. Importez sa configuration pour le détailler.','Inferred device: default gateway of the imported devices. Import its configuration to detail it.')});gwNodes.set(g,n)}
+      const up=d.ifs.find(i=>!i.down&&(i.trunk==='all'||i.trunkAll||(Array.isArray(i.trunk)&&i.trunk.length))&&/uplink|fw|pare|routeur|router|gw|passerelle/i.test(i.desc||''))||null;
+      addLink(d.node,n,{media:'ethernet',guess:true,pa:up?pidx(d,up.name):0,lbl:'',ifa:up?up.name:''})}
     /* zones */
     const zoneNets=[...nets.values()].filter(n=>!n.p2p&&!n.wan).sort((a,b)=>(+a.vlan||9999)-(+b.vlan||9999)||a.c.net-b.c.net);
     for(const n of zoneNets){const nm=n.names.find(Boolean)||'';n.label=(n.vlan?'VLAN '+n.vlan+(nm&&nm!=='VLAN '+n.vlan?' — '+nm:''):nm||FE('Réseau ','Network ')+n.cidr).slice(0,80)}
@@ -4232,7 +4259,7 @@ const CFGIMP={
     if(hostsSkipped)notes.push(FE(`${hostsSkipped} objet(s) d'adresse non dessiné(s) (limite ${this.MAXHOSTS})`,`${hostsSkipped} address object(s) not drawn (limit ${this.MAXHOSTS})`));
     /* ---- disposition isométrique : étages vers le bas de l'écran (x+y croît), rangées le long de x−y ---- */
     const tier=d=>d.kind==='firewall'?1:d.kind==='router'?2:d.kind==='switch'&&d.l3?3:4;
-    const rows=[];if(inet)rows.push([inet]);for(const t of[1,2,3,4]){const l=devs.filter(d=>tier(d)===t).map(d=>d.node);for(let k=0;k<l.length;k+=8)rows.push(l.slice(k,k+8))}
+    const rows=[];if(inet)rows.push([inet]);for(const t of[1,2,3,4]){const l=[...devs.filter(d=>tier(d)===t).map(d=>d.node),...(t===2?gwNodes.values():[])];for(let k=0;k<l.length;k+=8)rows.push(l.slice(k,k+8))}
     const pos=new Map();let V=0;const nb=new Map();for(const l of links){(nb.get(l.a)||nb.set(l.a,[]).get(l.a)).push(l.b);(nb.get(l.b)||nb.set(l.b,[]).get(l.b)).push(l.a)}
     for(const r of rows){/* ordre : moyenne de la position des voisins déjà placés */const bc=n=>{const ps=(nb.get(n)||[]).map(x=>pos.get(x)).filter(Boolean);return ps.length?ps.reduce((s,p)=>s+(p.x-p.y),0)/ps.length:0};
       r.sort((a,b)=>bc(a)-bc(b));r.forEach((n,i)=>{const k=(i-(r.length-1)/2)*3;n.x=Math.round(V/2+k);n.y=Math.round(V/2-k);pos.set(n,{x:n.x,y:n.y});items.push(n)});V+=7}
@@ -4258,17 +4285,17 @@ const CFGIMP={
     return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length}}},
   vfmt(l){const n=[...new Set(l.map(Number))].filter(x=>!isNaN(x)).sort((a,b)=>a-b),out=[];for(let i=0;i<n.length;i++){let j=i;while(j+1<n.length&&n[j+1]===n[j]+1)j++;out.push(j>i+1?n[i]+'-'+n[j]:j===i+1?n[i]+', '+n[j]:String(n[i]));i=j}return out.join(', ')},
   /* fichiers lus → schéma */
-  run(files){const devs=[],bad=[];for(const f of files){if(String(f.text||'').length>this.MAXB){bad.push(f.name);continue}let d=null;try{d=this.parse(f.text,f.name)}catch(e){d=null}if(d)devs.push(d);else bad.push(f.name)}
-    if(!devs.length){toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)'),6000);return null}
+  run(files){const devs=[],bad=[];for(const f of files){if(String(f.text||'').length>this.MAXB){bad.push(f.name+FE(' (trop volumineux)',' (too large)'));continue}let d=null;try{d=this.parse(f.text,f.name)}catch(e){d=null}if(d)devs.push(d);else bad.push((f.name?f.name+FE(' : ',': '):'')+this.why(f.text))}
+    if(!devs.length){toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)')+(bad.length?' · '+bad.slice(0,3).join(' · '):''),10000);return null}
     const r=this.build(devs);const title=devs.length===1?devs[0].host:FE('Infrastructure — ','Infrastructure — ')+devs.length+FE(' équipements',' devices');
     placeGenerated(r.page,title,{flows:r.flows});
     const st=r.stats;toast(FE(`Import des configurations : ${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`Configuration import: ${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+
       (bad.length?FE(' · non reconnu(s) : ',' · not recognised: ')+bad.slice(0,3).join(', '):'')+(r.notes.length?' · '+r.notes.join(' · '):''),8000);return r},
   /* règles de pare-feu ajoutées à la matrice des flux du schéma ouvert (sans redessiner le schéma) */
   rulesPick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set';
-    f.onchange=()=>{const fs=[...f.files].slice(0,50);if(fs.length)Promise.all(fs.map(x=>x.size>this.MAXB?{name:x.name,text:''}:x.text().then(text=>({name:x.name,text})))).then(l=>this.rulesInto(l,el))};f.click()},
+    f.onchange=()=>{const fs=[...f.files].slice(0,50);if(fs.length)Promise.all(fs.map(x=>this.readOne(x))).then(l=>this.rulesInto(l,el))};f.click()},
   rulesInto(files,el){const devs=files.map(f=>{try{return this.parse(f.text,f.name)}catch(e){return null}}).filter(Boolean);
-    if(!devs.length)return toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)'),6000);
+    if(!devs.length)return toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)')+(files.length?' · '+this.why(files[0].text):''),10000);
     if(!devs.some(d=>d.rules.length))return toast(FE('Aucune règle de filtrage dans ce fichier (politiques de pare-feu ou ACL appliquées à une interface)','No filtering rule in this file (firewall policies or ACLs applied to an interface)'),6000);
     const ownerIp=new Map();for(const d of devs)for(const i of d.ifs)for(const a of i.addrs)ownerIp.set(a.ip,{d,i});this.wanCalc(devs,ownerIp);
     const ns=allNodes(),sh=s=>norm(String(s||'').split('.')[0]).trim(),byIp=ip=>{const x=ns.find(x=>ipsOf(x.n).includes(ip));return x?x.n.id:null};
@@ -4289,7 +4316,7 @@ const CFGIMP={
     c.onclick=e=>{if(e.target.closest('[data-cfgf]')){const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set';
         f.onchange=()=>{const fs=[...f.files];if(fs.length){closeModals();this.readFiles(fs)}};f.click();return}
       if(e.target.closest('[data-cfggo]')){const t=$('#cfgText').value;if(!t.trim())return toast(FE('Collez une configuration ou choisissez des fichiers','Paste a configuration or choose files'));if(this.run([{name:'',text:t}]))closeModals()}}},
-  readFiles(fs){Promise.all(fs.slice(0,200).map(f=>f.size>this.MAXB?Promise.resolve({name:f.name,text:''}):f.text().then(text=>({name:f.name,text})))).then(l=>this.run(l))}};
+  readFiles(fs){Promise.all(fs.slice(0,200).map(f=>this.readOne(f))).then(l=>this.run(l))}};
 /* ---------- import : routage des fichiers ---------- */
 CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
   ['json','Fichier Isomesh','Un schéma enregistré (.json).','files'],
@@ -4312,8 +4339,8 @@ $('#fAny').addEventListener('change',e=>{const f=e.target.files[0];e.target.valu
 function openAny(f){const ext=(f.name.split('.').pop()||'').toLowerCase();if(ext==='json')return openFile(f);
   if(['vsd','vdx','vss','vssx','vst','vstx'].includes(ext)){IMPORT_DIFF=false;return toast(/^vs[st]/.test(ext)?FE('⚠️ C\'est un gabarit ou un modèle Visio, pas un dessin : importez le fichier .vsdx du schéma','⚠️ This is a Visio stencil or template, not a drawing: import the diagram\'s .vsdx file'):FE('⚠️ Ancien format Visio : ouvrez-le dans Visio puis Fichier › Enregistrer sous › Dessin Visio (.vsdx), et importez ce fichier','⚠️ Old Visio format: open it in Visio, then File › Save As › Visio Drawing (.vsdx), and import that file'),7000)}
   if(ext==='vsdx'||ext==='vsdm'){IMPORT_DIFF=false;if(S.ro&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');const r=new FileReader();r.onload=()=>importVisio(r.result,f.name);r.readAsArrayBuffer(f);return}
-  const r=new FileReader();r.onload=()=>{const t=String(r.result);if(S.ro&&ext!=='txt'&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
-    const fd=IMPORT_DIFF;IMPORT_DIFF=false;if(!fd&&!/<nmaprun/.test(t.slice(0,3000))&&ext!=='csv'&&CFGIMP.detect(t))return CFGIMP.run([{name:f.name,text:t}]);if(ext==='xml'||/<nmaprun/.test(t.slice(0,3000)))return importNmap(t,f.name,fd);if(ext==='csv')return importCSV(t,f.name,fd);openDSL(t)};r.readAsText(f)}
+  const go=t=>{if(S.ro&&ext!=='txt'&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
+    const fd=IMPORT_DIFF;IMPORT_DIFF=false;if(!fd&&!/<nmaprun/.test(t.slice(0,3000))&&ext!=='csv'&&(CFGIMP.detect(CFGIMP.clean(t))||/^(cfg|conf|config)$/.test(ext)))return CFGIMP.run([{name:f.name,text:t}]);if(ext==='xml'||/<nmaprun/.test(t.slice(0,3000)))return importNmap(t,f.name,fd);if(ext==='csv')return importCSV(t,f.name,fd);openDSL(t)};if(ext==='csv'){const r=new FileReader();r.onload=()=>go(String(r.result));r.readAsText(f);return}CFGIMP.readOne(f).then(x=>go(x.text))}
 Object.assign(CMDX,{palette:()=>openPalette('all'),inventory:()=>openInventory('eq'),checks:()=>openInventory('chk'),scenes:openScenes,versions:openVersions});
 const KEYX={a:()=>setTool('analyze'),m:()=>setTool('comment'),i:()=>openInventory('eq'),l:()=>toggleLayers()};
 
