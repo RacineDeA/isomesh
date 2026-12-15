@@ -215,7 +215,7 @@ test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name »
   const d = await dump(page);
   expect(d.json).not.toMatch(SECRETS);
   expect(d.nodes['SW-ATELIER']).toMatchObject({ icon: 'switch', info: { hostname: 'SW-ATELIER', ip: '10.50.40.21', model: 'DGS-1520-28', os: 'D-Link 1.00.029', vlan: '40, 41, 200', ports: 9 } });
-  expect(d.zones).toEqual([{ label: 'VLAN 40 — ADMIN', cidr: '10.50.40.0/24', vlan: '40' }]);
+  expect(d.zones).toEqual([{ label: 'VLAN 40 — ADMIN', cidr: '10.50.40.0/24', vlan: '40' }, { label: 'VLAN 41 — ADMIN-WIFI', cidr: '', vlan: '41' }, { label: 'VLAN 200 — WIFI-PUBLIC', cidr: '', vlan: '200' }]); // VLAN sans IP : zone aussi
   expect(d.conns).toEqual([expect.objectContaining({ a: 'SW-ATELIER', b: 'Passerelle 10.50.40.1', guess: true, pa: 1 })]);
   expect(d.nodes['fr.pool.ntp.org']).toBeUndefined();          // « ip host » hors des réseaux de l'équipement : pas de machine
 });
@@ -261,4 +261,27 @@ test('matrice des flux : import d\'un CSV de règles (colonnes françaises) et r
   await page.locator('#fAny').setInputFiles(EX('flux-fictifs.csv'));
   await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
   expect(await page.evaluate(() => S.doc.flows.length)).toBe(7);
+});
+
+test('le réseau d\'administration (MGMT) entoure les switchs et leur passerelle au lieu d\'être une zone vide à part', async ({ localPage: page }) => {
+  const rd = f => ({ name: f, text: fs.readFileSync(EX('configs-fictives/' + f), 'utf8') });
+  const zs = files => page.evaluate(f => { closeModals(); CFGIMP.run(f); const pg = page(); return Object.fromEntries(pg.items.filter(i => i.kind === 'zone').map(z => [z.label, pg.items.filter(i => i.kind === 'node' && inZone(i, z)).map(n => n.label).sort()])); }, files);
+  // un switch seul (adresse de gestion dans le VLAN 40 « ADMIN ») : lui et sa passerelle déduite sont dans la zone
+  expect((await zs([rd('SW-ATELIER-dgs1520.txt')]))['VLAN 40 — ADMIN']).toEqual(['Passerelle 10.50.40.1', 'SW-ATELIER']);
+  // le siège : la zone MGMT entoure les trois switchs, les autres zones gardent leurs machines et ne la chevauchent pas
+  const s = await zs(['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt', 'SW-ETAGE2-dlink.cfg'].map(rd));
+  expect(s['VLAN 99 — MGMT']).toEqual(['SW-CORE', 'SW-ETAGE1', 'SW-ETAGE2']);
+  expect(s['VLAN 20 — SERVEURS']).toEqual(['SRV-AD01', 'SRV-FIC01']);
+  expect(await page.evaluate(() => { const z = page().items.filter(i => i.kind === 'zone'), m = z.find(x => /MGMT/.test(x.label));
+    return z.filter(x => x !== m).some(x => x.x < m.x + m.w && m.x < x.x + x.w && x.y < m.y + m.h && m.y < x.y + x.h); })).toBe(false);
+});
+
+test('les VLAN déclarés sans adresse IP (Wi-Fi, invités) ont aussi leur zone', async ({ localPage: page }) => {
+  const f = { name: 'SW-WIFI-dgs1520.txt', text: fs.readFileSync(EX('configs-fictives/SW-WIFI-dgs1520.txt'), 'utf8') };
+  const z = await page.evaluate(x => { closeModals(); CFGIMP.run([x]); const pg = page(); return pg.items.filter(i => i.kind === 'zone').map(zz => [zz.label, String(zz.vlan || ''), pg.items.filter(i => i.kind === 'node' && inZone(i, zz)).map(n => n.label).sort()]); }, f);
+  expect(z).toEqual([
+    ['VLAN 40 — ADMIN', '40', ['Passerelle 10.50.40.1', 'SW-WIFI-04']],
+    ['VLAN 30 — ADMIN-WIFI', '30', []],
+    ['VLAN 60 — WIFI-STAFF', '60', []],
+    ['VLAN 65 — WIFI-GUEST', '65', []]]);
 });
