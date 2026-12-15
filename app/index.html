@@ -4239,7 +4239,9 @@ const CFGIMP={
   /* ---- SonicWall : sauvegarde .exp (Export Settings) = base64 d'une suite « clé=valeur&… » encodée en URL ----
      seuls les objets utiles au schéma sont lus (interfaces, zones, adresses, services, règles) : mots de passe, clés et secrets ne sont jamais repris */
   expMap(text){let t=String(text||'').replace(/^\uFEFF/,'').trim(),s='';if(t.length<40)return null;
-    if(/^[A-Za-z0-9+\/=\s]+$/.test(t.slice(0,4000))){try{const b=atob(t.replace(/\s+/g,''));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);s=new TextDecoder().decode(u)}catch(e){return null}}else s=t;
+    /* base64 tolérant : caractères étrangers (fin « && », retours, '-' '_' de l'alphabet URL), remplissage manquant ou blocs concaténés */
+    if(/^[A-Za-z0-9+\/=_\-\s]{40,}/.test(t.slice(0,200))&&!/[=&]/.test(t.slice(0,40))){const dec=x=>{x=x.replace(/-/g,'+').replace(/_/g,'/').replace(/[^A-Za-z0-9+\/]/g,'');x=x.slice(0,x.length-x.length%4);if(!x)return'';const b=atob(x);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)};
+      try{s=t.split(/=+/).map(dec).join('')}catch(e){return null}}else s=t;
     if(!/(^|&)(addrObjId|iface_name|policySrcZone|zoneObjId|svcObjId)_\d+=/.test(s))return null;const m=Object.create(null);
     for(const kv of s.split('&')){const i=kv.indexOf('=');if(i<1)continue;const k=kv.slice(0,i).trim();if(!/^[A-Za-z][\w]*$/.test(k)||/pass|secret|psk|key|community|cert|token|hash/i.test(k))continue;let v=kv.slice(i+1);try{v=decodeURIComponent(v.replace(/\+/g,' '))}catch(e){}m[k]=v}
     return m},
