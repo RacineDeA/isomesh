@@ -1,0 +1,35 @@
+!
+version 15.2
+hostname SW-ETAGE1
+!
+enable secret 5 $1$SECRET-ENABLE-ETAGE1-0008
+!
+vlan 10
+ name USERS
+vlan 30
+ name VOIP
+vlan 99
+ name MGMT
+!
+interface range GigabitEthernet0/1 - 24
+ switchport access vlan 10
+ switchport voice vlan 30
+ switchport mode access
+!
+interface GigabitEthernet0/25
+ description Uplink SW-CORE Gi1/0/1
+ switchport trunk allowed vlan 10,30,99
+ switchport mode trunk
+!
+interface GigabitEthernet0/26
+ shutdown
+!
+interface Vlan1
+ no ip address
+!
+interface Vlan99
+ ip address 10.0.99.11 255.255.255.0
+!
+ip default-gateway 10.0.99.1
+!
+end

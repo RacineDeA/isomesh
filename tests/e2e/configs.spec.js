@@ -1,0 +1,182 @@
+// Import de configurations d'équipements (Cisco IOS / NX-OS / ASA, FortiOS, pfSense, Junos, SonicOS, D-Link) :
+// schéma dessiné d'un coup (équipements, VLAN, adresses, liaisons) et règles de filtrage reprises dans la matrice des flux.
+// Configurations entièrement fictives : exemples/configs-fictives/ (elles contiennent de faux secrets qui ne doivent jamais apparaître dans le schéma).
+const fs = require('fs');
+const path = require('path');
+const { test, expect, EX } = require('./fixtures');
+
+const DIR = EX('configs-fictives');
+const CFG = f => path.join(DIR, f);
+const SIEGE = ['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt', 'SW-ETAGE2-dlink.cfg'];
+const SECRETS = /SECRET|COMMUNAUTE|PASSWORD-DLINK|ENC SH2|\$9\$|\$6\$|\$2y\$|\$1\$/;
+
+const choisir = async (page, files) => {
+  await page.evaluate(() => CMDX.import());
+  await page.locator('[data-imp="config"]').click();
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-cfgf]').click()]);
+  await fc.setFiles(files.map(CFG));
+  await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
+};
+const dump = page => page.evaluate(() => {
+  const p = S.doc.pages[S.cur], by = id => p.items.find(i => i.id === id), nm = e => e.t === 'zone' || e.t === 'node' ? (by(e.id) || {}).label : e.t === 'net' ? e.v : e.t;
+  return {
+    toast: $('#toast').textContent,
+    nodes: Object.fromEntries(p.items.filter(i => i.kind === 'node').map(n => [n.label, { icon: n.icon, info: n.info, x: n.x, y: n.y, sub: n.sub }])),
+    zones: p.items.filter(i => i.kind === 'zone').map(z => ({ label: z.label, cidr: z.cidr, vlan: z.vlan })),
+    conns: p.items.filter(i => i.kind === 'conn').map(c => ({ a: by(c.from.id).label, b: by(c.to.id).label, media: c.media, guess: !!c.guess, pa: c.pa || 0, pb: c.pb || 0, desc: c.desc || '' })),
+    flows: (S.doc.flows || []).filter(f => f.via && by(f.via)).map(f => `${f.on === false ? '[off] ' : ''}${f.act} ${nm(f.src)} → ${nm(f.dst)} ${f.proto}${f.ports ? ' ' + f.ports : ''} via ${by(f.via).label}`),
+    json: JSON.stringify(S.doc),
+  };
+});
+
+test('siège : FortiGate + Cisco IOS-XE + Cisco IOS + D-Link, schéma complet et matrice des flux', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, SIEGE);
+  const d = await dump(page);
+  expect(d.toast).toBe('Import des configurations : 4 équipement(s), 5 réseau(x), 4 machine(s), 8 liaison(s), 13 flux');
+  expect(d.json).not.toMatch(SECRETS);                                   // aucun mot de passe, clé ni communauté SNMP
+  const N = d.nodes;
+  expect(Object.fromEntries(Object.entries(N).map(([k, v]) => [k, v.icon]))).toEqual({
+    'Internet': 'globe', 'FW-01': 'firewall', 'SW-CORE': 'switch', 'SW-ETAGE1': 'switch', 'SW-ETAGE2': 'switch',
+    'IMP-ETAGE1': 'printer', 'SRV-AD01': 'server', 'SRV-FIC01': 'server', 'SRV-WEB01': 'server',
+  });
+  expect(N['FW-01'].info).toMatchObject({ hostname: 'FW-01', os: 'FortiOS 7.2.5', model: 'FortiGate 60F', role: 'Pare-feu', ports: 4 });
+  expect(N['SW-CORE'].info).toMatchObject({ os: 'Cisco IOS 17.9', model: 'C9300-24T', vlan: '10, 20, 30, 99', ports: 17, sfp: 2, role: 'Switch de cœur (niveau 3)' });
+  expect(N['SW-ETAGE2'].info).toMatchObject({ model: 'DGS-1210-28', ip: '10.0.99.12' });
+  // étages : Internet, puis pare-feu, cœur, accès, et les réseaux en dessous
+  const depth = n => N[n].x + N[n].y;
+  expect(depth('Internet')).toBeLessThan(depth('FW-01'));
+  expect(depth('FW-01')).toBeLessThan(depth('SW-CORE'));
+  expect(depth('SW-CORE')).toBeLessThan(depth('SW-ETAGE1'));
+  expect(depth('SW-ETAGE1')).toBeLessThan(depth('SRV-AD01'));
+
+  expect(d.zones.sort((a, b) => a.cidr.localeCompare(b.cidr, 'en', { numeric: true }))).toEqual([
+    { label: 'VLAN 10 — USERS', cidr: '10.0.10.0/24', vlan: '10' },
+    { label: 'VLAN 20 — SERVEURS', cidr: '10.0.20.0/24', vlan: '20' },
+    { label: 'VLAN 30 — VOIP', cidr: '10.0.30.0/24', vlan: '30' },
+    { label: 'DMZ', cidr: '10.0.50.0/24', vlan: undefined },
+    { label: 'VLAN 99 — MGMT', cidr: '10.0.99.0/24', vlan: '99' },
+  ]);
+  // liaisons : descriptions d'interfaces (ports des deux côtés), sous-réseau de transit, Internet, machines au port qui les nomme
+  const C = d.conns, find = (a, b) => C.find(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  expect(C.length).toBe(8);
+  expect(find('FW-01', 'SW-CORE')).toMatchObject({ pa: 2, pb: 17, guess: false, desc: 'FW-01 internal1 ↔ SW-CORE GigabitEthernet1/0/24' });
+  expect(find('SW-CORE', 'SW-ETAGE1')).toMatchObject({ pa: 1, pb: 25, guess: false });
+  expect(find('SW-CORE', 'SW-ETAGE2')).toMatchObject({ pa: 2, pb: 25, guess: false });
+  expect(find('FW-01', 'Internet')).toMatchObject({ media: 'wan' });
+  expect(find('SRV-AD01', 'SW-CORE')).toMatchObject({ guess: false, pb: 3 });
+  expect(find('IMP-ETAGE1', 'SW-ETAGE2') || find('IMP-ETAGE1', 'SW-ETAGE1')).toMatchObject({ guess: true });
+  expect(find('SRV-WEB01', 'FW-01')).toMatchObject({ guess: true });
+
+  // règles du FortiGate et ACL appliquée sur le cœur → matrice des flux
+  expect(d.flows).toEqual([
+    'allow VLAN 10 — USERS → internet TCP 53, 80, 443 via FW-01',
+    'allow VLAN 10 — USERS → internet UDP 53 via FW-01',
+    'allow VLAN 20 — SERVEURS → internet TCP 53, 80, 443 via FW-01',
+    'allow VLAN 20 — SERVEURS → internet UDP 53 via FW-01',
+    'allow internet → SRV-WEB01 TCP 443 via FW-01',
+    'allow SRV-WEB01 → SRV-AD01 TCP 636 via FW-01',
+    '[off] allow VLAN 99 — MGMT → DMZ TCP 22 via FW-01',
+    'deny DMZ → VLAN 10 — USERS IP via FW-01',
+    'deny DMZ → VLAN 20 — SERVEURS IP via FW-01',
+    'allow VLAN 10 — USERS → SRV-AD01 UDP 53 via SW-CORE',
+    'allow VLAN 10 — USERS → SRV-FIC01 TCP 445 via SW-CORE',
+    'deny VLAN 10 — USERS → VLAN 99 — MGMT IP via SW-CORE',
+    'allow VLAN 10 — USERS → any IP via SW-CORE',
+  ]);
+  // la matrice s'ouvre sans erreur et voit les zones du schéma importé
+  await page.evaluate(() => openInventory('flux'));
+  await expect(page.locator('td[data-flc]').first()).toBeVisible();
+});
+
+test('autres constructeurs : pfSense, Cisco ASA + NX-OS, Junos, SonicWall', async ({ localPage: page }) => {
+  const parse = f => page.evaluate(([t, n]) => {
+    const d = CFGIMP.parse(t, n); return { fmt: d.fmt, host: d.host, kind: d.kind, ifs: d.ifs.filter(i => i.addrs.length).map(i => i.name + ' ' + i.addrs.map(a => a.ip + '/' + a.len).join(' ')), rules: d.rules.length, hosts: d.hosts.map(h => h.name) };
+  }, [fs.readFileSync(CFG(f), 'utf8'), f]);
+  expect(await parse('FW-AGENCE-pfsense.xml')).toEqual({ fmt: 'pfsense', host: 'FW-AGENCE', kind: 'firewall', ifs: ['igb1 10.1.0.254/24', 'igb1.20 10.1.20.254/24'], rules: 5, hosts: ['NAS-AGENCE', 'IMP-AGENCE'] });
+  expect(await parse('SW-AGENCE-dgs1510.txt')).toMatchObject({ fmt: 'ios', host: 'SW-AGENCE', kind: 'switch', ifs: ['vlan1 10.1.0.2/24'] });
+  expect(await parse('FW-DC-asa.txt')).toMatchObject({ fmt: 'asa', host: 'FW-DC', kind: 'firewall', rules: 3, hosts: ['SRV-APP01'] });
+  expect(await parse('SW-DC-nxos.txt')).toMatchObject({ fmt: 'nxos', host: 'SW-DC', kind: 'switch', ifs: ['Vlan10 10.20.10.2/24', 'mgmt0 192.168.255.10/24'] });
+  expect(await parse('FW-JUNIPER-srx.conf')).toMatchObject({ fmt: 'junos', host: 'FW-SRX', kind: 'firewall', ifs: ['ge-0/0/0 192.0.2.2/30', 'ge-0/0/1 10.30.1.1/24', 'ge-0/0/2 10.30.2.1/24'], rules: 2 });
+  expect(await parse('FW-SONICWALL.txt')).toMatchObject({ fmt: 'sonicos', host: 'FW-TZ', kind: 'firewall', rules: 3 });
+  // Junos au format « display set » : même résultat que le format à accolades
+  const set = await page.evaluate(() => {
+    const d = CFGIMP.parse(['set system host-name FW-SET', 'set interfaces ge-0/0/1 unit 0 family inet address 10.9.1.1/24', 'set security zones security-zone trust interfaces ge-0/0/1.0',
+      'set security policies from-zone trust to-zone untrust policy web match source-address any', 'set security policies from-zone trust to-zone untrust policy web match destination-address any',
+      'set security policies from-zone trust to-zone untrust policy web match application junos-https', 'set security policies from-zone trust to-zone untrust policy web then permit'].join('\n'), 'x');
+    return { host: d.host, ip: d.ifs[0].addrs[0].ip, zone: d.ifs[0].zone, rule: d.rules[0] && d.rules[0].svc[0] };
+  });
+  expect(set).toEqual({ host: 'FW-SET', ip: '10.9.1.1', zone: 'trust', rule: { p: 'TCP', ports: ['443'] } });
+
+  // agence : pfSense + switch D-Link, alias et réservations DHCP, interface en face citée dans la description
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, ['FW-AGENCE-pfsense.xml', 'SW-AGENCE-dgs1510.txt']);
+  let d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.conns.find(c => c.a === 'SW-AGENCE' && c.b === 'FW-AGENCE')).toMatchObject({ pa: 6, pb: 2, desc: 'SW-AGENCE ethernet1/0/28 ↔ FW-AGENCE igb1' });
+  expect(d.nodes['NAS-AGENCE']).toMatchObject({ icon: 'storage', info: { ip: '10.1.0.10' } });
+  expect(d.flows).toEqual([
+    'allow VLAN 1 — LAN → 10.0.20.0/24 TCP 445 via FW-AGENCE',
+    'allow VLAN 1 — LAN → any IP via FW-AGENCE',
+    'deny VLAN 20 — INVITES → VLAN 1 — LAN IP via FW-AGENCE',
+    'allow VLAN 20 — INVITES → any TCP 80, 443 via FW-AGENCE',
+    '[off] allow internet → NAS-AGENCE TCP 22 via FW-AGENCE',
+  ]);
+  // ASA + NX-OS : objets, groupes de services, noms, ACL appliquées aux interfaces
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, ['FW-DC-asa.txt', 'SW-DC-nxos.txt']);
+  d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.flows).toEqual(['allow internet → SRV-WEB-DMZ TCP 80, 443 via FW-DC', 'allow SRV-WEB-DMZ → SRV-APP01 TCP 8443 via FW-DC', 'deny dmz → any IP via FW-DC']);
+  expect(d.conns.find(c => c.a === 'SW-DC' && c.b === 'FW-DC')).toMatchObject({ pa: 1, pb: 2 });
+  // SonicWall : zones, VLAN, groupes de services, règle désactivée
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, ['FW-SONICWALL.txt']);
+  d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.nodes['FW-TZ'].info).toMatchObject({ ports: 3, sfp: 0 });
+  expect(d.flows).toEqual([
+    'allow internet → SRV-MAIL TCP 25 via FW-TZ',
+    'allow LAN siege → SRV-MAIL TCP 25, 587 via FW-TZ',
+    'allow VLAN 30 — Telephonie → SRV-MAIL TCP 25, 587 via FW-TZ',
+    '[off] deny VLAN 30 — Telephonie → internet IP via FW-TZ',
+  ]);
+});
+
+test('règles de pare-feu ajoutées à la matrice d\'un schéma existant, sans doublon', async ({ localPage: page }) => {
+  await choisir(page, SIEGE);
+  await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); });
+  const importer = async () => {
+    await page.evaluate(() => { $('#toast').textContent = ''; });
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-fla="cfg"]').click()]);
+    await fc.setFiles([CFG('FW-01-fortigate.conf')]);
+    await page.waitForFunction(() => /flux ajouté|déjà dans la matrice/.test($('#toast').textContent));
+    return page.evaluate(() => $('#toast').textContent);
+  };
+  expect(await importer()).toBe('9 flux ajouté(s) depuis FW-01');
+  const d = await dump(page);
+  expect(d.flows[0]).toBe('allow VLAN 10 — USERS → internet TCP 53, 80, 443 via FW-01');   // rattaché aux zones et au pare-feu déjà dessinés
+  expect(d.flows).toContain('allow SRV-WEB01 → SRV-AD01 TCP 636 via FW-01');
+  await expect(page.locator('.fl-form, [data-fle]').first()).toBeVisible();                  // la liste des flux est réaffichée
+  expect(await importer()).toBe('Ces règles sont déjà dans la matrice');
+  expect(await page.evaluate(() => S.doc.flows.length)).toBe(9);
+});
+
+test('un fichier de configuration ouvert ou glissé seul est reconnu ; un texte quelconque ne l\'est pas', async ({ localPage: page }) => {
+  await page.locator('#fAny').setInputFiles(CFG('SW-ETAGE1-ios.txt'));
+  await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node').map(n => n.label))).toEqual(['SW-ETAGE1']);
+  expect(await page.evaluate(() => ['Internet -> FW -> LAN', 'hello\nworld', '<nmaprun></nmaprun>'].map(t => CFGIMP.detect(t)))).toEqual([null, null, null]);
+});
+
+test('serveur : l\'import depuis l\'accueil crée un schéma avec ses flux', async ({ openAs, srv }) => {
+  const page = await openAs();
+  await page.waitForFunction(() => HOME.isOpen());
+  const files = SIEGE.map(f => ({ name: f, text: fs.readFileSync(CFG(f), 'utf8') }));
+  await page.evaluate(files => CFGIMP.run(files), files);
+  await page.waitForFunction(() => NET.diag && S.doc && !HOME.isOpen());
+  const id = await page.evaluate(() => NET.diag);
+  const r = await (await srv.admin.api.get('/api/diagrams/' + id)).json(), doc = r.doc || r;
+  expect(doc.flows.length).toBe(13);
+  expect(JSON.stringify(doc)).not.toMatch(SECRETS);
+});

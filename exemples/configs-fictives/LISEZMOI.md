@@ -1,0 +1,14 @@
+# Configurations d'équipements fictives
+
+Exemples pour essayer l'import « Configurations d'équipements » (menu Importer, ou glisser plusieurs fichiers sur l'accueil).
+Tout est inventé : noms, adresses (plages de documentation 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 et réseaux privés) et « secrets ».
+Les faux secrets (`SECRET-…`, `ENC …`) servent aux tests : ils ne doivent jamais apparaître dans le schéma importé.
+
+| Site | Fichiers |
+|---|---|
+| Siège | `FW-01-fortigate.conf` (FortiGate), `SW-CORE-ios-xe.txt` (Cisco Catalyst 9300), `SW-ETAGE1-ios.txt` (Cisco IOS), `SW-ETAGE2-dlink.cfg` (D-Link DGS-1210, ancienne syntaxe) |
+| Agence | `FW-AGENCE-pfsense.xml` (pfSense), `SW-AGENCE-dgs1510.txt` (D-Link DGS-1510, syntaxe standard) |
+| Datacenter | `FW-DC-asa.txt` (Cisco ASA), `SW-DC-nxos.txt` (Cisco Nexus) |
+| Autres | `FW-JUNIPER-srx.conf` (Juniper SRX), `FW-SONICWALL.txt` (SonicWall SonicOS) |
+
+Importez les fichiers d'un même site ensemble : les liaisons entre équipements sont déduites des descriptions d'interfaces et des réseaux partagés.

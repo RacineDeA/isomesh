@@ -1,0 +1,40 @@
+: Saved
+:
+ASA Version 9.16(4)
+!
+hostname FW-DC
+enable password SECRET-ASA-ENABLE-0015 encrypted
+names
+name 10.20.10.15 SRV-APP01
+!
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 198.51.100.10 255.255.255.240
+!
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.20.10.1 255.255.255.0
+!
+interface GigabitEthernet0/2
+ nameif dmz
+ security-level 50
+ ip address 10.20.50.1 255.255.255.0
+!
+object network SRV-WEB-DMZ
+ host 10.20.50.20
+object network NET-INSIDE
+ subnet 10.20.10.0 255.255.255.0
+object-group service WEB-PORTS tcp
+ port-object eq www
+ port-object eq https
+access-list OUTSIDE_IN extended permit tcp any object SRV-WEB-DMZ object-group WEB-PORTS
+access-list DMZ_IN extended permit tcp object SRV-WEB-DMZ host SRV-APP01 eq 8443
+access-list DMZ_IN extended deny ip any any
+access-group OUTSIDE_IN in interface outside
+access-group DMZ_IN in interface dmz
+route outside 0.0.0.0 0.0.0.0 198.51.100.1 1
+crypto isakmp key SECRET-ASA-PSK-0016 address 0.0.0.0
+snmp-server community SECRET-ASA-SNMP-0017
+: end
