@@ -1,0 +1,39 @@
+#-------------------------------------------------------------------------------
+#                       DGS-1510-28X Gigabit Ethernet SmartPro Switch
+#                                Configuration
+#-------------------------------------------------------------------------------
+hostname SW-AGENCE
+username admin privilege 15 password 7 DLINK-STD-SECRET-0014
+!
+vlan 1
+!
+vlan 20
+ name INVITES
+!
+interface ethernet 1/0/1
+ switchport mode access
+!
+interface ethernet 1/0/2
+ switchport mode access
+!
+interface ethernet 1/0/3
+ switchport mode access
+!
+interface ethernet 1/0/4
+ switchport mode access
+!
+interface ethernet 1/0/20
+ description AP-ACCUEIL
+ switchport mode access
+ switchport access vlan 20
+!
+interface ethernet 1/0/28
+ description Uplink FW-AGENCE igb1
+ switchport mode trunk
+!
+interface vlan 1
+ ip address 10.1.0.2 255.255.255.0
+!
+ip route 0.0.0.0 0.0.0.0 10.1.0.254 primary
+!
+end

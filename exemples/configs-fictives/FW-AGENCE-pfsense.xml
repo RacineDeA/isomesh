@@ -1,0 +1,123 @@
+<?xml version="1.0"?>
+<pfsense>
+	<version>23.3</version>
+	<system>
+		<hostname>FW-AGENCE</hostname>
+		<domain>agence.exemple.lan</domain>
+		<user>
+			<name>admin</name>
+			<bcrypt-hash>$2y$10$SECRET-PFSENSE-HASH-0011</bcrypt-hash>
+		</user>
+	</system>
+	<interfaces>
+		<wan>
+			<enable></enable>
+			<if>igb0</if>
+			<descr><![CDATA[WAN]]></descr>
+			<ipaddr>dhcp</ipaddr>
+		</wan>
+		<lan>
+			<enable></enable>
+			<if>igb1</if>
+			<descr><![CDATA[LAN]]></descr>
+			<ipaddr>10.1.0.254</ipaddr>
+			<subnet>24</subnet>
+		</lan>
+		<opt1>
+			<enable></enable>
+			<if>igb1.20</if>
+			<descr><![CDATA[INVITES]]></descr>
+			<ipaddr>10.1.20.254</ipaddr>
+			<subnet>24</subnet>
+		</opt1>
+	</interfaces>
+	<vlans>
+		<vlan>
+			<if>igb1</if>
+			<tag>20</tag>
+			<descr><![CDATA[Wi-Fi invites]]></descr>
+			<vlanif>igb1.20</vlanif>
+		</vlan>
+	</vlans>
+	<dhcpd>
+		<lan>
+			<staticmap>
+				<mac>00:11:32:aa:bb:01</mac>
+				<ipaddr>10.1.0.10</ipaddr>
+				<hostname>NAS-AGENCE</hostname>
+				<descr><![CDATA[Sauvegardes locales]]></descr>
+			</staticmap>
+			<staticmap>
+				<mac>00:1b:78:aa:bb:02</mac>
+				<ipaddr>10.1.0.20</ipaddr>
+				<hostname>IMP-AGENCE</hostname>
+			</staticmap>
+		</lan>
+	</dhcpd>
+	<aliases>
+		<alias>
+			<name>SRV_SIEGE</name>
+			<type>network</type>
+			<address>10.0.20.0/24</address>
+			<descr><![CDATA[Serveurs du siège]]></descr>
+		</alias>
+		<alias>
+			<name>PORTS_WEB</name>
+			<type>port</type>
+			<address>80 443</address>
+		</alias>
+	</aliases>
+	<filter>
+		<rule>
+			<type>pass</type>
+			<interface>lan</interface>
+			<ipprotocol>inet</ipprotocol>
+			<protocol>tcp</protocol>
+			<source><network>lan</network></source>
+			<destination><address>SRV_SIEGE</address><port>445</port></destination>
+			<descr><![CDATA[Partages du siège]]></descr>
+		</rule>
+		<rule>
+			<type>pass</type>
+			<interface>lan</interface>
+			<ipprotocol>inet</ipprotocol>
+			<source><network>lan</network></source>
+			<destination><any></any></destination>
+			<descr><![CDATA[LAN vers tout]]></descr>
+		</rule>
+		<rule>
+			<type>block</type>
+			<interface>opt1</interface>
+			<ipprotocol>inet</ipprotocol>
+			<source><network>opt1</network></source>
+			<destination><network>lan</network></destination>
+			<descr><![CDATA[Invites isoles du LAN]]></descr>
+		</rule>
+		<rule>
+			<type>pass</type>
+			<interface>opt1</interface>
+			<ipprotocol>inet</ipprotocol>
+			<protocol>tcp</protocol>
+			<source><network>opt1</network></source>
+			<destination><any></any><port>PORTS_WEB</port></destination>
+			<descr><![CDATA[Invites vers le web]]></descr>
+		</rule>
+		<rule>
+			<type>pass</type>
+			<interface>wan</interface>
+			<protocol>tcp</protocol>
+			<source><any></any></source>
+			<destination><address>10.1.0.10</address><port>22</port></destination>
+			<descr><![CDATA[Ancienne regle de test]]></descr>
+			<disabled></disabled>
+		</rule>
+	</filter>
+	<ipsec>
+		<phase1>
+			<pre-shared-key>PSK-PFSENSE-SECRET-0012</pre-shared-key>
+		</phase1>
+	</ipsec>
+	<cert>
+		<prv>PRIVATE-KEY-PFSENSE-SECRET-0013</prv>
+	</cert>
+</pfsense>

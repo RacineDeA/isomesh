@@ -1,0 +1,127 @@
+Building configuration...
+
+Current configuration : 9184 bytes
+!
+version 17.9
+service timestamps debug datetime msec
+service password-encryption
+!
+hostname SW-CORE
+!
+enable secret 9 $9$SECRET-ENABLE-CISCO-0003
+!
+username admin privilege 15 secret 9 $9$SECRET-USER-CISCO-0004
+!
+ip routing
+!
+ip dhcp pool IMP-ETAGE1
+ host 10.0.10.50 255.255.255.0
+ client-identifier 0100.1b78.aa.bb.cc
+!
+license udi pid C9300-24T sn FOC0000X0XX
+!
+vlan 10
+ name USERS
+!
+vlan 20
+ name SERVEURS
+!
+vlan 30
+ name VOIP
+!
+vlan 99
+ name MGMT
+!
+interface GigabitEthernet1/0/1
+ description Vers SW-ETAGE1 Gi0/25
+ switchport mode trunk
+ switchport trunk allowed vlan 10,30,99
+!
+interface GigabitEthernet1/0/2
+ description Vers SW-ETAGE2 port 25
+ switchport mode trunk
+ switchport trunk allowed vlan 10,30,99
+!
+interface GigabitEthernet1/0/10
+ description SRV-AD01
+ switchport access vlan 20
+ switchport mode access
+!
+interface GigabitEthernet1/0/11
+ description SRV-FIC01
+ switchport access vlan 20
+ switchport mode access
+!
+interface GigabitEthernet1/0/12
+ switchport access vlan 20
+ switchport mode access
+ shutdown
+!
+interface GigabitEthernet1/0/13
+!
+interface GigabitEthernet1/0/14
+!
+interface GigabitEthernet1/0/15
+!
+interface GigabitEthernet1/0/16
+!
+interface GigabitEthernet1/0/17
+!
+interface GigabitEthernet1/0/18
+!
+interface GigabitEthernet1/0/19
+!
+interface GigabitEthernet1/0/20
+!
+interface GigabitEthernet1/0/21
+!
+interface GigabitEthernet1/0/22
+!
+interface GigabitEthernet1/0/23
+!
+interface GigabitEthernet1/0/24
+ description Transit FW-01 internal1
+ no switchport
+ ip address 10.255.0.2 255.255.255.252
+!
+interface TenGigabitEthernet1/1/1
+!
+interface TenGigabitEthernet1/1/2
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan10
+ description Postes utilisateurs
+ ip address 10.0.10.1 255.255.255.0
+ ip helper-address 10.0.20.10
+ ip access-group USERS-IN in
+!
+interface Vlan20
+ ip address 10.0.20.1 255.255.255.0
+!
+interface Vlan30
+ ip address 10.0.30.1 255.255.255.0
+!
+interface Vlan99
+ ip address 10.0.99.1 255.255.255.0
+!
+ip route 0.0.0.0 0.0.0.0 10.255.0.1
+!
+ip access-list extended USERS-IN
+ 10 permit udp 10.0.10.0 0.0.0.255 host 10.0.20.10 eq domain
+ 20 permit tcp 10.0.10.0 0.0.0.255 host 10.0.20.11 eq 445
+ 30 deny   ip 10.0.10.0 0.0.0.255 10.0.99.0 0.0.0.255
+ 40 permit ip any any
+!
+snmp-server community SNMP-RO-SECRET-0005 RO
+tacacs server ISE
+ address ipv4 10.0.20.30
+ key 7 TACACS-KEY-SECRET-0006
+!
+line vty 0 4
+ password 7 VTY-PASSWORD-SECRET-0007
+ login
+!
+end

@@ -1,0 +1,61 @@
+administration
+    firewall-name FW-TZ
+    exit
+interface X0
+    ip-assignment LAN static
+        ip 10.40.0.1
+        netmask 255.255.255.0
+        exit
+    comment "LAN siege"
+    exit
+interface X1
+    ip-assignment WAN static
+        ip 203.0.113.50
+        netmask 255.255.255.248
+        gateway 203.0.113.49
+        exit
+    exit
+interface X2
+    ip-assignment DMZ static
+        ip 10.40.50.1
+        netmask 255.255.255.0
+        exit
+    exit
+interface X0 vlan 30
+    ip-assignment LAN static
+        ip 10.40.30.1
+        netmask 255.255.255.0
+        exit
+    comment "Telephonie"
+    exit
+address-object ipv4 "SRV-MAIL" host 10.40.50.25 zone DMZ
+address-object ipv4 "NET-VOIP" network 10.40.30.0 255.255.255.0 zone LAN
+service-object "SMTP-SUBMIT" TCP 587 587
+service-group "MAIL-SVC"
+    service-object "SMTP-SUBMIT"
+    service-object "SMTP"
+    exit
+access-rule ipv4 from WAN to DMZ action allow
+    source address any
+    service name "SMTP"
+    destination address name "SRV-MAIL"
+    name "Mail entrant"
+    enable
+    exit
+access-rule ipv4 from LAN to DMZ action allow
+    source address any
+    service group "MAIL-SVC"
+    destination address name "SRV-MAIL"
+    name "Envoi de mails"
+    exit
+access-rule ipv4 from LAN to WAN action deny
+    source address name "NET-VOIP"
+    service any
+    destination address any
+    name "VoIP sans Internet"
+    no enable
+    exit
+user local user "admin"
+    password SECRET-SONIC-0021
+    exit
+snmp community SECRET-SONIC-SNMP-0022
