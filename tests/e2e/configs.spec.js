@@ -166,7 +166,9 @@ test('règles de pare-feu ajoutées à la matrice d\'un schéma existant, sans d
 test('un fichier de configuration ouvert ou glissé seul est reconnu ; un texte quelconque ne l\'est pas', async ({ localPage: page }) => {
   await page.locator('#fAny').setInputFiles(CFG('SW-ETAGE1-ios.txt'));
   await page.waitForFunction(() => /configurations/.test($('#toast').textContent));
-  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node').map(n => n.label))).toEqual(['SW-ETAGE1']);
+  // switch seul : sa passerelle par défaut (absente des fichiers) est ajoutée comme routeur déduit, relié par son port montant
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node').map(n => n.label))).toEqual(['Passerelle 10.0.99.1', 'SW-ETAGE1']);
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'conn').map(c => [c.guess, c.pa]))).toEqual([[true, 25]]);
   expect(await page.evaluate(() => ['Internet -> FW -> LAN', 'hello\nworld', '<nmaprun></nmaprun>'].map(t => CFGIMP.detect(t)))).toEqual([null, null, null]);
 });
 
@@ -205,4 +207,15 @@ test('fichiers venus de Windows : UTF-16 (PowerShell « > »), copie PuTTY avec 
   expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/FW-chiffre\.conf : sauvegarde binaire ou chiffrée/);
   expect(await page.evaluate(() => [CFGIMP.why('sysname CORE\n#\ninterface Vlanif10'), CFGIMP.why('---- BEGIN config.xml ----\nabc')]))
     .toEqual(['format Huawei / H3C, pas encore pris en charge', 'sauvegarde pfSense chiffrée : refaites-la sans cocher « Encrypt this configuration file »']);
+});
+
+test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name », sans ligne hostname)', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); });
+  await choisir(page, ['SW-ATELIER-dgs1520.txt']);
+  const d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.nodes['SW-ATELIER']).toMatchObject({ icon: 'switch', info: { hostname: 'SW-ATELIER', ip: '10.50.40.21', model: 'DGS-1520-28', os: 'D-Link 1.00.029', vlan: '40, 41, 200', ports: 9 } });
+  expect(d.zones).toEqual([{ label: 'VLAN 40 — ADMIN', cidr: '10.50.40.0/24', vlan: '40' }]);
+  expect(d.conns).toEqual([expect.objectContaining({ a: 'SW-ATELIER', b: 'Passerelle 10.50.40.1', guess: true, pa: 1 })]);
+  expect(d.nodes['fr.pool.ntp.org']).toBeUndefined();          // « ip host » hors des réseaux de l'équipement : pas de machine
 });

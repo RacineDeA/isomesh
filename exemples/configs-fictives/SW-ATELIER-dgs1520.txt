@@ -1,0 +1,77 @@
+ 
+!-------------------------------------------------------------------------------
+!               DGS-1520-28 Gigabit Ethernet Smart Managed Switch
+!                                Configuration
+!
+!                            Firmware: Build 1.00.029
+!           Copyright(C) 2020 D-Link Corporation. All rights reserved.
+!-------------------------------------------------------------------------------
+ 
+##  stacking config information
+##   #Box                   Prio- 
+##   #ID    Type      Exist rity  
+##   #--- ----------- ----- ----- 
+##   #  1 DGS-1520-28 exist 16
+##   #  2 DGS-1520-28MP exist 32
+##   #  3 NOT_EXIST no   
+!
+# ACCOUNT START
+username admin password DLINK-1520-SECRET-0023
+username admin privilege 15
+# ACCOUNT END
+!
+vlan 40-41,200
+!
+vlan 40
+ name ADMIN
+!
+vlan 41
+ name ADMIN-WIFI
+!
+vlan 200
+ name WIFI-PUBLIC
+!
+interface Mgmt0
+ shutdown
+!
+interface Ethernet1/0/1
+ description Uplink FW-ATELIER
+ switchport mode trunk
+ switchport trunk allowed vlan 1,40-41,200
+!
+interface Ethernet1/0/2
+ switchport access vlan 40
+!
+interface Ethernet1/0/3
+!
+interface Ethernet1/0/4
+!
+interface Ethernet1/0/25
+ switchport mode trunk
+!
+interface Ethernet1/0/26
+ switchport mode trunk
+!
+interface Ethernet2/0/1
+!
+interface Ethernet2/0/2
+!
+interface Ethernet2/0/25
+ switchport mode trunk
+!
+no interface Vlan 1
+!
+interface Vlan40
+ ip address 10.50.40.21 255.255.255.0
+!
+snmp-server
+snmp-server name SW-ATELIER
+snmp-server location Atelier
+snmp-server community SNMP-1520-SECRET-0024 view CommunityView ro 
+!
+ip route 0.0.0.0 0.0.0.0 10.50.40.1 primary
+!
+ip name-server 8.8.8.8
+ip host fr.pool.ntp.org 51.15.182.163
+!
+end
