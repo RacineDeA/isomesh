@@ -320,3 +320,47 @@ test('sorties : zone par VLAN de la table MAC, type d\'appareil d\'après le fab
   const n = await page.evaluate(() => { const x = page().items.find(i => i.kind === 'node' && i.label === 'PC-COMPTA-01'); return x && [x.info.ip, x.info.hostname, x.info.os, (x.custom || []).find(c => c[0] === 'MAC')[1]]; });
   expect(n).toEqual(['10.0.50.11', 'pc-compta-01.lab.local', 'Windows 11 Pro', 'f0:1f:af:aa:01:01']);
 });
+
+test('sorties : plusieurs tables MAC choisies d\'un coup, chaque fichier rattaché tout seul à son switch (nom du fichier, invite, adresse du switch)', async ({ srv, openAs }) => {
+  const path = require('path'), fs = require('fs'), os = require('os');
+  const sw = (id, label, ip, x) => ({ kind: 'node', id, icon: 'switch', x, y: 2, label, info: { hostname: label, ip, ports: 28 } });
+  const doc = { v: 1, title: 'Trois switchs', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    sw('s1', 'BAT-NORD-SWI-001', '10.60.99.21', 0), sw('s2', 'BAT-NORD-SWI-002', '10.60.99.22', 12), sw('s4', 'BAT-NORD-SWI-004', '10.60.99.24', 24),
+    { kind: 'node', id: 'pc', icon: 'desktop', x: 40, y: 20, label: 'PC-001' }] }] };
+  const r = await srv.admin.api.post('/api/diagrams', { data: { title: 'Trois switchs', doc } }); const id = (await r.json()).id;
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  const tbl = (vl, a, b) => 'VLAN     MAC Address         Type      Ports\n-------  ------------------  --------  ------------------------\n'
+    + [a, b].map((m, i) => `${vl}       00-50-56-AA-0${vl[0]}-0${m}   Dynamic   eth1/0/${i + 3}`).join('\n') + '\n\nTotal Entries: 2\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-'));
+  const f = n => path.join(dir, n);
+  fs.writeFileSync(f('mac BAT-NORD-SWI-001.txt'), tbl('50', 1, 2)); // nom complet dans le nom du fichier, sans invite
+  fs.writeFileSync(f('SWI-002.log'), tbl('60', 3, 4)); // fin du nom seulement
+  fs.writeFileSync(f('table3.txt'), 'show arp\nInterface   IP Address      MAC Address         Type\nSystem      10.60.99.24     00-01-02-03-04-24   Local\n\n' + tbl('70', 5, 6)); // l'adresse du switch lui-même
+  await page.evaluate(() => DEVOUT.open());
+  const fc = page.waitForEvent('filechooser');
+  await page.click('[data-dofile]');
+  await (await fc).setFiles([f('mac BAT-NORD-SWI-001.txt'), f('SWI-002.log'), f('table3.txt')]);
+  await expect(page.locator('#doDet')).toContainText('Équipements détectés');
+  for (const n of ['BAT-NORD-SWI-001', 'BAT-NORD-SWI-002', 'BAT-NORD-SWI-004']) await expect(page.locator('#doDet')).toContainText(n);
+  await expect(page.locator('[data-dogo]')).toBeEnabled();
+  await page.click('[data-dogo]');
+  for (const [k, n] of [[1, '001'], [2, '002'], [3, '004']]) {
+    await expect(page.locator('#cmpPanel')).toContainText(`BAT-NORD-SWI-${n} (${k}/3)`);
+    await page.locator('#cmpPanel [data-cmpok]').click();
+  }
+  await expect(page.locator('#cmpPanel')).toBeHidden();
+  // chaque machine est reliée au switch dont vient sa table
+  const by = await page.evaluate(() => { const it = page().items, o = {};
+    for (const c of it.filter(i => i.kind === 'conn')) { const a = it.find(i => i.id === c.from.id), b = it.find(i => i.id === c.to.id); const s = [a, b].find(x => x.icon === 'switch'), h = [a, b].find(x => x.icon !== 'switch'); if (s && h) (o[s.label] = o[s.label] || []).push((h.custom.find(x => x[0] === 'MAC') || [])[1]); }
+    return o; });
+  expect(Object.keys(by).sort()).toEqual(['BAT-NORD-SWI-001', 'BAT-NORD-SWI-002', 'BAT-NORD-SWI-004']);
+  expect(by['BAT-NORD-SWI-001'].sort()).toEqual(['00:50:56:aa:05:01', '00:50:56:aa:05:02']);
+  expect(by['BAT-NORD-SWI-002'].sort()).toEqual(['00:50:56:aa:06:03', '00:50:56:aa:06:04']);
+  expect(by['BAT-NORD-SWI-004'].sort()).toEqual(['00:50:56:aa:07:05', '00:50:56:aa:07:06']);
+  // un fichier sans indice : signalé, le bouton attend le choix de l'équipement
+  await page.evaluate(() => DEVOUT.open());
+  await page.fill('#doText', '### fichier : inconnu.txt\nVLAN     MAC Address         Type      Ports\n50       00-50-56-AA-09-01   Dynamic   eth1/0/9\n### fichier : SWI-002.txt\nVLAN     MAC Address         Type      Ports\n60       00-50-56-AA-09-02   Dynamic   eth1/0/9\n');
+  await expect(page.locator('#doDet')).toContainText('Équipement introuvable pour inconnu.txt');
+  await expect(page.locator('[data-dogo]')).toBeDisabled();
+});

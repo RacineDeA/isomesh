@@ -285,3 +285,19 @@ test('les VLAN déclarés sans adresse IP (Wi-Fi, invités) ont aussi leur zone'
     ['VLAN 60 — WIFI-STAFF', '60', []],
     ['VLAN 65 — WIFI-GUEST', '65', []]]);
 });
+
+test('inventaire CSV (AD + DHCP) importé sur le schéma des configurations : une zone par réseau sans zone, switchs jamais « disparus »', async ({ localPage: page }) => {
+  let csv = 'Nom;Type;Hostname;IP;MAC;OS\n';
+  for (let i = 1; i <= 12; i++) csv += `PC-${i};Poste;pc-${i}.lab.local;10.50.150.${10 + i};F0:1F:AF:AA:01:${String(i).padStart(2, '0')};Windows 11\n`;
+  for (let i = 1; i <= 3; i++) csv += `SRV-${i};Serveur;srv-${i}.lab.local;10.50.20.${10 + i};;Windows Server 2022\n`;
+  csv += 'PC-ADMIN;Poste;;10.50.40.50;;Windows 11\n';
+  const f = { name: 'SW-WIFI-dgs1520.txt', text: fs.readFileSync(EX('configs-fictives/SW-WIFI-dgs1520.txt'), 'utf8') };
+  await page.evaluate(([x, c]) => { closeModals(); CFGIMP.run([x]); importCSV(c, 'dhcp.csv', true); }, [f, csv]);
+  await expect(page.locator('#cmpPanel .chip.del')).toContainText('−0'); // le switch et sa passerelle (même réseau que PC-ADMIN) ne sont pas « disparus »
+  await page.locator('#cmpPanel [data-cmpok]').click();
+  const z = await page.evaluate(() => { const pg = page(); return Object.fromEntries(pg.items.filter(i => i.kind === 'zone').map(zz => [zz.label, pg.items.filter(i => i.kind === 'node' && inZone(i, zz)).length])); });
+  expect(z['Réseau 10.50.150.0/24']).toBe(12);
+  expect(z['Réseau 10.50.20.0/24']).toBe(3);
+  expect(z['VLAN 40 — ADMIN']).toBe(3);
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node' && i.info && i.info.status === 'down').length)).toBe(0);
+});
