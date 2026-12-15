@@ -41,7 +41,7 @@
 - 💻 **Signed-in devices**: every session listed in "My account", remote sign-out, an alert when the account signs in from an unusual address
 - 🏢 **Company sign-in (SSO OpenID Connect)**: Microsoft Entra ID, Google Workspace, Keycloak, Authentik… with permissions that follow groups ([setup](#-company-sign-in-sso))
 - 🧱 **Flow matrix between zones**: who talks to whom, on which ports and why, checked against ANSSI recommendations and against the diagram ([details](#-flow-matrix-between-zones))
-- 🔌 **Device output import**: paste a `show cdp neighbors`, a `show lldp neighbors`, an ARP table or a MAC table, neighbours and links are deduced, ports included
+- 🔌 **Device output import**: paste (or choose as a file) a `show cdp neighbors`, a `show lldp neighbors`, an ARP table or a MAC table, neighbours and links are deduced, ports included
 - 💾 **Encrypted backups**, scheduled, checkable and restorable in one click, including on a fresh server ([details](#-encrypted-backups))
 - 🔗 **Tamper-evident audit log**: each line is sealed with the fingerprint of the previous one, a button checks the chain
 - 🔏 **Signed distribution**: Docker image signed with cosign, with its SBOM; installers published with signed SHA-256 checksums ([verify](#verify))
@@ -485,7 +485,7 @@ A network plan starts ageing the moment it is drawn. Isomesh checks it against t
 
 **Compare a version.** **File › Version history › Compare**: the diagram switches to read-only and shows what changed since that version, additions in green, changes in orange, removals as red ghosts. The panel details each change (for example `IP: 10.0.0.10 → 10.0.0.20`) and says **who** made it. Create a named version before any work ("Before migration") to compare afterwards.
 
-**Importing device outputs.** **File › Import › Device outputs**, then paste what the device displays, several commands one after the other if needed: `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. The source device is recognised from the prompt (`SW-CORE#`), or picked from the list.
+**Importing device outputs.** **File › Import › Device outputs**, then paste what the device displays, or choose one or more text files (PuTTY log, session capture, `.txt`, `.log`, UTF-16 included), several commands one after the other if needed: `show cdp neighbors [detail]`, `show lldp neighbors [detail]`, `lldpctl`, `show ip arp`, `ip neigh`, `arp -a`, `show mac address-table`. The source device is recognised from the prompt (`SW-CORE#`), or picked from the list. Example: [sorties-equipements-fictives.txt](exemples/sorties-equipements-fictives.txt).
 
 - **CDP and LLDP** give the direct neighbours: each is linked to the device with both ports (`Gi1/0/1 ↔ Gi0/49`), also placed on the switch front panel; its type (switch, router, Wi-Fi access point, phone, firewall) is guessed from the advertised capabilities.
 - **ARP** gives the known hosts (IP and MAC address); missing ones are placed in their subnet's zone.
