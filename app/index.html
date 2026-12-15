@@ -2758,7 +2758,8 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(!has)out.push({sev:'info',msg:FE(`Zones reliées sur le schéma sans flux documenté : « ${this.zName(a)} » ↔ « ${this.zName(b)} »`,`Zones linked on the diagram with no documented flow: "${this.zName(a)}" ↔ "${this.zName(b)}"`)+(via.length?FE(' (par ',' (through ')+via.slice(0,3).join(', ')+')':''),p:pg,pair:[a,b]})}
     return out},
   /* flux d'une case de la matrice (avec ceux « dans les deux sens » enregistrés à l'envers) */
-  cellFlows(a,b){return this.list().filter(f=>f.on!==false&&((this.zoneKey(f.src)===a&&this.zoneKey(f.dst)===b)||(f.bidir&&this.zoneKey(f.src)===b&&this.zoneKey(f.dst)===a)))},
+  /* une source ou une destination « Tout » vaut pour toutes les lignes ou colonnes : un « Tout → Tout » autorisé ouvre toute la matrice */
+  cellFlows(a,b){const is=(k,z)=>k===z||k==='*';return this.list().filter(f=>{if(f.on===false)return false;const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(is(A,a)&&is(B,b))||(f.bidir&&is(A,b)&&is(B,a))})},
   /* panneau de droite : résumé, ou détail de la case choisie */
   detail(sel,warnOf,tot,dis){
     if(!sel)return`<h4>${FE('Vue d\'ensemble','Overview')}</h4>
@@ -2786,7 +2787,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(!keys.length)h=`<p class="tips" style="padding:10px">${FE('Dessinez d\'abord des zones (outil Zone) : la matrice croise les zones sources et destinations.','First draw zones (Zone tool): the matrix crosses source and destination zones.')}</p>`;
       else{const reach=this.reach(),warnOf=new Map();for(const c of ck)if(c.flow)warnOf.set(c.flow,(warnOf.get(c.flow)||[]).concat(c));
         const info=k=>{if(k==='internet')return{nm:'Internet',sub:FE('extérieur','outside'),col:'#64748b',ic:'🌐'};const f=findItem(k);return{nm:(f&&f.it.label)||'Zone',sub:(f&&f.it.cidr)||'',col:(f&&f.it.color)||'#4f7cf7',ic:''}};
-        const any=(a,b)=>l.some(f=>f.on!==false&&((this.zoneKey(f.src)===a&&this.zoneKey(f.dst)===b)||(this.zoneKey(f.src)===b&&this.zoneKey(f.dst)===a)));
+        const any=(a,b)=>this.cellFlows(a,b).length>0||this.cellFlows(b,a).length>0;
         const portsOf=fs=>{const p=[...new Set(fs.filter(f=>f.act!=='deny').map(f=>f.proto==='ICMP'||f.proto==='IP'?f.proto:(f.ports||'any')).flatMap(x=>String(x).split(/[\s,;]+/)).filter(Boolean))];return p.length>3?p.slice(0,3).join(' · ')+' …':p.join(' · ')};
         const cell=(a,b,i,j)=>{const fs=this.cellFlows(a,b),ok=fs.filter(f=>f.act!=='deny').length,no=fs.length-ok,gap=a!==b&&!any(a,b)&&reach.has([a,b].sort().join('|')),warn=fs.some(f=>warnOf.has(f.id)),sel=st.sel&&st.sel[0]===a&&st.sel[1]===b;
           const t=fs.length?`${ok} ${FE('autorisé(s)','allowed')}${no?`, ${no} ${FE('interdit(s)','denied')}`:''}`:gap?FE('reliées sur le schéma, aucun flux documenté','linked on the diagram, no documented flow'):FE('aucun flux : interdit par la règle finale','no flow: denied by the final rule');
@@ -4499,7 +4500,9 @@ const FLOWCSV={
       const anyC=x=>/^(\*|any|tout|tous|all|0\.0\.0\.0\/0|)$/.test(norm(x));if(anyC(cell(r,'szone'))&&anyC(cell(r,'srng'))&&anyC(cell(r,'dzone'))&&anyC(cell(r,'drng'))&&/deny|drop|block|reject|refus|interd|bloqu/.test(norm(cell(r,'act'))))continue;
       const S1=this.ends(cell(r,'szone'),cell(r,'srng'),ctx),D1=this.ends(cell(r,'dzone'),cell(r,'drng'),ctx);
       if(!S1.list.length||!D1.list.length){skipped.push(FE('ligne ','line ')+(r.line||i+1+off)+FE(' : inconnu(e) ',': unknown ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));continue}
-      if(S1.bad.length||D1.bad.length)skipped.push(FE('ligne ','line ')+(i+1)+FE(' : ignoré ',': ignored ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));
+      /* « Implicit Deny », « Default deny »… : Tout → Tout interdit, c'est la règle finale que la matrice a déjà */
+      if(S1.list.every(e=>e.t==='any')&&D1.list.every(e=>e.t==='any')&&/deny|drop|block|reject|refus|interd|bloqu/.test(norm(cell(r,'act')+' '+cell(r,'name'))))continue;
+      if(S1.bad.length||D1.bad.length)skipped.push(FE('ligne ','line ')+(r.line||i+1+off)+FE(' : ignoré ',': ignored ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));
       const{g,unres}=CFGIMP.svcGroups(this.svc(cell(r,'proto'),cell(r,'ports')));
       const at=norm(cell(r,'act')),act=/deny|drop|block|reject|refus|interd|bloqu|non/.test(at)?'deny':'allow',ot=norm(cell(r,'on')),on=!(m.on!==undefined&&/^(0|no|non|false|faux|disable|desactiv|inactive|off|hors)/.test(ot));
       const vt=cell(r,'via'),vn=vt&&nodes.find(n=>norm(n.label||'')===norm(vt)||norm((n.info||{}).hostname||'')===norm(vt));
