@@ -252,3 +252,32 @@ test('sorties : depuis des fichiers (bouton, PuTTY en UTF-16) et par le bouton I
   await page.click('[data-dogo]');
   await expect(page.locator('#cmpPanel')).toContainText('SW-ETAGE1');
 });
+
+
+test('sorties d\'autres constructeurs : D-Link (DGS-1520, show fdb, show arp, LLDP), HPE/Aruba, Huawei, Juniper', async ({ localPage: page }) => {
+  const F = {
+ "fdb": "DGS-3120-24TC:admin#show fdb\nCommand: show fdb\n\nUnicast MAC Address Aging Time  = 300\n\nVID  VLAN Name                        MAC Address       Port Type\n---- -------------------------------- ----------------- ---- ---------------\n1    default                          00-01-02-03-04-00 CPU  Self\n10   serveurs                         00-50-56-AA-00-20 1:5  Dynamic\n10   serveurs                         00-50-56-AA-00-21 2:5  Dynamic\n\nTotal Entries: 3\n",
+ "aruba": "SW-HP# show mac-address\n\n Status and Counters - Port Address Table\n\n  MAC Address   Port  VLAN\n  ------------- ----- ----\n  005056-aa0020 23    10\n  005056-aa0021 A1    1\n",
+ "huawei": "<HUAWEI>display mac-address\nMAC address table of slot 0:\n-------------------------------------------------------------------------------\nMAC Address    VLAN/       PEVLAN CEVLAN Port            Type      LSP/LSR-ID\n               VSI/SI                                              MAC-Tunnel\n-------------------------------------------------------------------------------\n0050-56aa-0020 10          -      -      GE0/0/1         dynamic   0/-\n-------------------------------------------------------------------------------\n",
+ "junos": "user@ex> show ethernet-switching table\nEthernet-switching table: 2 entries, 1 learned\n  VLAN              MAC address       Type         Age Interfaces\n  default           00:50:56:aa:00:20 Learn          0 ge-0/0/1.0\n  default           *                 Flood          - All-members\n",
+ "legacyarp": "DGS-3120-24TC:admin#show arpentry\nInterface   IP Address      MAC Address         Type\n----------- --------------- ------------------- ---------------\nSystem      10.0.10.0       FF-FF-FF-FF-FF-FF   Local/Broadcast\nSystem      10.0.10.2       00-01-02-03-04-00   Local\nSystem      10.0.10.20      00-50-56-AA-00-20   Dynamic\n"
+};
+  const P = t => page.evaluate(x => { const r = DEVOUT.parse(x); return { host: r.host, n: r.neigh.map(v => [v.name, v.ip, v.lport, v.rport]), arp: r.arp.map(a => [a.ip, a.mac]), mac: r.mac.map(m => [m.vlan, m.mac, m.port]) }; }, t);
+  // fichier d'exemple D-Link DGS-1520 (syntaxe standard) : table MAC, ARP et LLDP ; l'entrée CPU et l'IP du switch lui-même sont ignorées
+  const dl = await P(require('fs').readFileSync(require('path').join(__dirname, '../../exemples/sorties-dlink-fictives.txt'), 'utf8'));
+  expect(dl.host).toBe('SW-ATELIER');
+  expect(dl.mac).toEqual([['10', '005056aa0020', 'Eth1/0/8'], ['10', '005056aa0050', 'Eth2/0/7'], ['20', 'f01faf123456', 'Eth1/0/12']]);
+  expect(dl.arp).toEqual([['10.0.10.20', '005056aa0020']]);
+  expect(dl.n).toEqual([['SW-ETAGE2', '10.0.10.3', '25', '1/25']]);
+  // un port d'un autre membre de la pile n'est pas placé sur la façade du premier
+  expect(await page.evaluate(() => ['Eth2/0/7', 'Eth1/0/8', '2:5', '1:5'].map(x => DEVOUT.portNo(x)))).toEqual([0, 8, 0, 5]);
+  // anciens D-Link (show fdb, show arpentry, invite « :admin# »)
+  const fdb = await P(F.fdb);
+  expect(fdb.host).toBe('DGS-3120-24TC');
+  expect(fdb.mac).toEqual([['10', '005056aa0020', '1:5'], ['10', '005056aa0021', '2:5']]);
+  expect((await P(F.legacyarp)).arp).toEqual([['10.0.10.20', '005056aa0020']]);
+  // HPE/Aruba (port avant le VLAN), Huawei, Juniper
+  expect((await P(F.aruba)).mac).toEqual([['10', '005056aa0020', '23'], ['1', '005056aa0021', 'A1']]);
+  expect((await P(F.huawei)).mac).toEqual([['10', '005056aa0020', 'GE0/0/1']]);
+  expect((await P(F.junos)).mac).toEqual([['', '005056aa0020', 'ge-0/0/1.0']]);
+});

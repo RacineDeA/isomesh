@@ -1,0 +1,36 @@
+SW-ATELIER#show mac-address-table
+
+VLAN     MAC Address         Type      Ports
+-------  ------------------  --------  ------------------------
+1        00-01-02-03-04-00   Static    CPU
+10       00-50-56-AA-00-20   Dynamic   eth1/0/8
+10       00-50-56-AA-00-50   Dynamic   eth2/0/7
+20       F0-1F-AF-12-34-56   Dynamic   eth1/0/12
+
+Total Entries: 4
+
+SW-ATELIER#show arp
+ S - Static Entry
+ IP Address       Hardware Address   Type     Interface   Age (min)
+ ---------------  -----------------  -------  ----------  ---------
+ 10.0.10.1        00-01-02-03-04-00  S        vlan10      
+ 10.0.10.20       00-50-56-AA-00-20  Dynamic  vlan10      5
+
+SW-ATELIER#show lldp remote_ports 25
+Command: show lldp remote_ports 25
+
+Port ID : 25
+---------------------------------------------------------------------------
+Remote Entities Count : 1
+Entity 1
+    Chassis ID Subtype                  : MAC Address
+    Chassis ID                          : 00-01-02-03-04-01
+    Port ID Subtype                     : Local
+    Port ID                             : 1/25
+    Port Description                    : D-Link DGS-1520-28 Port 25 on Unit 1
+    System Name                         : SW-ETAGE2
+    System Description                  : Gigabit Ethernet Switch
+    System Capabilities                 : Repeater, Bridge,
+    Management Address Count            : 1
+        Subtype                         : IPv4
+        Address                         : 10.0.10.3
