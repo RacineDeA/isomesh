@@ -140,3 +140,23 @@ test('matrice des flux : export CSV de politique FortiGate, objets et services r
   // la zone de l'interface est sur le schéma, en pointillés ; « lan » ne se rattache pas à une zone « VLAN … » par erreur
   expect(await page.evaluate(() => page().items.filter(i => i.kind === 'zone').map(z => [z.label, !!z.dashed]))).toEqual([['INVITES', true], ['DMZ', false], ['LAN', false]]);
 });
+
+test('matrice des flux : un bouton supprime d\'un coup tous les flux de la liste (ou ceux de la case filtrée), annulable', async ({ localPage: page }) => {
+  await page.evaluate(d => loadDoc(d), DOC);
+  await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); $('#toast').textContent = ''; });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-fla="csvin"]').click()]);
+  await fc.setFiles([require('path').join(__dirname, '../../exemples/fortigate-politique-fictive.csv')]);
+  await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
+  await expect(page.locator('[data-fla="clear"]')).toHaveText('🗑 Supprimer tous les flux (9)');
+  // « Annuler » ne supprime rien
+  await page.click('[data-fla="clear"]');
+  await page.click('#uiDlg [data-dlg="0"]');
+  expect(await page.evaluate(() => S.doc.flows.length)).toBe(9);
+  await page.click('[data-fla="clear"]');
+  await page.click('#uiDlg [data-dlg="1"]');
+  await expect.poll(() => page.evaluate(() => S.doc.flows.length)).toBe(0);
+  await expect(page.locator('[data-fla="clear"]')).toHaveCount(0);
+  // Ctrl+Z les ramène
+  await page.evaluate(() => undo());
+  expect(await page.evaluate(() => S.doc.flows.length)).toBe(9);
+});
