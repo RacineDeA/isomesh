@@ -4236,8 +4236,41 @@ const CFGIMP={
     if(/^; \S+ Configuration Editor|^hostname "[^"]+"\s*$/m.test(t)&&/^\s*untagged /m.test(t))return FE('format HPE Aruba / ProCurve, pas encore pris en charge','HPE Aruba / ProCurve format, not supported yet');
     if(/^(show|sh) (run|conf)/m.test(t)&&!/^interface /m.test(t))return FE('la sortie ne contient pas la configuration (commande coupée ?)','the output does not contain the configuration (command cut off?)');
     return FE('format non reconnu','unrecognised format')},
-  parse(text,name){const t=this.clean(text);const f=this.detect(t);if(!f)return null;
-    const d=f==='fortios'?this.fortios(t):f==='pfsense'||f==='opnsense'?this.pfsense(t,f):f==='junos'?this.junos(t):f==='sonicos'?this.sonicos(t):f==='dlink'?this.dlink(t):this.cisco(t,f);
+  /* ---- SonicWall : sauvegarde .exp (Export Settings) = base64 d'une suite « clé=valeur&… » encodée en URL ----
+     seuls les objets utiles au schéma sont lus (interfaces, zones, adresses, services, règles) : mots de passe, clés et secrets ne sont jamais repris */
+  expMap(text){let t=String(text||'').replace(/^\uFEFF/,'').trim(),s='';if(t.length<40)return null;
+    if(/^[A-Za-z0-9+\/=\s]+$/.test(t.slice(0,4000))){try{const b=atob(t.replace(/\s+/g,''));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);s=new TextDecoder().decode(u)}catch(e){return null}}else s=t;
+    if(!/(^|&)(addrObjId|iface_name|policySrcZone|zoneObjId|svcObjId)_\d+=/.test(s))return null;const m=Object.create(null);
+    for(const kv of s.split('&')){const i=kv.indexOf('=');if(i<1)continue;const k=kv.slice(0,i).trim();if(!/^[A-Za-z][\w]*$/.test(k)||/pass|secret|psk|key|community|cert|token|hash/i.test(k))continue;let v=kv.slice(i+1);try{v=decodeURIComponent(v.replace(/\+/g,' '))}catch(e){}m[k]=v}
+    return m},
+  sonicExp(m){const d=this.dev('sonicos');d.kind='firewall';d.l3=true;d.os+=' (.exp)';const g=k=>m[k]===undefined?'':String(m[k]).trim();
+    const ip=v=>{v=String(v||'').trim();if(/^\d{4,10}$/.test(v)&&+v<4294967296)v=n2ip(+v>>>0);return ip2n(v)!=null&&v!=='0.0.0.0'?v:''};
+    const idx=pre=>{const out=[];const re=new RegExp('^'+pre+'_(\\d+)$');for(const k in m){const q=k.match(re);if(q)out.push(+q[1])}return out.sort((a,b)=>a-b)};
+    d.host=g('firewallName')||g('sysName')||g('applianceName');const mod=g('shortProdName')||g('productName');if(mod)d.model=/sonicwall/i.test(mod)?mod:'SonicWall '+mod;const ver=g('firmwareVersion')||g('buildNum');if(ver)d.os+=' '+ver.replace(/^SonicOS\s*(Enhanced\s*)?/i,'');
+    const wanZ=new Set(['wan']);for(const i of idx('zoneObjId')){const z=g('zoneObjId_'+i);if(z&&g('zoneObjZoneType_'+i)==='1')wanZ.add(z.toLowerCase())}
+    for(const n of idx('iface_name')){const nm=g('iface_name_'+n);if(!nm)continue;const vl=g('iface_vlan_tag_'+n),i=this.ifc(d,vl&&vl!=='0'&&!/:V\d+$/i.test(nm)?nm+':V'+vl:nm);if(vl&&vl!=='0')i.vlan=vl;
+      i.zone=g('interface_Zone_'+n)||g('iface_zone_'+n);if(i.zone&&wanZ.has(i.zone.toLowerCase()))i.wan=true;i.desc=g('iface_comment_'+n);
+      let a='',k='';for(const f of['iface_lan_ip','iface_static_ip','iface_mgmt_ip','iface_ip']){a=ip(g(f+'_'+n));if(a){k=ip(g(f.replace(/_ip$/,'_mask')+'_'+n))||g(f.replace(/_ip$/,'_mask')+'_'+n);break}}
+      if(a&&k&&this.len(k)!=null)i.addrs.push({ip:a,len:this.len(k)});else if(i.wan&&!a)i.dhcp=true;
+      const gw=ip(g('iface_static_gateway_'+n))||ip(g('iface_lan_default_gw_'+n));if(gw&&i.wan)d.gw.push(gw)}
+    for(const n of idx('addrObjId')){const nm=g('addrObjId_'+n),t=+g('addrObjType_'+n),a1=ip(g('addrObjIp1_'+n)),a2=g('addrObjIp2_'+n),z=g('addrObjZone_'+n);if(!nm)continue;
+      if(t===8){d.grp[nm]=d.grp[nm]||[];continue}let e=null;
+      if(t===1&&a1)e={cidr:a1+'/32',name:nm};else if(t===2&&a1&&ip(a2))e={range:[a1,ip(a2)],name:nm};else if(t===4&&a1&&this.len(ip(a2)||a2)!=null)e={cidr:this.net(a1,this.len(ip(a2)||a2)),name:nm};
+      if(e){if(z)e.zone=z;d.addr[nm]=[e]}}
+    for(const n of idx('addrObjFqdnId')){const nm=g('addrObjFqdnId_'+n);if(nm)d.addr[nm]=[{fqdn:true}]}
+    for(const n of idx('addro_atomToGrp')){const a=g('addro_atomToGrp_'+n),gr=g('addro_grpToGrp_'+n);if(a&&gr)(d.grp[gr]=d.grp[gr]||[]).push(a)}
+    for(const n of idx('svcObjId')){const nm=g('svcObjId_'+n);if(!nm)continue;if(g('svcObjType_'+n)==='2'){d.sgrp[nm]=d.sgrp[nm]||[];continue}
+      const pt=g('svcObjIpType_'+n),p=pt==='6'?'TCP':pt==='17'?'UDP':pt==='1'?'ICMP':'IP',a=+g('svcObjPort1_'+n)||0,b=+g('svcObjPort2_'+n)||a;
+      d.svc[nm]=[{p,ports:p==='TCP'||p==='UDP'?[a<=1&&b>=65535||!a?'*':a===b?String(a):a+'-'+b]:[]}]}
+    for(const n of idx('so_atomToGrp')){const a=g('so_atomToGrp_'+n),gr=g('so_grpToGrp_'+n);if(a&&gr)(d.sgrp[gr]=d.sgrp[gr]||[]).push(a)}
+    for(const n of idx('policySrcZone')){const zf=g('policySrcZone_'+n),zt=g('policyDstZone_'+n);if(!zf||!zt)continue;const sa=g('policySrcNet_'+n),da=g('policyDstNet_'+n),sv=g('policyDstSvc_'+n),act=g('policyAction_'+n);
+      d.rules.push({name:g('policyName_'+n)||zf+' → '+zt,why:g('policyComment_'+n),zfrom:zf,zto:zt,src:sa&&!/^any$/i.test(sa)?this.expandAddr(d,sa):[{any:true}],dst:da&&!/^any$/i.test(da)?this.expandAddr(d,da):[{any:true}],
+        svc:sv&&!/^any$/i.test(sv)?this.expandSvc(d,sv):[{p:'IP',ports:[]}],act:act==='2'?'allow':'deny',on:g('policyEnabled_'+n)!=='0'})}
+    const zif=z=>d.ifs.filter(i=>i.zone&&i.zone.toLowerCase()===String(z).toLowerCase()).map(i=>i.name);
+    for(const r of d.rules){r.from=zif(r.zfrom);r.to=zif(r.zto);if(wanZ.has(r.zfrom.toLowerCase()))r.fromWan=true;if(wanZ.has(r.zto.toLowerCase()))r.toWan=true}
+    return d},
+  parse(text,name){const xm=this.expMap(text);let t,f;if(xm){t='';f='sonicos'}else{t=this.clean(text);f=this.detect(t);if(!f)return null}
+    const d=xm?this.sonicExp(xm):f==='fortios'?this.fortios(t):f==='pfsense'||f==='opnsense'?this.pfsense(t,f):f==='junos'?this.junos(t):f==='sonicos'?this.sonicos(t):f==='dlink'?this.dlink(t):this.cisco(t,f);
     if(!d)return null;d.file=name||'';if(!d.host)d.host=String(name||'').replace(/\.[^.]+$/,'').replace(/[-_ ](running|startup|config|conf|backup|cfg).*$/i,'')||this.FMT[f];d.host=d.host.slice(0,60);
     for(const i of d.ifs){i.addrs=i.addrs.filter(a=>ip2n(a.ip)!=null&&Number.isInteger(a.len)&&a.len>=0&&a.len<=32);i.phys=this.isPhys(i.name)||/^Port /.test(i.name);i.fibre=i.phys&&this.isFibre(i.name)}
     d.hosts=d.hosts.filter(h=>ip2n(h.ip)!=null);d.gw=d.gw.filter(g=>ip2n(g)!=null);
@@ -4409,7 +4442,7 @@ const CFGIMP={
     const st=r.stats;toast(FE(`Import des configurations : ${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`Configuration import: ${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+
       (bad.length?FE(' · non reconnu(s) : ',' · not recognised: ')+bad.slice(0,3).join(', '):'')+(r.notes.length?' · '+r.notes.join(' · '):''),8000);return r},
   /* règles de pare-feu ajoutées à la matrice des flux du schéma ouvert (sans redessiner le schéma) */
-  rulesPick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set';
+  rulesPick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set,.exp';
     f.onchange=()=>{const fs=[...f.files].slice(0,50);if(fs.length)Promise.all(fs.map(x=>this.readOne(x))).then(l=>this.rulesInto(l,el))};f.click()},
   rulesInto(files,el){const devs=files.map(f=>{try{return this.parse(f.text,f.name)}catch(e){return null}}).filter(Boolean);
     if(!devs.length)return toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)')+(files.length?' · '+this.why(files[0].text):''),10000);
@@ -4426,11 +4459,11 @@ const CFGIMP={
   open(){if(S.ro&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
     const c=fmodal(`<h3>${FE('Importer des configurations d\'équipements','Import device configurations')}</h3>
       <p class="tips" style="margin-top:0">${FE('Choisissez une ou plusieurs configurations (une par équipement) : le schéma est dessiné d\'un coup, liaisons, réseaux et règles de filtrage compris. L\'analyse se fait dans votre navigateur ; mots de passe, clés et communautés SNMP ne sont jamais repris.','Choose one or more configurations (one per device): the diagram is drawn in one go, links, networks and filtering rules included. Parsing happens in your browser; passwords, keys and SNMP communities are never kept.')}</p>
-      <div class="do-cmds"><code>Cisco IOS / IOS-XE · show running-config</code><code>Cisco NX-OS</code><code>Cisco ASA</code><code>FortiGate · backup</code><code>pfSense / OPNsense · config.xml</code><code>Juniper · show configuration (| display set)</code><code>SonicWall · show current-config</code><code>D-Link DES / DGS</code></div>
+      <div class="do-cmds"><code>Cisco IOS / IOS-XE · show running-config</code><code>Cisco NX-OS</code><code>Cisco ASA</code><code>FortiGate · backup</code><code>pfSense / OPNsense · config.xml</code><code>Juniper · show configuration (| display set)</code><code>SonicWall · show current-config ou sauvegarde .exp</code><code>D-Link DES / DGS</code></div>
       <div class="btns" style="justify-content:flex-start;margin:10px 0"><button class="btn pri" data-cfgf>${FE('Choisir des fichiers…','Choose files…')}</button></div>
       <textarea id="cfgText" rows="9" spellcheck="false" class="do-text" placeholder="${FE('… ou collez une configuration ici','… or paste a configuration here')}"></textarea>
       <div class="btns"><button class="btn" data-close>${FE('Annuler','Cancel')}</button><button class="btn pri" data-cfggo>${FE('Générer le schéma','Generate the diagram')}</button></div>`,'wide');
-    c.onclick=e=>{if(e.target.closest('[data-cfgf]')){const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set';
+    c.onclick=e=>{if(e.target.closest('[data-cfgf]')){const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set,.exp';
         f.onchange=()=>{const fs=[...f.files];if(fs.length){closeModals();this.readFiles(fs)}};f.click();return}
       if(e.target.closest('[data-cfggo]')){const t=$('#cfgText').value;if(!t.trim())return toast(FE('Collez une configuration ou choisissez des fichiers','Paste a configuration or choose files'));if(this.run([{name:'',text:t}]))closeModals()}}},
   readFiles(fs){Promise.all(fs.slice(0,200).map(f=>this.readOne(f))).then(l=>this.run(l))}};
