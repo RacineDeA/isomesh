@@ -3,7 +3,7 @@
 "1","LAN > WAN Web","lan","wan1","all","all","always","HTTP, HTTPS","","Accept","certificate-inspection","Log All Sessions","Enabled","","0 Bytes","Navigation","3","00000000-0000-0000-0000-000000000003",
 "2","LAN > WAN DNS NTP","lan","wan1","all","all","always","DNS, NTP","","Accept","","Log All Sessions","Enabled","","0 Bytes","","4","00000000-0000-0000-0000-000000000004",
 "3","Téléphonie sortante","lan","wan1","IPBX","Opérateur SIP","always","SIP-5070","","Accept","","Log All Sessions","Enabled","","0 Bytes","","5","00000000-0000-0000-0000-000000000005",
-"4","Téléphonie entrante","wan1","lan","Opérateur SIP","VIP_IPBX","always","SIP-5070","","Accept","","Log All Sessions","Enabled","","0 Bytes","","6","00000000-0000-0000-0000-000000000006",
+"4","Téléphonie entrante","wan1","lan","Opérateur SIP","IP_10.0.2.30_UDP_5070","always","ALL","","Accept","","Log All Sessions","Enabled","","0 Bytes","","6","00000000-0000-0000-0000-000000000006",
 "5","Supervision","lan","wan1","LAN_Subnet","Supervision Cloud","always","APPLI - 9443","","Accept","","Log All Sessions","Enabled","","0 Bytes","","7","00000000-0000-0000-0000-000000000007",
 "6","DMZ > LAN base","dmz","lan","WEB-01","BDD-01","always","MYSQL","","Accept","","Log All Sessions","Disabled","","0 Bytes","","8","00000000-0000-0000-0000-000000000008",
 "7","VPN vers LAN","ssl.root","lan","VPN_Pool, Groupe-VPN","LAN_Subnet","always","Accès Windows","","Accept","","Log Security Events","Disabled","","0 Bytes","","9","00000000-0000-0000-0000-000000000009",
@@ -40,7 +40,7 @@
 
 "Virtual IP"
 "","Name","Type","Interface","Details","Comments",
-"","VIP_IPBX","Virtual IP","any","198.51.100.20->10.0.2.30","",
+"","IP_10.0.2.30_UDP_5070","Virtual IP","any","198.51.100.20->10.0.2.30","",
 
 
 "User Groups"

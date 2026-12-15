@@ -4509,7 +4509,8 @@ const FLOWCSV={
       /* « Implicit Deny », « Default deny »… : Tout → Tout interdit, c'est la règle finale que la matrice a déjà */
       if(S1.list.every(e=>e.t==='any')&&D1.list.every(e=>e.t==='any')&&/deny|drop|block|reject|refus|interd|bloqu/.test(norm(cell(r,'act')+' '+cell(r,'name'))))continue;
       if(S1.bad.length||D1.bad.length)skipped.push(FE('ligne ','line ')+(r.line||i+1+off)+FE(' : ignoré ',': ignored ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));
-      const{g,unres}=CFGIMP.svcGroups(D?this.fsvc(cell(r,'ports'),D):this.svc(cell(r,'proto'),cell(r,'ports')));
+      let sv=D?this.fsvc(cell(r,'ports'),D):this.svc(cell(r,'proto'),cell(r,'ports'));const vs=D&&D.vipSvc(cell(r,'drng'));if(vs&&CFGIMP.svcGroups(sv).g.some(x=>x.proto==='IP'))sv=vs;
+      const{g,unres}=CFGIMP.svcGroups(sv);
       const at=norm(cell(r,'act')),act=/deny|drop|block|reject|refus|interd|bloqu|non/.test(at)?'deny':'allow',ot=norm(cell(r,'on')),on=!(m.on!==undefined&&/^(0|no|non|false|faux|disable|desactiv|inactive|off|hors)/.test(ot));
       const vt=cell(r,'via'),vn=vt&&nodes.find(n=>norm(n.label||'')===norm(vt)||norm((n.info||{}).hostname||'')===norm(vt));
       const et=norm(cell(r,'enc')),enc=/^(1|oui|yes|true|vrai|o|y)$/.test(et)?'oui':/^(0|non|no|false|faux|n)$/.test(et)?'non':'';
@@ -4531,13 +4532,17 @@ const FLOWCSV={
       const get=n=>hd[n]===undefined?'':c[hd[n]]||'',name=k(get('name')||get('group name'));if(!name)continue;const type=get('type'),det=get('details');
       if(/user/.test(sec)){ugrp.add(name);continue}
       if(/service/.test(sec)){if(!svc.has(name))svc.set(name,/group/i.test(type)||/group/.test(sec)?{members:lst(det||get('members'))}:{det});continue}
-      if(/virtual ip|vip/.test(sec)){const m=det.match(/->\s*(\d{1,3}(?:\.\d{1,3}){3})/);if(m&&!addr.has(name))addr.set(name,{v:m[1]});continue}
+      if(/virtual ip|vip/.test(sec)){const m=det.match(/->\s*(\d{1,3}(?:\.\d{1,3}){3})/);if(m&&!addr.has(name)){
+        /* redirection de port : « …->192.168.1.246:5070 » dans les détails, ou le nom (« IP_192.168.1.246_UDP_5070 ») ; la règle n'ouvre alors que ce port, même avec le service ALL */
+        const pd=det.match(/->\s*[\d.]+(?:-[\d.]+)?[:\/](\d{1,5}(?:-\d{1,5})?)/),pn=name.match(/(?:^|[^a-z])(tcp|udp)[_\- \/]?(\d{1,5}(?:-\d{1,5})?)(?:$|[^\d])/),pr=(det.match(/\b(tcp|udp)\b/i)||[])[1];
+        addr.set(name,{v:m[1],port:pd?{p:(pr||(pn&&pn[1])||'tcp').toUpperCase(),ports:[pd[1]]}:pn?{p:pn[1].toUpperCase(),ports:[pn[2]]}:null})}continue}
       if(/address/.test(sec)){if(addr.has(name))continue;let m;
         if(/group/i.test(type)||/group/.test(sec))addr.set(name,{members:lst(det||get('members'))});
         else if((m=det.match(/IP\/MASK:\s*(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,3}(?:\.\d{1,3}){3}|\d{1,2})\b/i))){const b=m[2].includes('.')?(ip2n(m[2])>>>0).toString(2).replace(/0/g,'').length:+m[2];addr.set(name,{v:b===0?'0.0.0.0/0':CFGIMP.net(m[1],b)})}
         else if((m=det.match(/IP Range:\s*(\d{1,3}(?:\.\d{1,3}){3})\s*-\s*(\d{1,3}(?:\.\d{1,3}){3})/i)))addr.set(name,{v:m[1]+'-'+m[2]});
         else if(/fqdn|wildcard|geograph|country|dynamic/i.test(det+' '+type))addr.set(name,{v:'internet'})}}
     return{addr,svc,ugrp,
+      vipSvc(cell){const l=String(cell||'').split(',').map(x=>addr.get(k(x))).filter(a=>a&&a.port).map(a=>a.port);return l.length?l:null},
       res(n,dp=0){const x=k(n);if(ugrp.has(x))return[];const a=addr.get(x);if(!a)return null;if(a.members)return dp>8?[]:a.members.flatMap(m=>this.res(m,dp+1)||[m]);return[a.v]},
       /* « TCP/5070:5060, UDP/5070:5060 » (port destination:source), « ICMP / 8:ANY », « IP/0 », « TCP/1-65535 » */
       svcOf(n,dp=0){const x=svc.get(k(n));if(!x)return null;if(x.members)return dp>8?[]:x.members.flatMap(m=>this.svcOf(m,dp+1)||[CFGIMP.svcName(m)||{unres:m}]);const l=[];
