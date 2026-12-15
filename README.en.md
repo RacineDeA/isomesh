@@ -11,7 +11,7 @@
   <a href="https://github.com/RacineDeA/isomesh/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/RacineDeA/isomesh?style=for-the-badge&logo=github&logoColor=white&label=stars&color=FACC15&cacheSeconds=3600"></a>
   <a href="https://github.com/RacineDeA/isomesh/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/RacineDeA/isomesh/total?style=for-the-badge&logo=github&logoColor=white&label=downloads&color=22C55E&cacheSeconds=3600"></a>
   <a href="https://github.com/RacineDeA/isomesh/pkgs/container/isomesh"><img alt="Docker image downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FRacineDeA%2Fisomesh%2Fcompteurs%2Fdocker.json&style=for-the-badge&logo=docker&logoColor=white&cacheSeconds=3600&label=docker%20pulls"></a>
-  <a href="#-install-in-30-seconds"><img alt="Install" src="https://img.shields.io/badge/install-30_seconds-22D3EE?style=for-the-badge"></a>
+  <a href="#-install"><img alt="Install" src="https://img.shields.io/badge/install-30_seconds-22D3EE?style=for-the-badge"></a>
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-4F6EF7?style=for-the-badge">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64_%7C_arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white">
   <img alt="Node.js 18+" src="https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
@@ -44,7 +44,7 @@
 - 🔌 **Device output import**: paste a `show cdp neighbors`, a `show lldp neighbors`, an ARP table or a MAC table, neighbours and links are deduced, ports included
 - 💾 **Encrypted backups**, scheduled, checkable and restorable in one click, including on a fresh server ([details](#-encrypted-backups))
 - 🔗 **Tamper-evident audit log**: each line is sealed with the fingerprint of the previous one, a button checks the chain
-- 🔏 **Signed distribution**: Docker image signed with cosign, with its SBOM; installers published with signed SHA-256 checksums ([verify](#-updating))
+- 🔏 **Signed distribution**: Docker image signed with cosign, with its SBOM; installers published with signed SHA-256 checksums ([verify](#verify))
 - 🧪 **Imports tested with booby-trapped files**: thousands of damaged CSV, XML, JSON and device outputs on every release
 
 ## 🆕 What's new in 2.1
@@ -95,44 +95,105 @@ Already installed? See [Updating](#-updating): your accounts and diagrams are ke
 
 ---
 
-## 🚀 Install in 30 seconds
+## 🚀 Install
 
-Pick **one** method. They all print a first-install link that creates your administrator account in one click.
+### Which method?
+
+| Your situation | Method | Time |
+|---|---|---|
+| A server (or a PC) with **Docker**, for a whole team | [🐳 Docker](#-docker-recommended) | 2 min |
+| Just **try it on your computer** (Windows, Mac or Linux) without Docker | [🪟 Windows](#-windows) · [🍎 🐧 macOS · Linux](#--macos--linux) | 1 min |
+| A Linux server **online, over HTTPS** with a domain name, without Docker | [🌍 Online server](#online-server) | 5 min |
+| **Install nothing** at all | [📦 Local mode](#-without-installing-anything) | 0 min |
+
+Whatever the method, the first start prints a **first-install link**: open it to create the administrator account.
 
 <p align="center"><img src="docs/gifs/installation.gif" alt="Verifying the image signature (cosign, SHA-256 digest), docker run, then the first-install link" width="78%"></p>
 
-### 🐳 Docker <sub>(recommended, all platforms)</sub>
+### 🐳 Docker <sub>(recommended)</sub>
+
+You need **Docker**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) on Windows and macOS (started before you type the commands), or Docker Engine on Linux. No need to download the code: the image is ready at `ghcr.io/racinedea/isomesh` (Intel/AMD and ARM), rebuilt on every change.
+
+**1. Start Isomesh**
+
+Linux, macOS (Terminal):
 
 ```bash
-docker run -d --name isomesh -p 8080:8080 \
+docker run -d --name isomesh --restart unless-stopped -p 8080:8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -v isomesh-data:/data ghcr.io/racinedea/isomesh
+```
+
+Windows (PowerShell): the same command, but lines are continued with a backtick `` ` ``, not a backslash `\`. The simplest is to type it on one line:
+
+```powershell
+docker run -d --name isomesh --restart unless-stopped -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v isomesh-data:/data ghcr.io/racinedea/isomesh
+```
+
+| Option | Why |
+|---|---|
+| `--name isomesh` | the container's name, used by every command below |
+| `--restart unless-stopped` | starts again by itself with the machine (and with Docker Desktop) |
+| `-p 8080:8080` | Isomesh answers on port 8080 of the machine. Port already taken? Use `-p 8090:8080` and open port 8090 |
+| `-v isomesh-data:/data` | **your data** (accounts, diagrams, backups) goes into the `isomesh-data` volume, never into the container: the container can be deleted and recreated without losing anything |
+| `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges` | hardening: only `/data` is writable, no system privileges (keep them) |
+
+**2. Create the administrator account**
+
+```bash
 docker logs isomesh
 ```
 
-Or, from this repository: `docker compose up -d`. The first-install link shows up in the logs.
+Open the link printed after "➜ Première installation / First install" (or open `http://localhost:8080` and enter the code shown). The other addresses listed (`172.17…`) are internal to Docker: ignore them.
 
-The image is **distroless** (no shell or system tools, only Node and the app) and runs without root. The options above, already set in `docker-compose.yml`, lock the container down: only the `/data` volume is writable and no Linux capability is granted.
+**3. Open Isomesh**
+
+- on the machine itself: `http://localhost:8080`
+- from another computer: `http://<machine-IP-address>:8080` (allow port 8080 in the machine's firewall if needed)
+
+To have the first-install link show the right address straight away, add `-e PUBLIC_URL=http://<address-or-name>:8080` to the `docker run` command.
+
+<details>
+<summary><b>With Docker Compose, or building the image yourself from the code</b></summary>
+
+**Docker Compose**: the repository's [`docker-compose.yml`](docker-compose.yml) has all the options above (and caps memory at 512 MB). It builds the image from the code:
+
+```bash
+git clone https://github.com/RacineDeA/isomesh
+cd isomesh
+docker compose up -d --build
+docker compose logs isomesh
+```
+
+**Building the image without Compose** (for example to test a change):
+
+```bash
+git clone https://github.com/RacineDeA/isomesh
+cd isomesh
+docker build -t isomesh .
+docker run -d --name isomesh --restart unless-stopped -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v isomesh-data:/data isomesh
+```
+
+Careful: the last line runs the **local** image `isomesh`, not `ghcr.io/racinedea/isomesh`. To update it you will have to rebuild it (see below): `docker pull` does not change it.
+</details>
 
 ### 🪟 Windows
 
 In **PowerShell**:
 
 ```powershell
-irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 |
-  iex
+irm https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.ps1 | iex
 ```
 
-Installs Node.js if needed (winget), creates an **Isomesh** shortcut (with its logo) on the Desktop and opens the browser. Isomesh then runs **in the background, without a window**: closing the browser doesn't stop it, and the shortcut simply reopens the app. To stop it: Start menu › Isomesh › **Arrêter Isomesh** (Stop Isomesh).
+Installs Node.js if needed (winget), creates an **Isomesh** shortcut (with its logo) on the Desktop and opens the browser. Isomesh then runs **in the background, with no window**: closing the browser does not stop it, and the shortcut simply reopens the app. To stop it: Start menu › Isomesh › **Arrêter Isomesh** (Stop Isomesh).
 
-### 🍎 macOS · 🐧 Linux
+### 🍎 🐧 macOS · Linux
 
 ```bash
-curl -fsSL \
-  https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/RacineDeA/isomesh/main/installation/install.sh | bash
 ```
 
-Also creates the icons: **Isomesh** and **Arrêter Isomesh** (Stop Isomesh) apps in `~/Applications` on macOS (Launchpad, Spotlight, Dock), and an **Isomesh** entry in the applications menu on Linux.
+Also creates the icons: **Isomesh** and **Arrêter Isomesh** (Stop Isomesh) apps in `~/Applications` on macOS (Launchpad, Spotlight, Dock), an **Isomesh** entry in the applications menu on Linux.
 
 Isomesh then runs **in the background**: you can close the terminal. Useful commands:
 
@@ -142,6 +203,7 @@ Isomesh then runs **in the background**: you can close the terminal. Useful comm
 | `isomesh stop` | stops it |
 | `isomesh status` | tells whether it is running |
 | `isomesh logs` | shows the log |
+| `isomesh update` | updates it |
 
 ### 📦 Without installing anything
 
@@ -151,16 +213,63 @@ Isomesh then runs **in the background**: you can close the terminal. Useful comm
 
 ### 🔄 Updating
 
-Your accounts and diagrams are **always kept**: only the app's code is replaced, and a backup copy of the data is made right before (`sauvegardes` folder, the last 5 are kept).
+An update replaces Isomesh's **code**, never **your data**: accounts and diagrams stay in the Docker volume or the data folder. Still, to be safe, make a backup right before (**Team and permissions › Backups › Back up**, see [Encrypted backups](#-encrypted-backups)).
+
+#### 🐳 Docker, with the ready-made image (`ghcr.io/racinedea/isomesh`)
+
+Three commands, the same on Windows, macOS and Linux:
+
+```bash
+docker pull ghcr.io/racinedea/isomesh
+docker rm -f isomesh
+docker run -d --name isomesh --restart unless-stopped -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v isomesh-data:/data ghcr.io/racinedea/isomesh
+```
+
+1. `docker pull` downloads the new version of the image;
+2. `docker rm -f` deletes the old container (the `isomesh-data` volume is **not** touched);
+3. `docker run` recreates the container with the new image, **exactly as at install time** (same volume name, same `-e` options if you added any).
+
+Then reload the page bypassing the browser cache: **Ctrl+F5** (Windows, Linux) or **⌘⇧R** (macOS). No need to recreate the account: the first-install link no longer appears.
+
+#### 🐳 Docker, with an image built from the code
+
+```bash
+cd isomesh                       # the cloned folder
+git pull
+docker build --no-cache -t isomesh .
+docker rm -f isomesh
+docker run -d --name isomesh --restart unless-stopped -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v isomesh-data:/data isomesh
+```
+
+With Compose: `git pull`, then `docker compose up -d --build`.
+
+<details>
+<summary><b>Docker: checking which version is running, and troubleshooting</b></summary>
+
+- **Which image is running?** `docker ps --format "{{.Names}}  {{.Image}}  {{.Status}}"`. If the image column shows `isomesh` rather than `ghcr.io/racinedea/isomesh`, it is a locally built image: `docker pull` does not update it, you have to rebuild it.
+- **Which commit is the ready-made image from?** `docker inspect --format "{{index .Config.Labels \"org.opencontainers.image.revision\"}}" ghcr.io/racinedea/isomesh` gives the commit, to compare with the [latest commit on `main`](https://github.com/RacineDeA/isomesh/commits/main).
+- **The code changed but the app looks the same**: it is almost always a cache. Rebuild with `--no-cache`, check that `docker rm -f` then `docker run` were really done (a plain `docker restart` keeps the old image), then Ctrl+F5.
+- **Empty editor after a build on Windows** (Windows line endings in the clone): fixed since 15/12/2026, run `git pull` and rebuild with `--no-cache`.
+- **"name is already in use"** on `docker run`: the old container still exists, run `docker rm -f isomesh` first.
+- **"port is already allocated"**: another program uses port 8080, change `-p 8080:8080` to `-p 8090:8080`.
+- **My diagrams are gone**: the container was recreated with another volume (`-v` forgotten or a different name). `docker volume ls` lists the volumes: recreate the container with the right name after `-v`.
+- **Raw copy of the volume**, on top of the encrypted backups (the image has no shell, so a small `alpine` image is used):
+  ```bash
+  docker run --rm -v isomesh-data:/data:ro -v "${PWD}:/copie" alpine tar czf /copie/isomesh-data.tar.gz -C /data .
+  ```
+  creates `isomesh-data.tar.gz` in the current folder (works in PowerShell too).
+</details>
+
+#### Other installs
 
 | Installation | To update |
 |---|---|
-| 🪟 Windows | Start menu › Isomesh › **Mettre à jour Isomesh** (Update Isomesh), or run the PowerShell command again |
-| 🍎 🐧 macOS · Linux | `isomesh update` |
-| 🐳 Docker | `docker pull ghcr.io/racinedea/isomesh`, then `docker rm -f isomesh` and run the `docker run` command above again: the data is in the `isomesh-data` volume.<br>With Compose (from this repository): `git pull && docker compose up -d --build` |
+| 🪟 Windows | Start menu › Isomesh › **Mettre à jour Isomesh** (Update Isomesh), or run the PowerShell install command again. A copy of the data is made first (`sauvegardes` folder, the last 5 are kept). |
+| 🍎 🐧 macOS · Linux | `isomesh update`, with the same copy of the data first. |
 | 🌍 Online server | in the cloned folder: `git pull`, then `sudo bash installation/serveur-linux.sh your-domain` (see below) |
 | 📦 Without installing anything | replace the files **in the same place**: diagrams live in the browser, tied to the location of `app/index.html`. To be safe, export them first (File › Export). |
 
+<a id="verify"></a>
 <details>
 <summary><b>🔏 Verify what you install (signatures, SBOM, checksums)</b></summary>
 
@@ -188,6 +297,7 @@ gh attestation verify install.sh -R RacineDeA/isomesh
 On Windows, `Get-FileHash install.ps1` gives the checksum to compare with the matching line of `SHA256SUMS`.
 </details>
 
+<a id="online-server"></a>
 <details>
 <summary><b>🌍 Put Isomesh online for your team (HTTPS, domain name)</b></summary>
 
