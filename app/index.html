@@ -4294,7 +4294,13 @@ const CFGIMP={
       const up=d.ifs.find(i=>!i.down&&(i.trunk==='all'||i.trunkAll||(Array.isArray(i.trunk)&&i.trunk.length))&&/uplink|fw|pare|routeur|router|gw|passerelle/i.test(i.desc||''))||null;
       addLink(d.node,n,{media:'ethernet',guess:true,pa:up?pidx(d,up.name):0,lbl:'',ifa:up?up.name:''})}
     /* zones */
-    const zoneNets=[...nets.values()].filter(n=>!n.p2p&&!n.wan).sort((a,b)=>(+a.vlan||9999)-(+b.vlan||9999)||a.c.net-b.c.net);
+    /* VLAN déclarés sans adresse IP sur les équipements importés (VLAN de niveau 2 : Wi-Fi, invités…) : une zone aussi, rattachée au switch qui les porte */
+    {const has=new Set([...nets.values()].map(n=>String(n.vlan||'')).filter(Boolean)),vl=new Map();
+      for(const d of devs){const add=(v,nm)=>{v=String(+v);if(!/^\d{1,4}$/.test(v)||v==='0'||has.has(v))return;const e=vl.get(v)||vl.set(v,{names:[],ds:new Set()}).get(v);if(nm)e.names.push(nm);e.ds.add(d)};
+        for(const[v,nm]of Object.entries(d.vlans||{}))if(v!=='1'||(nm&&!/^default$/i.test(nm)))add(v,nm);
+        for(const i of d.ifs){if(i.access&&i.access!=='1')add(i.access,'');if(Array.isArray(i.trunk))for(const v of i.trunk)if(String(v)!=='1')add(v,'')}}
+      for(const[v,e]of vl){const ds=[...e.ds],hub=ds.find(d=>accessIn(d,v))||ds[0];nets.set('vlan:'+v,{cidr:'',c:null,mem:[],hosts:[],vlan:v,names:e.names,hub,l2:true})}}
+    const zoneNets=[...nets.values()].filter(n=>!n.p2p&&!n.wan).sort((a,b)=>(+a.vlan||9999)-(+b.vlan||9999)||(a.c?a.c.net:0)-(b.c?b.c.net:0));
     for(const n of zoneNets){const nm=n.names.find(Boolean)||'';n.label=(n.vlan?'VLAN '+n.vlan+(nm&&nm!=='VLAN '+n.vlan?' — '+nm:''):nm||FE('Réseau ','Network ')+n.cidr).slice(0,80)}
     /* hôtes : reliés au switch d'accès qui porte leur VLAN (ou dont un port les nomme), sinon au moyeu du réseau */
     for(const n of zoneNets){n.hostNodes=n.hosts.slice(0,48).map(h=>{const icon=VISIO.iconFrom(h.name||'',true)||VISIO.iconFrom(h.name||'')||'server';

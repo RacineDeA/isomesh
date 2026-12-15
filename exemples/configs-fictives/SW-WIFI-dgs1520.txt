@@ -1,0 +1,43 @@
+!-------------------------------------------------------------------------------
+!               DGS-1520-28 Gigabit Ethernet Smart Managed Switch
+!                                Configuration
+!                            Firmware: Build 1.01.004
+!           Copyright(C) 2022 D-Link Corporation. All rights reserved.
+!-------------------------------------------------------------------------------
+vlan 30,40,60,65
+!
+vlan 30
+ name ADMIN-WIFI
+!
+vlan 40
+ name ADMIN
+!
+vlan 60
+ name WIFI-STAFF
+!
+vlan 65
+ name WIFI-GUEST
+!
+interface Mgmt0
+ shutdown
+!
+interface Ethernet1/0/1
+!
+interface Ethernet1/0/23
+ switchport mode trunk
+ switchport trunk native vlan 30
+ switchport trunk allowed vlan 30,60,65
+!
+interface Ethernet1/0/28
+ switchport mode trunk
+!
+no interface Vlan 1
+!
+interface Vlan40
+ ip address 10.50.40.24 255.255.255.0
+!
+snmp-server name SW-WIFI-04
+!
+ip route 0.0.0.0 0.0.0.0 10.50.40.1 primary
+!
+end
