@@ -4322,7 +4322,16 @@ const CFGIMP={
           zItems.push(mkZone(p.x,p.y,z.w,z.h,{label:z.label,cidr:z.cidr,...(z.vlan?{vlan:z.vlan}:{}),color:c}));
           z.hostNodes.forEach((h,i)=>{h.x=p.x+1+(i%z.cols)*3;h.y=p.y+2+Math.floor(i/z.cols)*3;items.push(h)})}
         V=vmax+4;row=[]};
-    for(const z of zoneNets){const m=z.hostNodes.length;z.cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(m||1))));z.w=Math.max(5,z.cols*3+1);z.h=Math.max(4,Math.ceil((m||0)/z.cols)*3+2);row.push(z);if(row.length>=5)flush()}flush();
+    /* réseau d'administration (nom MGMT, admin, gestion… ou seule adresse des équipements qui y sont) : la zone entoure ces équipements
+       et leur passerelle, au lieu d'être un rectangle vide à part */
+    const cOf=n=>parseCidr(n.cidr),inN=(n,ip)=>{const c=cOf(n),v=ip2n(ip);return!!c&&v!=null&&((v&c.mask)>>>0)===c.net};
+    const nAddr=d=>d.ifs.filter(i=>!i.down&&!/^(lo|loopback|null|tunnel)/i.test(i.name)).reduce((k,i)=>k+i.addrs.length,0);
+    const encl=zoneNets.filter(n=>n.mem&&n.mem.length&&(/\b(mgmt|mgt|manage?ment|admin\w*|gestion|supervision|oob|out-of-band)\b/i.test(n.label)||n.mem.every(m=>nAddr(m.d)===1))&&!n.mem.some(m=>m.d.kind==='firewall'&&nAddr(m.d)>1));
+    for(const n of encl){const ns=[...new Set([...n.mem.map(m=>m.d.node),...[...gwNodes.values()].filter(g=>inN(n,(g.info||{}).ip))])].filter(x=>pos.has(x));if(!ns.length)continue;
+      const xs=ns.map(x=>x.x),ys=ns.map(x=>x.y),x0=Math.min(...xs)-2,y0=Math.min(...ys)-2;let w=Math.max(...xs)-x0+3,h=Math.max(...ys)-y0+3;
+      const m=n.hostNodes.length,cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(m||1))));n.hostNodes.forEach((hn,i)=>{hn.x=x0+1+(i%cols)*3;hn.y=y0+h+Math.floor(i/cols)*3;items.push(hn)});if(m){h+=Math.ceil(m/cols)*3+1;w=Math.max(w,cols*3+1)}
+      zItems.push(mkZone(x0,y0,w,h,{label:n.label,cidr:n.cidr,...(n.vlan?{vlan:n.vlan}:{}),color:ZONE_COLORS[zItems.length%ZONE_COLORS.length],opacity:.10}));V=Math.max(V,x0+y0+w+h+3);n.done=true}
+    for(const z of zoneNets){if(z.done)continue;const m=z.hostNodes.length;z.cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(m||1))));z.w=Math.max(5,z.cols*3+1);z.h=Math.max(4,Math.ceil((m||0)/z.cols)*3+2);row.push(z);if(row.length>=5)flush()}flush();
     items.unshift(...zItems);
     for(const l of links){const m=l.media||'ethernet',o={media:m,color:MEDIA[m].color,width:m==='fibre'?3:2,style:l.guess?'dashed':MEDIA[m].style,arrow:'none',route:'xy',label:l.lbl||'',...(l.bw?{bw:l.bw}:{}),...(l.guess?{guess:true}:{})};
       if(l.pa)o.pa=l.pa;if(l.pb)o.pb=l.pb;if(l.ifa||l.ifb)o.desc=[l.ifa?nodeName(l.a)+' '+l.ifa:'',l.ifb?nodeName(l.b)+' '+l.ifb:''].filter(Boolean).join(' ↔ ');items.push(mkConn({id:l.a.id},{id:l.b.id},o))}

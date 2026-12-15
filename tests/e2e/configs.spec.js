@@ -262,3 +262,16 @@ test('matrice des flux : import d\'un CSV de règles (colonnes françaises) et r
   await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
   expect(await page.evaluate(() => S.doc.flows.length)).toBe(7);
 });
+
+test('le réseau d\'administration (MGMT) entoure les switchs et leur passerelle au lieu d\'être une zone vide à part', async ({ localPage: page }) => {
+  const rd = f => ({ name: f, text: fs.readFileSync(EX('configs-fictives/' + f), 'utf8') });
+  const zs = files => page.evaluate(f => { closeModals(); CFGIMP.run(f); const pg = page(); return Object.fromEntries(pg.items.filter(i => i.kind === 'zone').map(z => [z.label, pg.items.filter(i => i.kind === 'node' && inZone(i, z)).map(n => n.label).sort()])); }, files);
+  // un switch seul (adresse de gestion dans le VLAN 40 « ADMIN ») : lui et sa passerelle déduite sont dans la zone
+  expect((await zs([rd('SW-ATELIER-dgs1520.txt')]))['VLAN 40 — ADMIN']).toEqual(['Passerelle 10.50.40.1', 'SW-ATELIER']);
+  // le siège : la zone MGMT entoure les trois switchs, les autres zones gardent leurs machines et ne la chevauchent pas
+  const s = await zs(['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt', 'SW-ETAGE2-dlink.cfg'].map(rd));
+  expect(s['VLAN 99 — MGMT']).toEqual(['SW-CORE', 'SW-ETAGE1', 'SW-ETAGE2']);
+  expect(s['VLAN 20 — SERVEURS']).toEqual(['SRV-AD01', 'SRV-FIC01']);
+  expect(await page.evaluate(() => { const z = page().items.filter(i => i.kind === 'zone'), m = z.find(x => /MGMT/.test(x.label));
+    return z.filter(x => x !== m).some(x => x.x < m.x + m.w && m.x < x.x + x.w && x.y < m.y + m.h && m.y < x.y + x.h); })).toBe(false);
+});
