@@ -2926,11 +2926,17 @@ function exportCSV(){const rows=allNodes(),keys=[...new Set(rows.flatMap(r=>(r.n
   const EN=I18N.lang==='en',head=[...(EN?['Page','Name','Type','Subtitle','Hostname','IP','VLAN','OS','Role','Owner','Model','Status','Notes']:['Page','Nom','Type','Sous-titre','Hostname','IP','VLAN','OS','Rôle','Responsable','Modèle','Statut','Notes']),...keys];
   const lines=rows.map(({n,p})=>{const I=n.info||{};return[p.name,n.label,I18N.t(iconOf(n.icon).name),n.sub,I.hostname,I.ip,I.vlan,I.os,I.role,I.owner,I.model,I18N.t((STATUS[I.status]||{}).name||''),n.desc,...keys.map(k=>((n.custom||[]).find(c=>c[0]===k)||[])[1]??'')]});
   download(fname(EN?' - inventory.csv':' - inventaire.csv'),new Blob(['\ufeff'+[head,...lines].map(r=>r.map(csvCell).join(EN?',':';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));toast('Inventaire exporté (ouvrable dans Excel)')}
-function parseCSV(text){text=String(text).replace(/^\ufeff/,'');const first=text.split(/\r?\n/)[0]||'',cnt=c=>first.split(c).length-1,d=cnt('\t')>cnt(';')&&cnt('\t')>cnt(',')?'\t':cnt(';')>=cnt(',')?';':',';
+function parseCSV(text){text=String(text).replace(/^\ufeff/,'');
+  /* séparateur : la ligne « sep=; » d'Excel s'il y en a une, sinon le plus fréquent sur les premières lignes (un titre au-dessus des en-têtes n'en a souvent aucun) */
+  const sep=text.match(/^sep=(.)\r?\n/i);if(sep)text=text.slice(sep[0].length);
+  const top=text.split(/\r?\n/).slice(0,10).join('\n'),cnt=c=>top.split(c).length-1,d=sep?sep[1]:cnt('\t')>cnt(';')&&cnt('\t')>cnt(',')?'\t':cnt(';')>=cnt(',')?';':',';
+  /* chaque ligne garde son numéro dans le fichier (r.line) pour les messages */
+  let ln=sep?2:1,start=ln;
   const rows=[];let row=[],cell='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];
     if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
-    else if(ch==='"')q=true;else if(ch===d){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=ch}
-  if(cell||row.length){row.push(cell);rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
+    else if(ch==='"')q=true;else if(ch===d){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);row.line=start;rows.push(row);row=[];cell='';start=++ln}else cell+=ch;
+    if(q&&ch==='\n')ln++}
+  if(cell||row.length){row.push(cell);row.line=start;rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
 const CSV_MAP={nom:'label',name:'label',label:'label',libelle:'label','sous-titre':'sub',soustitre:'sub',type:'type',icone:'type',icon:'type',hostname:'info.hostname',"nom d'hote":'info.hostname',hote:'info.hostname',host:'info.hostname',ip:'info.ip','adresse ip':'info.ip',adresse:'info.ip',vlan:'info.vlan',os:'info.os',systeme:'info.os','systeme / version':'info.os',role:'info.role',responsable:'info.owner',owner:'info.owner',modele:'info.model','modele / n° de serie':'info.model',statut:'info.status',status:'info.status',etat:'info.status',notes:'desc',description:'desc',page:'page','relie a':'link','connecte a':'link',uplink:'link',lien:'link',parent:'link',media:'media',liaison:'media','type de liaison':'media',cable:'media',subtitle:'sub','ip address':'info.ip',system:'info.os','system / version':'info.os',model:'info.model','model / serial no.':'info.model','linked to':'link','connected to':'link',link:'media','link type':'media'};
 const TYPE_EN={'access point':'wifi','ap':'wifi','domain controller':'ad','dc':'ad','workstation':'desktop','desktop':'desktop','pc':'desktop','nas':'storage','phone':'voip','load balancer':'lb','modem':'ont','isp router':'ont'};
 function iconFromType(t){const s=norm(t).trim();if(!s)return null;if(TYPE_EN[s]&&ICON_MAP[TYPE_EN[s]])return TYPE_EN[s];const ex=ICONS.find(i=>i.id===s||norm(i.name)===s||norm(I18N.en(i.name))===s);if(ex)return ex.id;const part=ICONS.find(i=>(norm(i.name)+' '+norm(I18N.en(i.name))).split(/[\s/()]+/).some(w=>w.length>2&&(w===s||s.startsWith(w)||w.startsWith(s))));return part?part.id:null}
@@ -2938,7 +2944,7 @@ function statusFrom(v){const s=norm(v).trim();if(!s)return'';if(STATUS[s])return
 function freeSpot(p){const ns=p.items.filter(i=>i.kind!=='conn'&&i.kind!=='comment');if(!ns.length)return{x:0,y:0};return{x:Math.max(...ns.map(i=>i.x+(i.w||1)-1))+3,y:Math.min(...ns.map(i=>i.y))}}
 function importCSV(text,name,forceDiff){const rows=parseCSV(text);if(rows.length<2)return toast('⚠️ CSV vide ou illisible');
   /* un tableau de flux (Source, Destination…) va dans la matrice des flux du schéma ouvert, pas dans l'inventaire */
-  if(!forceDiff&&FLOWCSV.isFlows(rows[0])){if(NET.on&&(HOME.isOpen()||!NET.diag))return toast(FE('Ce CSV contient des flux : ouvrez d\'abord le schéma concerné, puis importez-le depuis la matrice des flux','This CSV holds flows: open the diagram first, then import it from the flow matrix'),8000);if(S.ro)return toast('🔒 Lecture seule');return FLOWCSV.apply(rows,name)}const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
+  if(!forceDiff&&FLOWCSV.headAt(rows)>=0){if(NET.on&&(HOME.isOpen()||!NET.diag))return toast(FE('Ce CSV contient des flux : ouvrez d\'abord le schéma concerné, puis importez-le depuis la matrice des flux','This CSV holds flows: open the diagram first, then import it from the flow matrix'),8000);if(S.ro)return toast('🔒 Lecture seule');return FLOWCSV.apply(rows,name)}const head=rows[0].map(h=>CSV_MAP[norm(h.trim())]||'custom:'+h.trim());
   // schéma neuf (depuis l'accueil) ou page vide : on génère le plan complet, zones et liaisons comprises ; page déjà remplie : comparaison avant d'appliquer
   const fresh=(NET.on&&(HOME.isOpen()||!NET.diag))||(!forceDiff&&!page().items.some(i=>i.kind==='node'));{const hosts=[];
     for(const r of rows.slice(1)){const rec={};head.forEach((h,i)=>{rec[h]=(r[i]||'').trim()});if(!rec.label&&!rec['info.hostname']&&!rec['info.ip'])continue;
@@ -4448,6 +4454,8 @@ const FLOWCSV={
   map(head){const out={};head.forEach((h,i)=>{const k=this.key(h);for(const[f,l]of Object.entries(this.COLS))if(out[f]===undefined&&l.some(x=>this.key(x)===k)){out[f]=i;break}});return out},
   /* un tableau de flux a au moins une source et une destination */
   isFlows(head){const m=this.map(head||[]);return(m.srng!==undefined||m.szone!==undefined)&&(m.drng!==undefined||m.dzone!==undefined)},
+  /* ligne d'en-têtes : souvent la première, mais Excel ou un export peut mettre avant un titre, une ligne vide ou « sep=; » */
+  headAt(rows){for(let i=0;i<Math.min(rows.length-1,15);i++)if(this.isFlows(rows[i]))return i;return-1},
   /* extrémités d'une cellule zone + cellule adresses → [{t:…}] ; err : texte d'erreur si rien de connu */
   ends(zt,rt,ctx){zt=String(zt||'').trim();rt=String(rt||'').trim();const out=[],anyW=/^(any|all|tout|tous|\*|0\.0\.0\.0\/0|0\.0\.0\.0|any4|n\/a)$/i;
     const zoneBy=s=>{const k=norm(s.replace(/\s*\([\d.\/]+\)\s*$/,'')).trim();return ctx.zones.find(z=>norm(z.label||'').trim()===k)||ctx.zones.find(z=>k&&norm(z.label||'').includes(k)&&k.length>=3)||null};
@@ -4484,13 +4492,13 @@ const FLOWCSV={
     return l},
   date(s){s=String(s||'').trim();let m;if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})/)))return m[0].slice(0,10);if((m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/)))return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return''},
   /* lignes du CSV → flux ; renvoie {flows, skipped:[texte]} */
-  build(rows){const m=this.map(rows[0]),cp=page(),zones=FLOWS.zones().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(({z})=>z),nodes=allNodes().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(x=>x.n),ctx={zones,nodes},existing=FLOWS.list();
+  build(rows,off=0){const m=this.map(rows[0]),cp=page(),zones=FLOWS.zones().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(({z})=>z),nodes=allNodes().sort((a,b)=>(b.p===cp)-(a.p===cp)).map(x=>x.n),ctx={zones,nodes},existing=FLOWS.list();
     const ekey=e=>e.t+':'+(e.id||e.v||''),fk=new Set(existing.map(f=>f.src&&f.dst?[ekey(f.src),ekey(f.dst),f.proto,f.ports||'',f.act==='deny'?'deny':'allow'].join('|'):''));
     const flows=[],skipped=[];let dup=0;const rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10),cell=(r,k)=>m[k]===undefined?'':String(r[m[k]]??'').trim();
     for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r.some(c=>String(c||'').trim()))continue;if(flows.length>=1000){skipped.push(FE('au-delà de 1000 flux','beyond 1000 flows'));break}
       const anyC=x=>/^(\*|any|tout|tous|all|0\.0\.0\.0\/0|)$/.test(norm(x));if(anyC(cell(r,'szone'))&&anyC(cell(r,'srng'))&&anyC(cell(r,'dzone'))&&anyC(cell(r,'drng'))&&/deny|drop|block|reject|refus|interd|bloqu/.test(norm(cell(r,'act'))))continue;
       const S1=this.ends(cell(r,'szone'),cell(r,'srng'),ctx),D1=this.ends(cell(r,'dzone'),cell(r,'drng'),ctx);
-      if(!S1.list.length||!D1.list.length){skipped.push(FE('ligne ','line ')+(i+1)+FE(' : inconnu(e) ',': unknown ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));continue}
+      if(!S1.list.length||!D1.list.length){skipped.push(FE('ligne ','line ')+(r.line||i+1+off)+FE(' : inconnu(e) ',': unknown ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));continue}
       if(S1.bad.length||D1.bad.length)skipped.push(FE('ligne ','line ')+(i+1)+FE(' : ignoré ',': ignored ')+[...S1.bad,...D1.bad].map(x=>'« '+x.slice(0,40)+' »').join(', '));
       const{g,unres}=CFGIMP.svcGroups(this.svc(cell(r,'proto'),cell(r,'ports')));
       const at=norm(cell(r,'act')),act=/deny|drop|block|reject|refus|interd|bloqu|non/.test(at)?'deny':'allow',ot=norm(cell(r,'on')),on=!(m.on!==undefined&&/^(0|no|non|false|faux|disable|desactiv|inactive|off|hors)/.test(ot));
@@ -4504,8 +4512,11 @@ const FLOWCSV={
   pick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.accept='.csv,.txt,.tsv';
     f.onchange=()=>{const x=f.files[0];if(x)CFGIMP.readOne(x).then(r=>this.apply(parseCSV(r.text),x.name,el))};f.click()},
   apply(rows,name,el){if(!rows||rows.length<2)return toast(FE('⚠️ CSV vide ou illisible','⚠️ Empty or unreadable CSV'));
-    if(!this.isFlows(rows[0]))return toast(FE('⚠️ Colonnes « Source » et « Destination » introuvables dans ce CSV (en-têtes reconnus : celles de l\'export CSV de la matrice, ou Source, Destination, Service, Ports, Action…)','⚠️ No « Source » and « Destination » columns in this CSV (recognised headers: those of the matrix CSV export, or Source, Destination, Service, Ports, Action…)'),9000);
-    const r=this.build(rows);
+    const h=this.headAt(rows);
+    if(h<0){const seen=(rows.find(r=>r.filter(c=>String(c||'').trim()).length>1)||rows[0]).map(c=>String(c||'').trim()).filter(Boolean).slice(0,8).join(', ');
+      return toast(FE('⚠️ Colonnes « Source » et « Destination » introuvables dans ce CSV (en-têtes reconnus : celles de l\'export CSV de la matrice, ou Source, Destination, Service, Ports, Action…)','⚠️ No « Source » and « Destination » columns in this CSV (recognised headers: those of the matrix CSV export, or Source, Destination, Service, Ports, Action…)')+(seen?FE(' · colonnes lues : ',' · columns read: ')+seen.slice(0,160):''),12000)}
+    if(h)rows=rows.slice(h);
+    const r=this.build(rows,h);
     if(!r.flows.length)return toast((r.dup?FE('Ces flux sont déjà dans la matrice','These flows are already in the matrix'):FE('⚠️ Aucun flux importé','⚠️ No flow imported'))+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · '):''),9000);
     FLOWS.save([...FLOWS.list(),...r.flows]);FLOWS.st.view='list';FLOWS.st.cell=null;if(el)FLOWS.render(el);else openInventory('flux');
     toast(FE(`${r.flows.length} flux importé(s) depuis ${name||'le CSV'}`,`${r.flows.length} flow(s) imported from ${name||'the CSV'}`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):'')+(r.skipped.length?' · '+r.skipped.slice(0,3).join(' · ')+(r.skipped.length>3?' …':''):''),10000)}};

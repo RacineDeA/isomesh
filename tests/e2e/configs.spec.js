@@ -261,6 +261,20 @@ test('matrice des flux : import d\'un CSV de règles (colonnes françaises) et r
   await page.locator('#fAny').setInputFiles(EX('flux-fictifs.csv'));
   await page.waitForFunction(() => /flux importé/.test($('#toast').textContent));
   expect(await page.evaluate(() => S.doc.flows.length)).toBe(7);
+  // en-têtes après une ligne « sep=; » d'Excel, un titre et une ligne vide : trouvés quand même
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flux-'));
+  const titre = path.join(dir, 'titre.csv');
+  fs.writeFileSync(titre, 'sep=;\nMatrice des flux — siège;;;\n;;;\n' + fs.readFileSync(EX('flux-fictifs.csv'), 'utf8'));
+  await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); });
+  expect(await csv(titre)).toBe('7 flux importé(s) depuis titre.csv · ligne 12 : inconnu(e) « Comptabilité »');
+  // sans colonnes Source / Destination : le message cite les colonnes lues
+  const autre = path.join(dir, 'autre.csv');
+  fs.writeFileSync(autre, 'Origine;Cible;Port\nA;B;443\n');
+  await page.evaluate(() => { $('#toast').textContent = ''; });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-fla="csvin"]').click()]);
+  await fc.setFiles([autre]);
+  await page.waitForFunction(() => /introuvables/.test($('#toast').textContent));
+  expect(await page.evaluate(() => $('#toast').textContent)).toContain('colonnes lues : Origine, Cible, Port');
 });
 
 test('le réseau d\'administration (MGMT) entoure les switchs et leur passerelle au lieu d\'être une zone vide à part', async ({ localPage: page }) => {
