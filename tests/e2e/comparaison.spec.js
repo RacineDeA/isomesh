@@ -143,3 +143,25 @@ test('nouveau scan Nmap : le nom d\'hôte remplace un libellé resté en IP, jam
   const rows = await page.evaluate(x => scanDiff(nmapHosts(x), 'nmap').filter(r => r.f && r.f.some(f => f.k === 'label')).length, nmap([['10.0.40.1', 'gw-invites.lab.local', '']]));
   expect(rows).toBe(0);
 });
+
+test('serveurs nommés VSRV… : machines virtuelles à l\'import CSV, au scan Nmap et en comparaison', async ({ srv, openAs }) => {
+  const id = await createDiagram(srv.admin, 'Réseau VM');
+  const page = await openAs(srv.admin, '#d=' + id);
+  await ready(page, id);
+  // schéma déjà rempli avec un VSRV en « Serveur » (import d'avant la règle)
+  await page.evaluate(() => { page().items.push(mkNode('server', 0, 0, { label: 'VSRVAD01', info: { ip: '10.0.50.10', hostname: 'VSRVAD01.corp.local' } })); commit(); render(); });
+  const csv = 'Nom;Type;Hostname;IP;OS\nVSRVAD01;Serveur;VSRVAD01.corp.local;10.0.50.10;Windows Server 2022\nVSRV-FIC;Serveur;VSRV-FIC.corp.local;10.0.50.11;Windows Server 2022\nSRVPHYS01;Serveur;SRVPHYS01.corp.local;10.0.50.12;Windows Server 2022\nPC-01;Poste;PC-01.corp.local;10.0.50.100;Windows 11';
+  await page.evaluate(c => importCSV(c, 'ad.csv', true), csv);
+  const panel = page.locator('#cmpPanel');
+  await expect(panel.locator('.cmp-row.mod')).toContainText('VSRVAD01');
+  await expect(panel.locator('.cmp-row.mod')).toContainText('Machine virtuelle');
+  await panel.locator('[data-cmpok]').click();
+  await expect.poll(async () => nodes(await serverDoc(srv.admin, id)).length).toBe(4);
+  const icon = async l => nodes(await serverDoc(srv.admin, id)).find(n => n.label === l).icon;
+  expect(await icon('VSRVAD01')).toBe('vm');
+  expect(await icon('VSRV-FIC')).toBe('vm');
+  expect(await icon('SRVPHYS01')).toBe('server');
+  expect(await icon('PC-01')).toBe('desktop');
+  // scan Nmap et objets de pare-feu : même règle sur le nom
+  expect(await page.evaluate(() => [guessIcon({ host: 'vsrv-web.corp.local', os: 'Microsoft Windows Server 2019', vendor: '', ports: [{ port: 443, name: 'https', product: '' }] }), VISIO.iconFrom('VSRVSQL', true), VISIO.iconFrom('SRV-SQL', true)])).toEqual(['vm', 'vm', 'server']);
+});

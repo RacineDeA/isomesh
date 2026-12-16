@@ -2975,6 +2975,8 @@ function parseCSV(text){text=String(text).replace(/^\ufeff/,'');
   if(cell||row.length){row.push(cell);row.line=start;rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
 const CSV_MAP={nom:'label',name:'label',label:'label',libelle:'label','sous-titre':'sub',soustitre:'sub',type:'type',icone:'type',icon:'type',hostname:'info.hostname',"nom d'hote":'info.hostname',hote:'info.hostname',host:'info.hostname',ip:'info.ip','adresse ip':'info.ip',adresse:'info.ip',vlan:'info.vlan',os:'info.os',systeme:'info.os','systeme / version':'info.os',role:'info.role',responsable:'info.owner',owner:'info.owner',modele:'info.model','modele / n° de serie':'info.model',statut:'info.status',status:'info.status',etat:'info.status',notes:'desc',description:'desc',page:'page','relie a':'link','connecte a':'link',uplink:'link',lien:'link',parent:'link',media:'media',liaison:'media','type de liaison':'media',cable:'media',subtitle:'sub','ip address':'info.ip',system:'info.os','system / version':'info.os',model:'info.model','model / serial no.':'info.model','linked to':'link','connected to':'link',link:'media','link type':'media'};
 const TYPE_EN={'access point':'wifi','ap':'wifi','domain controller':'ad','dc':'ad','workstation':'desktop','desktop':'desktop','pc':'desktop','nas':'storage','phone':'voip','load balancer':'lb','modem':'ont','isp router':'ont'};
+/* convention de nommage : VSRV…, V-SRV…, VSVR… = serveur virtuel (machine virtuelle), quel que soit le type donné par l'AD (« Serveur ») */
+const vmName=s=>/^v-?(srv|svr)/i.test(String(s||'').trim());
 function iconFromType(t){const s=norm(t).trim();if(!s)return null;if(TYPE_EN[s]&&ICON_MAP[TYPE_EN[s]])return TYPE_EN[s];const ex=ICONS.find(i=>i.id===s||norm(i.name)===s||norm(I18N.en(i.name))===s);if(ex)return ex.id;const part=ICONS.find(i=>(norm(i.name)+' '+norm(I18N.en(i.name))).split(/[\s/()]+/).some(w=>w.length>2&&(w===s||s.startsWith(w)||w.startsWith(s))));return part?part.id:null}
 function statusFrom(v){const s=norm(v).trim();if(!s)return'';if(STATUS[s])return s;const e=Object.entries(STATUS).find(([k,x])=>[x.name,I18N.en(x.name)].some(nm=>norm(nm).startsWith(s)||s.startsWith(norm(nm).split(' ')[0])));return e?e[0]:''}
 function freeSpot(p){const ns=p.items.filter(i=>i.kind!=='conn'&&i.kind!=='comment');if(!ns.length)return{x:0,y:0};return{x:Math.max(...ns.map(i=>i.x+(i.w||1)-1))+3,y:Math.min(...ns.map(i=>i.y))}}
@@ -2986,7 +2988,8 @@ function importCSV(text,name,forceDiff){const rows=parseCSV(text);if(rows.length
     for(const r of rows.slice(1)){const rec={};head.forEach((h,i)=>{rec[h]=(r[i]||'').trim()});if(!rec.label&&!rec['info.hostname']&&!rec['info.ip'])continue;
       const info={},cf=[];for(const[h,v]of Object.entries(rec)){if(!v)continue;if(h.startsWith('info.'))info[h.slice(5)]=h==='info.status'?statusFrom(v):v;else if(h.startsWith('custom:'))cf.push([h.slice(7),v])}
       const o={label:rec.label||rec['info.hostname']||rec['info.ip'],sub:info.ip?'{ip}':'',info,...(rec.sub?{sub:rec.sub}:{}),...(rec.desc?{desc:rec.desc}:{}),...(cf.length?{custom:cf}:{})};
-      hosts.push({icon:iconFromType(rec.type)||'server',info,o,mac:(cf.find(c=>/^mac$/i.test(c[0]))||[])[1]||'',link:rec.link,media:MEDIA_ALIAS[norm(rec.media||'').trim()]||''})}
+      let icon=iconFromType(rec.type)||'server';if(icon==='server'&&(vmName(rec.label)||vmName(rec['info.hostname'])))icon='vm';
+      hosts.push({icon,info,o,mac:(cf.find(c=>/^mac$/i.test(c[0]))||[])[1]||'',link:rec.link,media:MEDIA_ALIAS[norm(rec.media||'').trim()]||''})}
     if(!hosts.length)return toast('⚠️ Aucune ligne exploitable (colonnes Nom, Hostname ou IP attendues)');
     const t=(name||'Inventaire').replace(/\.[^.]+$/,''),gen=()=>{placeGenerated(autoNetPage(hosts,t),t);toast(`Import CSV : ${hosts.length} équipement(s), plan réseau généré`)};
     return fresh?gen():openScanDiff(hosts,'csv',name||'inventaire.csv',gen)}
@@ -3091,6 +3094,8 @@ function scanDiff(hosts,kind){const nodes=allNodes(),used=new Set(),rows=[];
       if(!cur||ipsOf(n).includes(cur)||ip2n(cur)!=null||(ni.hostname&&norm(cur)===shortHost(ni.hostname)))f.push({k:'label',old:cur,new:h.o.label})}
     /* scan : un équipement marqué hors service qui répond de nouveau repasse en service */
     if(kind!=='csv'&&ni.status==='down')f.push({k:'status',old:'down',new:'ok'});
+    /* serveur nommé VSRV… déjà sur le schéma en « Serveur » : proposé en machine virtuelle */
+    if(h.icon==='vm'&&n.icon==='server')f.push({k:'icon',old:'server',new:'vm'});
     if(mac&&macOf(n)!==mac)f.push({k:'mac',old:macOf(n)?((n.custom||[]).find(c=>/^mac$/i.test(c[0]))||[])[1]:'',new:h.mac});
     rows.push({t:f.length?'mod':'same',h,n,p:m.p,f,on:true})}
   /* disparus : seulement dans les sous-réseaux /24 présents dans le fichier (un scan partiel ne fait pas disparaître le reste) */
@@ -3103,7 +3108,7 @@ function scanDiff(hosts,kind){const nodes=allNodes(),used=new Set(),rows=[];
 function openScanDiff(hosts,kind,fileName,fallback){if(S.ro)return toast('🔒 Lecture seule');if(S.preview)stopPreview();closeModals();
   const rows=scanDiff(hosts,kind),same=rows.filter(r=>r.t==='same').length,list=rows.filter(r=>r.t!=='same');let delMode='down';
   S.mark=new Map(list.filter(r=>r.n).map(r=>[r.n.id,r.t]));render();
-  const fv=(k,v)=>k==='status'?I18N.t((STATUS[v]||{}).name||v||'—'):v||'—',lbl=k=>k==='mac'?'MAC':cmpLbl(k);
+  const fv=(k,v)=>k==='icon'?I18N.t(iconOf(v).name):k==='status'?I18N.t((STATUS[v]||{}).name||v||'—'):v||'—',lbl=k=>k==='mac'?'MAC':cmpLbl(k);
   const draw=()=>{const g=t=>list.map((r,i)=>[r,i]).filter(([r])=>r.t===t),n=list.filter(r=>r.on).length;
     const row=([r,i])=>{const I=r.t==='add'?r.h.info||{}:r.n.info||{},title=r.t==='add'?r.h.o.label:nodeName(r.n);
       return cmpRow(r.t,`<label class="cmp-ck"><input type="checkbox" data-ci="${i}"${r.on?' checked':''}><b>${esc(title)}</b></label><small>${esc([I.ip,r.t==='add'?I.hostname:'',r.t==='add'?I.os:''].filter(Boolean).join(' · ')||'—')}${r.p?' · '+esc(r.p.name):''}</small>${r.f?`<small>${r.f.map(x=>`${esc(lbl(x.k))}${FE(' : ',': ')}<s>${esc(fv(x.k,x.old))}</s> → ${esc(fv(x.k,x.new))}`).join('<br>')}</small>`:''}`,r.n?`data-cloc="${esc(r.n.id)}"`:'')};
@@ -3123,7 +3128,7 @@ function widenZone(pg,z,add,step){if(!z||add<=0)return;const have=pg.items.filte
     want=Math.min(12,Math.max(cur,Math.ceil(Math.sqrt((have+add)*2))));if(want<=cur)return;const w=want*step+1,dx=w-z.w,edge=z.x+z.w;
   for(const i of pg.items)if(i!==z&&typeof i.x==='number'&&i.x>=edge&&!(i.kind==='node'&&inZone(i,z)))i.x+=dx;z.w=w}
 function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)=>p.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<2&&Math.abs(i.y-y)<2);
-  for(const r of rows.filter(r=>r.t==='mod')){const n=r.n;for(const x of r.f){if(x.k==='label')n.label=x.new;
+  for(const r of rows.filter(r=>r.t==='mod')){const n=r.n;for(const x of r.f){if(x.k==='label')n.label=x.new;else if(x.k==='icon')n.icon=x.new;
       else if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}
       else n.info={...(n.info||{}),[x.k]:x.k==='status'?statusFrom(x.new)||x.new:x.new}}m++}
   for(const r of rows.filter(r=>r.t==='del')){const n=r.n,p=r.p;if(delMode==='rm'){p.items=p.items.filter(i=>i!==n&&!(i.kind==='conn'&&((i.from||{}).id===n.id||(i.to||{}).id===n.id)))}else n.info={...(n.info||{}),status:'down'};d++}
@@ -3723,6 +3728,7 @@ function guessIcon(h){const o=norm(h.os),v=norm(h.vendor),ps=new Set(h.ports.map
     /* ports d'un serveur : l'OS « téléphone » ou « NAS » que Nmap devine parfois sur un conteneur ou une VM ne doit pas l'emporter sur eux */
     srv=has(22,25,53,80,110,139,143,443,445,873,1433,3306,3389,5432,8080,8443);
   /* 1. le nom d'hôte, choisi par un humain, est le meilleur indice (fw-…, ap-…, sw-…, r-…) : il passe avant l'OS deviné */
+  if(vmName(hn))return'vm';
   if(hw(/^(fw|pfw|firewall|pare-?feu)\b|[-_](fw|firewall)\b/))return'firewall';
   if(hw(/^(ap|wap|borne|wifi|uap)\b|[-_](ap|wifi)\b/))return'wifi';
   if(hw(/^(sw|switch|commutateur)\b|[-_]sw\b/))return'switch';
@@ -3863,7 +3869,7 @@ const VISIO={MAX_PART:64e6,MAX_TOTAL:256e6,MAX_SHAPES:4000,
     ['laptop',/laptop|portable|notebook|macbook/],['sbc',/raspberry|mini.?pc/],['projector',/projector|projecteur/],['badge',/badge|card reader/],['iot',/\biot\b|sensor|capteur|thermostat/],
     ['server',/server|serveur|mainframe|\bsrv|\bsvr|\bhost\b|blade|\bweb\b|\bapp\b/],['desktop',/\bpc\b|desktop|workstation|\bposte|computer|ordinateur|terminal|thin client|imac|monitor|ecran|\blcd\b|\bcrt\b/],
     ['users',/users|utilisateurs|people|groupe/],['user',/\buser\b|utilisateur|person|personne|client/],['building',/building|batiment|\bsite\b|agence|office/]],
-  PREFIX_RX:[['firewall',/^(fw|pfw)[-_.\d]/],['switch',/^(sw|swi)[-_.\d]/],['wifi',/^(ap|wap)[-_.\d]/],['router',/^(r|rt|rtr|gw)[-_.\d]/],['server',/^(srv|svr)[-_.\d]/],['desktop',/^(pc|ws)[-_.\d]/],['printer',/^(imp|prn)[-_.\d]/]],
+  PREFIX_RX:[['vm',/^v-?(srv|svr)/],['firewall',/^(fw|pfw)[-_.\d]/],['switch',/^(sw|swi)[-_.\d]/],['wifi',/^(ap|wap)[-_.\d]/],['router',/^(r|rt|rtr|gw)[-_.\d]/],['server',/^(srv|svr)[-_.\d]/],['desktop',/^(pc|ws)[-_.\d]/],['printer',/^(imp|prn)[-_.\d]/]],
   iconFrom(s,withPrefix){s=norm(s);if(!s.trim())return null;if(withPrefix){const w=s.trim().split(/\s+/)[0];for(const[ic,rx]of this.PREFIX_RX)if(rx.test(w))return ic}
     for(const[ic,rx]of this.ICON_RX)if(rx.test(s))return ic;return null},
   mediaOf(s){s=norm(s);return/fib(re|er)|optique|optic|sfp|\bfo\b/.test(s)?'fibre':/wi-?fi|wireless|wlan|sans.?fil/.test(s)?'wifi':/vpn|ipsec|tunnel|wireguard|openvpn/.test(s)?'vpn':
