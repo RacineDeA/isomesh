@@ -160,3 +160,39 @@ test('matrice des flux : un bouton supprime d\'un coup tous les flux de la liste
   await page.evaluate(() => undo());
   expect(await page.evaluate(() => S.doc.flows.length)).toBe(9);
 });
+
+test('matrice des flux épurée : un même réseau dans deux zones ne fait qu\'une ligne, les règles « Tout » sont listées une fois au-dessus', async ({ localPage: page }) => {
+  // le même réseau importé deux fois (pare-feu sur une page, switchs sur une autre) : deux zones, une seule ligne
+  const doc = JSON.parse(JSON.stringify(DOC));
+  doc.pages.push({ id: 'p2', name: 'Switchs', items: [
+    { kind: 'zone', id: 'lan2', x: 0, y: 0, w: 6, h: 6, label: 'VLAN 1 — default', cidr: '10.0.2.0/24', color: '#22c55e' },
+    { kind: 'node', id: 'pc', icon: 'pc', x: 2, y: 2, label: 'PC-01', info: { ip: '10.0.2.50' } }] });
+  doc.flows = [
+    { id: 'f1', name: 'Web', src: { t: 'zone', id: 'lan2' }, dst: { t: 'internet' }, proto: 'TCP', ports: '443', act: 'allow', why: 'Navigation', on: true },
+    { id: 'f2', name: 'Admin', src: { t: 'node', id: 'pc' }, dst: { t: 'zone', id: 'dmz' }, proto: 'TCP', ports: '22', act: 'allow', why: 'Admin', on: true },
+    { id: 'g1', name: 'DMZ → LAN', src: { t: 'any' }, dst: { t: 'zone', id: 'lan' }, proto: 'IP', ports: '', act: 'deny', on: true },
+    { id: 'g2', name: 'Interdit', src: { t: 'any' }, dst: { t: 'any' }, proto: 'IP', ports: '', act: 'deny', on: true }];
+  await page.evaluate(d => loadDoc(d), doc);
+  await page.evaluate(() => openInventory('flux'));
+  await expect(page.locator('.fl-m thead th.fl-h')).toHaveCount(3); // DMZ, LAN (+ VLAN 1 — default), Internet
+  await expect(page.locator('.fl-m thead th[data-flh="lan"]')).toHaveAttribute('title', /VLAN 1 — default/);
+  // les flux de l'autre zone et de sa machine tombent dans la ligne commune
+  await expect(page.locator('[data-flc="lan|internet"] .fl-n')).toHaveText('1');
+  await expect(page.locator('[data-flc="lan|dmz"] .fl-n')).toHaveText('1');
+  // les interdictions « Tout » ne s'affichent pas dans chaque case : une seule mention au-dessus
+  await expect(page.locator('.fl-c .fl-x')).toHaveCount(0);
+  await expect(page.locator('.fl-glob')).toContainText('2 interdiction(s) « Tout »');
+  // les contrôles signalent les deux zones du même réseau
+  expect(await page.evaluate(() => FLOWS.checks().some(c => /Même réseau 10\.0\.2\.0\/24/.test(c.msg) && /VLAN 1 — default/.test(c.msg)))).toBe(true);
+});
+
+test('import SonicWall : les règles d\'une zone sans interface ne deviennent pas « Tout »', async ({ localPage: page }) => {
+  const r = await page.evaluate(() => {
+    const d = { host: 'FW', ifs: [{ name: 'X0', zone: 'LAN', addrs: [{ ip: '10.0.2.1', len: 24 }] }], wanIf: new Set(), rules: [
+      { name: 'DMZ → LAN', zfrom: 'DMZ', zto: 'LAN', from: [], to: ['X0'], src: [{ any: true }], dst: [{ any: true }], svc: [{ p: 'IP', ports: [] }], act: 'deny' },
+      { name: 'LAN → WAN', zfrom: 'LAN', zto: 'WAN', from: ['X0'], to: [], toWan: true, src: [{ any: true }], dst: [{ any: true }], svc: [{ p: 'TCP', ports: ['443'] }], act: 'allow' }] };
+    const x = CFGIMP.flowsFor([d], { zones: [{ id: 'z', cidr: '10.0.2.0/24' }], nodeOf: () => null, via: () => '' });
+    return { n: x.flows.length, any: x.flows.some(f => f.src.t === 'any' || f.dst.t === 'any'), idle: x.idle };
+  });
+  expect(r).toEqual({ n: 1, any: false, idle: ['DMZ'] });
+});

@@ -178,25 +178,29 @@ input.mfa-in{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em
 .card.xwide.flwide{width:min(1800px,98vw)}
 .fl-wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}@media(max-width:900px){.fl-wrap{grid-template-columns:1fr}}
 /* matrice trop large pour garder le panneau à côté : le panneau passe dessous, la matrice garde la taille de ses cases */
-.fl-wrap.stack{grid-template-columns:1fr}.fl-wrap.tight .fl-m{border-spacing:4px}.fl-wrap.tight .fl-c{width:110px;min-width:104px}.fl-wrap.tight .fl-m tbody .fl-h>*{max-width:160px}.fl-wrap.tight .fl-m th{padding:5px 6px}.fl-wrap.stack .fl-det{position:static;max-height:none}.fl-wrap.stack .fl-grid{display:block}.fl-wrap.stack .fl-grid>.fl-m{margin:0 auto}.fl-wrap.mini .fl-m{border-spacing:3px;font-size:12px}.fl-wrap.mini .fl-c{width:86px;min-width:80px;height:62px;border-radius:9px}.fl-wrap.mini .fl-m th{padding:4px 5px}.fl-wrap.mini .fl-h b{font-size:12px}.fl-wrap.mini .fl-m thead .fl-h>*{max-width:92px}.fl-wrap.mini .fl-m tbody .fl-h>*{max-width:130px}.fl-wrap.mini .fl-m tbody th{min-width:100px}.fl-wrap.mini .fl-h small{font-size:10px}.fl-m tbody th{position:sticky;left:0;z-index:2;background:var(--panel)}
+.fl-wrap.stack{grid-template-columns:1fr}.fl-wrap.tight .fl-m{border-spacing:4px}.fl-wrap.tight .fl-c{width:110px;min-width:104px}.fl-wrap.tight .fl-m tbody .fl-h>*{max-width:160px}.fl-wrap.tight .fl-m th{padding:5px 6px}.fl-wrap.stack .fl-det{position:static;max-height:none}.fl-wrap.stack .fl-grid{display:block}.fl-wrap.stack .fl-grid>.fl-m{margin:0 auto}.fl-wrap.mini .fl-m{border-spacing:3px;font-size:12px}.fl-wrap.mini .fl-c{width:86px;min-width:80px;height:52px;border-radius:7px}.fl-wrap.mini .fl-m th{padding:4px 5px}.fl-wrap.mini .fl-h b{font-size:12px}.fl-wrap.mini .fl-m thead .fl-h>*{max-width:92px}.fl-wrap.mini .fl-m tbody .fl-h>*{max-width:130px}.fl-wrap.mini .fl-m tbody th{min-width:100px}.fl-wrap.mini .fl-h small{font-size:10px}.fl-m tbody th{position:sticky;left:0;z-index:2;background:var(--panel)}
 .fl-grid{overflow:auto;padding:2px}.fl-m{border-collapse:separate;border-spacing:6px;font-size:13px}
 .fl-m th{font-weight:600;color:var(--muted);padding:6px 8px;text-align:left;vertical-align:bottom;border-radius:8px;transition:background .12s,color .12s}.fl-m tbody th{vertical-align:middle;min-width:130px}
 .fl-h .fl-hd{display:flex;align-items:flex-start;gap:7px;line-height:1.25}.fl-h .fl-hd i{width:10px;height:10px;border-radius:3px;flex:none;margin-top:3px}.fl-m thead .fl-h>*{max-width:116px}.fl-m tbody .fl-h>*{max-width:210px}.fl-h b{color:var(--text);font-size:13.5px}.fl-h small{display:block;font-weight:400;font-size:11px;margin-left:17px;font-family:ui-monospace,Menlo,monospace}
 .fl-m th.hl{background:var(--acc2);color:var(--acc)}.fl-m th.hl b{color:var(--acc)}
 .fl-corner{font-size:11px;font-weight:500}.fl-corner span{display:block}.fl-corner span:first-child{text-align:right}
-.fl-c{width:120px;min-width:110px;height:74px;text-align:center;border:1.5px solid var(--line);border-radius:11px;background:var(--panel2);cursor:pointer;transition:transform .1s,box-shadow .12s,border-color .12s;position:relative}
-.fl-c:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.18);border-color:var(--acc)}.fl-c.hl:not(:hover){border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
-.fl-c.sel{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}.fl-c.diag{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(148,163,184,.07) 7px 14px)}
-.fl-n{display:flex;align-items:center;justify-content:center;gap:6px}.fl-n b{font-size:24px;line-height:1}.fl-x{color:#dc2626;font-weight:700;font-size:13px}.fl-w{color:#d97706;font-size:15px}.fl-n em{font-style:normal;color:#d97706;font-weight:800;font-size:22px}
-.fl-p{display:block;margin-top:5px;font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:108px;margin-inline:auto}.fl-0{color:var(--muted);opacity:.5;font-size:20px}
-.fl-c.ok{background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.5)}.fl-c.ok b{color:#16a34a}body.dark .fl-c.ok b{color:#4ade80}.fl-c.no{background:rgba(220,38,38,.09);border-color:rgba(220,38,38,.4)}.fl-c.gap{background:rgba(245,158,11,.1);border-style:dashed;border-color:rgba(245,158,11,.7)}
+/* cases épurées : pas de cadre coloré, une teinte légère ; le nombre de flux autorisés au centre, interdits et alertes en petits repères dans les coins */
+.fl-c{width:120px;min-width:110px;height:58px;text-align:center;border:1px solid transparent;border-radius:8px;background:color-mix(in srgb,var(--panel2) 55%,transparent);cursor:pointer;transition:border-color .12s,background .12s;position:relative}
+.fl-c:hover{border-color:var(--acc)}.fl-c.hl:not(:hover){background-color:color-mix(in srgb,var(--acc) 6%,var(--panel2))}
+.fl-c.sel{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 30%,transparent)}.fl-c.diag{background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(148,163,184,.06) 7px 14px)}
+.fl-n{display:block;font-size:19px;font-weight:700;line-height:1}.fl-x{position:absolute;top:4px;right:6px;color:#dc2626;font-weight:600;font-size:10.5px;opacity:.85}
+.fl-w{position:absolute;top:7px;left:7px;width:7px;height:7px;border-radius:50%;background:#f59e0b}.fl-q{color:#d97706;font-weight:700;font-size:17px}.fl-g{font-size:11px;font-weight:600;color:#16a34a;opacity:.75}body.dark .fl-g{color:#4ade80}
+.fl-p{display:block;margin-top:4px;font-size:10.5px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px;margin-inline:auto;opacity:.85}
+.fl-c.ok{background-color:rgba(34,197,94,.12)}.fl-c.ok .fl-n{color:#16a34a}body.dark .fl-c.ok .fl-n{color:#4ade80}.fl-c.glob{background-color:rgba(34,197,94,.06)}.fl-c.no{background-color:rgba(220,38,38,.06)}.fl-c.gap{background-color:transparent;border:1px dashed rgba(245,158,11,.55)}
+.fl-glob{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px 6px;font-size:12px}.fl-gl{color:var(--muted);font-weight:600;margin-right:2px}.fl-chip{border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.08);color:var(--text);border-radius:12px;padding:2px 9px;font-size:11.5px;cursor:pointer}.fl-chip.no{border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.06)}.fl-chip code{font-size:10.5px;color:var(--muted)}
+.fl-h small em{font-style:normal;color:var(--acc);font-family:inherit}
 .fl-det{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);position:sticky;top:0;max-height:62vh;overflow:auto}.fl-det h4{margin:0 0 8px;font-size:14px}.fl-dh{display:flex;justify-content:space-between;align-items:start;gap:8px}.fl-dh h4 span{color:var(--acc)}
 .fl-dacts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.fl-kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px}.fl-kpi div{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--panel)}.fl-kpi b{display:block;font-size:22px}.fl-kpi span{font-size:11.5px;color:var(--muted)}
 .fl-kpi .ok b{color:#16a34a}.fl-kpi .no b{color:#dc2626}.fl-kpi .gap b,.fl-kpi .warn b{color:#d97706}
 .fl-card{border:1px solid var(--line);border-left:4px solid #22c55e;border-radius:9px;padding:9px 10px;margin-bottom:8px;background:var(--panel)}.fl-card.deny{border-left-color:#dc2626}.fl-card.warn{border-left-color:#f59e0b}
 .fl-ct{display:flex;justify-content:space-between;gap:6px;align-items:start}.fl-ct .lb{padding:0 4px}.fl-cm{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:5px 0}.fl-cm code{font-size:12px}
 .fl-card p{margin:5px 0 3px;font-size:12.5px}.fl-card small{color:var(--muted);display:block}.fl-cw{margin-top:5px;font-size:12px;color:#b45309;background:rgba(245,158,11,.1);border-radius:6px;padding:4px 7px}body.dark .fl-cw{color:#fbbf24}.fl-addhere{width:100%;justify-content:center;margin-top:6px}
-.fl-leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:11.5px;color:var(--muted)}.fl-sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}.fl-sw.ok{background:rgba(34,197,94,.3)}.fl-sw.no{background:rgba(220,38,38,.25)}.fl-sw.gap{background:rgba(245,158,11,.3);border-style:dashed}
+.fl-leg{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 0 6px;font-size:11.5px;color:var(--muted)}.fl-leg .fl-w,.fl-leg .fl-x{position:static;display:inline-block;margin-right:5px;vertical-align:0}.fl-sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}.fl-sw.ok{background:rgba(34,197,94,.3)}.fl-sw.no{background:rgba(220,38,38,.25)}.fl-sw.gap{background:transparent;border:1px dashed rgba(245,158,11,.8)}
 .fl-act{font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px}.fl-act.ok{background:rgba(34,197,94,.16);color:#16a34a}.fl-act.no{background:rgba(220,38,38,.12);color:#dc2626}.fl-final td{color:var(--muted);font-style:italic}.fl-off td{opacity:.5}.fl-t td{vertical-align:top}.fl-t code{white-space:nowrap}
 .fl-filter{margin:0 0 8px;font-size:13px}.fl-form{max-width:720px}.fl-form input[hidden]{display:none}
 .do-cmds{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.do-cmds code{font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel2)}
@@ -2716,14 +2720,25 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
   list(){return(S.doc&&Array.isArray(S.doc.flows))?S.doc.flows:[]},
   save(l){S.doc.flows=l;commit();scheduleChecks()},
   zones(){const out=[];S.doc.pages.forEach(p=>{for(const z of p.items)if(z.kind==='zone')out.push({z,p})});return out},
+  /* zones d'un même réseau (même CIDR) : une seule ligne et une seule colonne dans la matrice.
+     Arrive quand un même réseau est importé deux fois (pare-feu, puis switchs, sur une autre page). */
+  canon(){const m=new Map(),by=new Map(),al=new Map();
+    for(const{z}of this.zones()){const c=parseCidr(z.cidr||''),k=c?c.net+'/'+c.bits:null;
+      if(k&&by.has(k)){const c0=by.get(k);m.set(z.id,c0);al.get(c0).push(z)}else{if(k)by.set(k,z.id);m.set(z.id,z.id);al.set(z.id,[])}}
+    this._al=al;return this._cz=m},
+  cz(id){const m=this._cz||this.canon();return m.get(id)||id},
+  /* autres zones regroupées sous la zone k (même réseau) */
+  aliases(k){if(!this._al)this.canon();return this._al.get(k)||[]},
+  /* règle « Tout » : vaut pour toute une ligne ou une colonne de la matrice */
+  isGlobal(f){return this.zoneKey(f.src)==='*'||this.zoneKey(f.dst)==='*'},
   isNet(n){return/^(firewall|router|waf|lb|vpn|nat)$/.test(n.icon)},
   isInternet(n){return(n.icon==='globe'||n.icon==='cloud'||n.icon==='cloudpub')&&/internet|wan|web/i.test(nodeName(n)+' '+(n.sub||''))||n.icon==='globe'},
   isDmz(z){return/dmz|expos|frontal|bastion/i.test(z.label||'')},
   /* zone d'une extrémité : 'internet', '*' (tout), id de zone, ou null (inconnue) */
   zoneKey(e){if(!e)return null;if(e.t==='internet')return'internet';if(e.t==='any')return'*';
-    if(e.t==='zone')return findItem(e.id)?e.id:null;
-    if(e.t==='node'){const f=findItem(e.id);if(!f)return null;if(this.isInternet(f.it))return'internet';const z=zoneOfNode(f.it,S.doc.pages[f.pi]);return z?z.id:null}
-    if(e.t==='net'){const c=parseCidr(String(e.v||'').includes('/')?e.v:e.v+'/32');if(!c)return null;const z=this.zones().filter(({z})=>{const zc=parseCidr(z.cidr);return zc&&inCidr(c.net,zc)}).sort((a,b)=>parseCidr(b.z.cidr).bits-parseCidr(a.z.cidr).bits)[0];return z?z.z.id:null}
+    if(e.t==='zone')return findItem(e.id)?this.cz(e.id):null;
+    if(e.t==='node'){const f=findItem(e.id);if(!f)return null;if(this.isInternet(f.it))return'internet';const z=zoneOfNode(f.it,S.doc.pages[f.pi]);return z?this.cz(z.id):null}
+    if(e.t==='net'){const c=parseCidr(String(e.v||'').includes('/')?e.v:e.v+'/32');if(!c)return null;const z=this.zones().filter(({z})=>{const zc=parseCidr(z.cidr);return zc&&inCidr(c.net,zc)}).sort((a,b)=>parseCidr(b.z.cidr).bits-parseCidr(a.z.cidr).bits)[0];return z?this.cz(z.z.id):null}
     return null},
   zName(k){if(k==='internet')return'Internet';if(k==='*')return FE('Tout','Any');const f=findItem(k);return f?f.it.label||FE('Zone','Zone'):'?'},
   eName(e){if(!e)return'—';if(e.t==='internet')return'Internet';if(e.t==='any')return FE('Tout','Any');if(e.t==='net')return e.v||'?';
@@ -2731,9 +2746,9 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
   /* plage d'adresses d'une extrémité, pour l'export (source_ip_range / dest_ip_range de Mercator) */
   eRange(e){if(!e)return'';if(e.t==='internet'||e.t==='any')return'0.0.0.0/0';if(e.t==='net')return e.v||'';const f=findItem(e.id);if(!f)return'';return e.t==='zone'?f.it.cidr||'':ipsOf(f.it).join(' ')},
   /* zones reliées sur le schéma : un chemin de liaisons qui ne traverse que des équipements hors zone (pare-feu, routeur…) */
-  reach(){const pairs=new Map(),key=(a,b)=>[a,b].sort().join('|');
+  reach(){this.canon();const pairs=new Map(),key=(a,b)=>[a,b].sort().join('|');
     for(const p of S.doc.pages){const nodes=p.items.filter(i=>i.kind==='node'),zk=new Map(),adj=new Map(nodes.map(n=>[n.id,[]]));
-      for(const n of nodes){const z=this.isInternet(n)?'internet':(zoneOfNode(n,p)||{}).id||null;zk.set(n.id,z)}
+      for(const n of nodes){const z0=zoneOfNode(n,p),z=this.isInternet(n)?'internet':z0?this.cz(z0.id):null;zk.set(n.id,z)}
       for(const c of p.items)if(c.kind==='conn'&&adj.has(c.from.id)&&adj.has(c.to.id)){adj.get(c.from.id).push(c.to.id);adj.get(c.to.id).push(c.from.id)}
       for(const Z of new Set([...zk.values()].filter(Boolean))){const start=nodes.filter(n=>zk.get(n.id)===Z).map(n=>n.id),seen=new Set(start),q=start.map(id=>[id,[]]);
         while(q.length){const[id,via]=q.shift();for(const nb of adj.get(id)){if(seen.has(nb))continue;seen.add(nb);const w=zk.get(nb),nn=nodes.find(x=>x.id===nb);
@@ -2744,7 +2759,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
   joined(){const out=new Set();
     for(const p of S.doc.pages){const nodes=p.items.filter(i=>i.kind==='node'),par=new Map(nodes.map(n=>[n.id,n.id])),root=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x};
       for(const c of p.items)if(c.kind==='conn'&&par.has(c.from.id)&&par.has(c.to.id))par.set(root(c.from.id),root(c.to.id));
-      const zr=new Map();for(const n of nodes){const z=this.isInternet(n)?'internet':(zoneOfNode(n,p)||{}).id;if(!z)continue;if(!zr.has(z))zr.set(z,new Set());zr.get(z).add(root(n.id))}
+      const zr=new Map();for(const n of nodes){const z0=zoneOfNode(n,p),z=this.isInternet(n)?'internet':z0?this.cz(z0.id):null;if(!z)continue;if(!zr.has(z))zr.set(z,new Set());zr.get(z).add(root(n.id))}
       const ks=[...zr.keys()];for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++)if([...zr.get(ks[i])].some(r=>zr.get(ks[j]).has(r)))out.add([ks[i],ks[j]].sort().join('|'))}
     return out},
   CLEAR:{21:'FTP',23:'Telnet',69:'TFTP',80:'HTTP',110:'POP3',143:'IMAP',161:'SNMP v1/v2',389:'LDAP',512:'rexec',513:'rlogin',514:'rsh / syslog',1433:'SQL Server',3306:'MySQL',5900:'VNC'},
@@ -2762,6 +2777,8 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(f.enc!=='oui'){const cl=this.ports(f.ports).flatMap(([a,b])=>Object.keys(this.CLEAR).filter(p=>p>=a&&p<=b).map(p=>this.CLEAR[p]));if(cl.length)add('warn',FE('protocole en clair ('+[...new Set(cl)].join(', ')+') : préférez sa version chiffrée','clear-text protocol ('+[...new Set(cl)].join(', ')+'): prefer its encrypted version'),f)}
       if(A==='internet'&&B&&B!=='internet'&&B!=='*'){const z=findItem(B);if(z&&!this.isDmz(z.it))add('warn',FE(`entrant depuis Internet vers « ${z.it.label} » : un service exposé doit être placé en DMZ`,`inbound from the Internet to "${z.it.label}": an exposed service belongs in a DMZ`),f)}
       if(A&&B&&A!==B&&A!=='*'&&B!=='*'&&!joined.has([A,B].sort().join('|')))add('warn',FE(`aucun chemin dessiné entre « ${this.zName(A)} » et « ${this.zName(B)} »`,`no path drawn between "${this.zName(A)}" and "${this.zName(B)}"`),f)}
+    /* même réseau dessiné deux fois : regroupé dans la matrice, à fusionner sur le schéma */
+    for(const[k,al]of this._al||[])if(al.length){const z=findItem(k);if(z)out.push({sev:'info',msg:FE(`Même réseau ${z.it.cidr} dans plusieurs zones : « ${[z.it,...al].map(x=>x.label||'Zone').join(' », « ')} » (regroupées dans la matrice ; importez les configurations en une seule fois pour n'avoir qu'une zone)`,`Same network ${z.it.cidr} in several zones: "${[z.it,...al].map(x=>x.label||'Zone').join('", "')}" (merged in the matrix; import the configurations in one go to get a single zone)`),p:pg})}
     /* zones reliées sur le schéma sans aucun flux documenté entre elles */
     for(const{a,b,via}of reach.values()){const has=l.some(f=>{if(f.on===false)return false;const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===a&&B===b)||(A===b&&B===a)||A==='*'||B==='*'});
       if(!has)out.push({sev:'info',msg:FE(`Zones reliées sur le schéma sans flux documenté : « ${this.zName(a)} » ↔ « ${this.zName(b)} »`,`Zones linked on the diagram with no documented flow: "${this.zName(a)}" ↔ "${this.zName(b)}"`)+(via.length?FE(' (par ',' (through ')+via.slice(0,3).join(', ')+')':''),p:pg,pair:[a,b]})}
@@ -2786,27 +2803,33 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       :`<p class="tips">${a!==b&&this.reach().has([a,b].sort().join('|'))?FE('Ces zones sont reliées sur le schéma, mais aucun flux n\'est documenté : tout est interdit par la règle finale. Ajoutez les flux réellement nécessaires.','These zones are linked on the diagram, but no flow is documented: everything is denied by the final rule. Add the flows really needed.'):FE('Aucun flux : tout est interdit par la règle finale d\'interdiction.','No flow: everything is denied by the final deny rule.')}</p>`}
       ${dis?'':`<button class="btn pri fl-addhere" data-fladdsel>+ ${FE('Ajouter un flux','Add a flow')} ${esc(this.zName(a))} → ${esc(this.zName(b))}</button>`}`},
   /* ---- affichage dans l'inventaire (onglet « Flux ») ---- */
-  render(el){const st=this.st,l=this.list(),ck=this.checks(),nW=ck.filter(c=>c.sev!=='info').length,dis=S.ro;
+  render(el){this.canon();const st=this.st,l=this.list(),ck=this.checks(),nW=ck.filter(c=>c.sev!=='info').length,dis=S.ro;
     if(st.view==='edit')return this.form(el);
     const tabs=`<div class="fl-bar"><div class="tabs" style="margin:0">${[['matrix',FE('Matrice','Matrix')],['list',FE('Liste','List')+` (${l.length})`],['chk',FE('Contrôles','Checks')+(nW?` (${nW})`:'')]].map(([k,t])=>`<button class="tab${st.view===k?' on':''}" data-flv="${k}">${t}</button>`).join('')}</div><span style="flex:1"></span>
       ${dis?'':`<button class="mini" data-fla="draft" title="${FE('Une ligne à compléter pour chaque paire de zones reliées sur le schéma sans flux','One line to complete for each pair of zones linked on the diagram without a flow')}">${FE('Brouillon depuis le schéma','Draft from the diagram')}</button><button class="mini" data-fla="add">+ ${FE('Ajouter un flux','Add a flow')}</button><button class="mini" data-fla="csvin" title="${FE('Flux d\'un tableur ou d\'un export de pare-feu : colonnes Source, Destination, Service ou Ports, Action… (l\'export CSV de la matrice se réimporte tel quel)','Flows from a spreadsheet or a firewall export: Source, Destination, Service or Ports, Action… columns (the matrix CSV export can be imported back as is)')}">${FE('Importer un CSV…','Import a CSV…')}</button><button class="mini" data-fla="cfg" title="${FE('Reprend les règles d\'un pare-feu ou les ACL d\'un routeur depuis sa configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)','Imports a firewall\'s rules or a router\'s ACLs from its configuration (FortiGate, pfSense, OPNsense, Cisco ASA / IOS, Juniper SRX, SonicWall)')}">${FE('Importer des règles de pare-feu…','Import firewall rules…')}</button>`}<button class="mini" data-fla="csv">${FE('Exporter CSV','Export CSV')}</button></div>
-      <p class="tips fl-ref">${FE('Construite d\'après le guide de cartographie du SI de l\'ANSSI (vue de l\'infrastructure logique) et le modèle de flux de Mercator. Règle de filtrage recommandée par l\'ANSSI : seuls les flux listés et justifiés sont autorisés, <b>tout le reste est interdit</b>.','Built from the ANSSI information system mapping guide (logical infrastructure view) and the Mercator flow model. Filtering rule recommended by ANSSI: only listed and justified flows are allowed, <b>everything else is denied</b>.')}</p>`;
+      <p class="tips fl-ref" title="${FE('Construite d\'après le guide de cartographie du SI de l\'ANSSI (vue de l\'infrastructure logique) et le modèle de flux de Mercator. Règle de filtrage recommandée par l\'ANSSI : seuls les flux listés et justifiés sont autorisés, tout le reste est interdit.','Built from the ANSSI information system mapping guide (logical infrastructure view) and the Mercator flow model. Filtering rule recommended by ANSSI: only listed and justified flows are allowed, everything else is denied.')}">${FE('Lignes : source · colonnes : destination. Tout flux non listé est interdit (règle finale, ANSSI).','Rows: source · columns: destination. Any flow not listed is denied (final rule, ANSSI).')}</p>`;
     let h='';
-    if(st.view==='matrix'){const zs=this.zones(),keys=[...zs.map(x=>x.z.id)],hasNet=l.some(f=>[this.zoneKey(f.src),this.zoneKey(f.dst)].includes('internet'))||allNodes().some(({n})=>this.isInternet(n));if(hasNet)keys.push('internet');
+    if(st.view==='matrix'){const zs=this.zones(),keys=[...new Set(zs.map(x=>this.cz(x.z.id)))],hasNet=l.some(f=>[this.zoneKey(f.src),this.zoneKey(f.dst)].includes('internet'))||allNodes().some(({n})=>this.isInternet(n));if(hasNet)keys.push('internet');
       if(!keys.length)h=`<p class="tips" style="padding:10px">${FE('Dessinez d\'abord des zones (outil Zone) : la matrice croise les zones sources et destinations.','First draw zones (Zone tool): the matrix crosses source and destination zones.')}</p>`;
       else{const reach=this.reach(),warnOf=new Map();for(const c of ck)if(c.flow)warnOf.set(c.flow,(warnOf.get(c.flow)||[]).concat(c));
-        const info=k=>{if(k==='internet')return{nm:'Internet',sub:FE('extérieur','outside'),col:'#64748b',ic:'🌐'};const f=findItem(k);return{nm:(f&&f.it.label)||'Zone',sub:(f&&f.it.cidr)||'',col:(f&&f.it.color)||'#4f7cf7',ic:''}};
+        const info=k=>{if(k==='internet')return{nm:'Internet',sub:FE('extérieur','outside'),col:'#64748b',ic:'🌐',al:[]};const f=findItem(k);return{nm:(f&&f.it.label)||'Zone',sub:(f&&f.it.cidr)||'',col:(f&&f.it.color)||'#4f7cf7',ic:'',al:this.aliases(k).map(z=>z.label||'Zone')}};
         const any=(a,b)=>this.cellFlows(a,b).length>0||this.cellFlows(b,a).length>0;
-        const portsOf=fs=>{const p=[...new Set(fs.filter(f=>f.act!=='deny').map(f=>f.proto==='ICMP'||f.proto==='IP'?f.proto:(f.ports||'any')).flatMap(x=>String(x).split(/[\s,;]+/)).filter(Boolean))];return p.length>3?p.slice(0,3).join(' · ')+' …':p.join(' · ')};
-        const cell=(a,b,i,j)=>{const fs=this.cellFlows(a,b),ok=fs.filter(f=>f.act!=='deny').length,no=fs.length-ok,gap=a!==b&&!any(a,b)&&reach.has([a,b].sort().join('|')),warn=fs.some(f=>warnOf.has(f.id)),sel=st.sel&&st.sel[0]===a&&st.sel[1]===b;
-          const t=fs.length?`${ok} ${FE('autorisé(s)','allowed')}${no?`, ${no} ${FE('interdit(s)','denied')}`:''}`:gap?FE('reliées sur le schéma, aucun flux documenté','linked on the diagram, no documented flow'):FE('aucun flux : interdit par la règle finale','no flow: denied by the final rule');
-          return`<td class="fl-c${ok?' ok':''}${no&&!ok?' no':''}${gap?' gap':''}${a===b?' diag':''}${sel?' sel':''}" data-flc="${a}|${b}" data-r="${i}" data-k="${j}" title="${esc(info(a).nm+' → '+info(b).nm+' : '+t)}">
-            ${fs.length?`<div class="fl-n">${ok?`<b>${ok}</b>`:''}${no?`<span class="fl-x">${no}✕</span>`:''}${warn?'<span class="fl-w" title="'+FE('À vérifier','To check')+'">⚠</span>':''}</div>${ok?`<small class="fl-p">${esc(portsOf(fs))}</small>`:''}`:gap?`<div class="fl-n"><em>?</em></div><small class="fl-p">${FE('à documenter','to document')}</small>`:'<span class="fl-0">·</span>'}</td>`};
-        const hd=(k,tag)=>{const x=info(k);return`<${tag} class="fl-h" data-flh="${k}"><span class="fl-hd"><i style="background:${x.col}"></i><b>${x.ic?x.ic+' ':''}${esc(x.nm)}</b></span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</${tag}>`};
+        /* services d'une case : deux au plus, sinon leur nombre (le détail est à droite) */
+        const portsOf=fs=>{const p=[...new Set(fs.filter(f=>f.act!=='deny').map(f=>f.proto==='ICMP'||f.proto==='IP'?f.proto:(f.ports||'any')).flatMap(x=>String(x).split(/[\s,;]+/)).filter(Boolean))];return p.length>2?p.length+FE(' services',' services'):p.join(' · ')};
+        /* une case ne compte que ses propres flux ; les règles « Tout » sont listées une fois au-dessus de la matrice.
+           Une règle « Tout » autorisée colore quand même les cases qu'elle ouvre. */
+        const cell=(a,b,i,j)=>{const all=this.cellFlows(a,b),fs=all.filter(f=>!this.isGlobal(f)),gOk=all.some(f=>f.act!=='deny'&&this.isGlobal(f)),ok=fs.filter(f=>f.act!=='deny').length,no=fs.length-ok,gap=a!==b&&!any(a,b)&&reach.has([a,b].sort().join('|')),warn=fs.some(f=>warnOf.has(f.id)),sel=st.sel&&st.sel[0]===a&&st.sel[1]===b;
+          const t=fs.length?`${ok} ${FE('autorisé(s)','allowed')}${no?`, ${no} ${FE('interdit(s)','denied')}`:''}${warn?FE(', à vérifier',', to check'):''}`:gOk?FE('ouvert par une règle « Tout »','opened by an "Any" rule'):gap?FE('reliées sur le schéma, aucun flux documenté','linked on the diagram, no documented flow'):FE('aucun flux : interdit par la règle finale','no flow: denied by the final rule');
+          return`<td class="fl-c${ok||gOk?' ok':''}${!ok&&gOk?' glob':''}${no&&!ok&&!gOk?' no':''}${gap&&!gOk?' gap':''}${a===b?' diag':''}${sel?' sel':''}" data-flc="${a}|${b}" data-r="${i}" data-k="${j}" title="${esc(info(a).nm+' → '+info(b).nm+' : '+t)}">
+            ${warn?'<i class="fl-w"></i>':''}${no?`<span class="fl-x">${no}✕</span>`:''}${ok?`<b class="fl-n">${ok}</b><small class="fl-p">${esc(portsOf(fs))}</small>`:gOk?'<span class="fl-g">'+FE('Tout','Any')+'</span>':gap?`<span class="fl-q">?</span>`:''}</td>`};
+        const hd=(k,tag)=>{const x=info(k);return`<${tag} class="fl-h" data-flh="${k}"${x.al.length?` title="${esc(FE('Même réseau que : ','Same network as: ')+x.al.join(', '))}"`:''}><span class="fl-hd"><i style="background:${x.col}"></i><b>${x.ic?x.ic+' ':''}${esc(x.nm)}</b></span>${x.sub||x.al.length?`<small>${esc(x.sub)}${x.al.length?` <em>+${x.al.length}</em>`:''}</small>`:''}</${tag}>`};
+        /* règles « Tout » : une fois, au-dessus de la matrice */
+        const G=l.filter(f=>f.on!==false&&this.isGlobal(f)),gA=G.filter(f=>f.act!=='deny'),gD=G.length-gA.length;
+        const glob=G.length?`<div class="fl-glob"><span class="fl-gl">${FE('Règles « Tout »','"Any" rules')}</span>${gA.slice(0,6).map(f=>`<button class="fl-chip"${dis?'':` data-fle="${f.id}"`} title="${esc((f.name||'')+' : '+this.eName(f.src)+' → '+this.eName(f.dst))}">${esc(this.eName(f.src))} → ${esc(this.eName(f.dst))} <code>${esc(f.proto||'TCP')}${f.proto!=='ICMP'&&f.proto!=='IP'?' '+esc(f.ports||'any'):''}</code></button>`).join('')}${gA.length>6?`<button class="fl-chip" data-flv="list">+${gA.length-6}</button>`:''}${gD?`<button class="fl-chip no" data-flv="list" title="${FE('Interdictions qui valent pour toute une ligne ou une colonne : la règle finale les couvre déjà','Denials that apply to a whole row or column: the final rule already covers them')}">${gD} ${FE('interdiction(s) « Tout »','"Any" denial(s)')}</button>`:''}</div>`:'';
         const tot={ok:l.filter(f=>f.on!==false&&f.act!=='deny').length,no:l.filter(f=>f.on!==false&&f.act==='deny').length,gap:[...reach.values()].filter(r=>!any(r.a,r.b)).length,warn:new Set(ck.filter(c=>c.flow&&c.sev!=='info').map(c=>c.flow)).size};
-        h=`<div class="fl-wrap"><div class="fl-grid"><table class="fl-m"><thead><tr><th class="fl-corner"><span>${FE('Destination →','Destination →')}</span><span>${FE('↓ Source','↓ Source')}</span></th>${keys.map(k=>hd(k,'th')).join('')}</tr></thead>
+        h=`<div class="fl-wrap"><div class="fl-grid">${glob}<table class="fl-m"><thead><tr><th class="fl-corner"><span>${FE('Destination →','Destination →')}</span><span>${FE('↓ Source','↓ Source')}</span></th>${keys.map(k=>hd(k,'th')).join('')}</tr></thead>
           <tbody>${keys.map((a,i)=>`<tr>${hd(a,'th')}${keys.map((b,j)=>cell(a,b,i,j)).join('')}</tr>`).join('')}</tbody></table>
-          <div class="fl-leg"><span><i class="fl-sw ok"></i>${FE('autorisé','allowed')}</span><span><i class="fl-sw no"></i>${FE('interdit explicitement','explicitly denied')}</span><span><i class="fl-sw gap"></i>${FE('à documenter','to document')}</span><span><b class="fl-w">⚠</b> ${FE('à vérifier','to check')}</span><span>· ${FE('interdit (règle finale)','denied (final rule)')}</span></div></div>
+          <div class="fl-leg"><span><i class="fl-sw ok"></i>${FE('autorisé (nombre de flux)','allowed (number of flows)')}</span><span><i class="fl-sw gap"></i>${FE('reliées, à documenter','linked, to document')}</span><span><b class="fl-x">✕</b> ${FE('interdit explicitement','explicitly denied')}</span><span><i class="fl-w"></i>${FE('à vérifier','to check')}</span><span><i class="fl-sw"></i>${FE('vide : interdit (règle finale)','empty: denied (final rule)')}</span></div></div>
           <aside class="fl-det" id="flDet">${this.detail(st.sel,warnOf,tot,dis)}</aside></div>`;this._ctx={warnOf,tot,dis}}}
     else if(st.view==='list'){const fl=st.cell?l.filter(f=>{const A=this.zoneKey(f.src),B=this.zoneKey(f.dst);return(A===st.cell[0]&&B===st.cell[1])||(f.bidir&&A===st.cell[1]&&B===st.cell[0])}):l;
       const ACT={allow:`<span class="fl-act ok">${FE('Autoriser','Allow')}</span>`,deny:`<span class="fl-act no">${FE('Interdire','Deny')}</span>`},warnOf=new Map();for(const c of ck)if(c.flow)warnOf.set(c.flow,(warnOf.get(c.flow)||[]).concat(c.msg.replace(/^[^:]+: ?/,'')));
@@ -4404,11 +4427,14 @@ const CFGIMP={
   /* règles → flux ; ctx : zones [{id,cidr}], nodeOf(ip) → id d'équipement, via(d) → id du pare-feu sur le schéma */
   flowsFor(devs,ctx,existing=[]){const flows=[],zs=ctx.zones.filter(z=>parseCidr(z.cidr)),zoneOfCidr=new Map(zs.map(z=>[this.net(z.cidr.split('/')[0],+z.cidr.split('/')[1]),z]));
     const zoneHas=ip=>zs.filter(z=>inCidr(ip,parseCidr(z.cidr))).sort((a,b)=>parseCidr(b.cidr).bits-parseCidr(a.cidr).bits)[0];
-    const epOf=(spec,side,d,fb)=>{
+    /* zn : zone nommée par la règle (SonicWall). « Any » d'une zone sans interface sur l'équipement (DMZ, WLAN, MULTICAST… inutilisées)
+       ne désigne aucun réseau : la règle n'est pas reprise, au lieu de devenir « Tout » et de remplir toute la matrice */
+    const idle=new Set();
+    const epOf=(spec,side,d,fb,zn)=>{
       if(spec.unknown||spec.fqdn)return[{t:'internet'}];
       if(spec.range){const a=ip2n(spec.range[0]),z=a!=null&&zoneHas(a);return z?[{t:'zone',id:z.id}]:[{t:'net',v:spec.range[0]+'/32'}]}
       if(spec.any||spec.cidr==='0.0.0.0/0'){if(spec.zone&&/^wan$/i.test(spec.zone))return[{t:'internet'}];const ifs=(side||[]).map(n=>d.ifs.find(i=>i.name===n)).filter(Boolean);
-        if(!ifs.length)return[{t:fb||'any'}];const out=[];
+        if(!ifs.length){if(fb)return[{t:fb}];if(zn&&!/^(any|all|\*)$/i.test(zn)){idle.add(zn);return[]}return[{t:'any'}]}const out=[];
         for(const i of ifs){if(d.wanIf&&d.wanIf.has(i.name)){out.push({t:'internet'});continue}for(const a of i.addrs){const z=zoneOfCidr.get(this.net(a.ip,a.len));if(z)out.push({t:'zone',id:z.id});else out.push({t:'net',v:this.net(a.ip,a.len)})}}
         return out.length?out:[{t:'any'}]}
       if(spec.cidr){const c=parseCidr(spec.cidr);if(!c)return[];const z=zoneOfCidr.get(spec.cidr);if(z)return[{t:'zone',id:z.id}];
@@ -4421,12 +4447,12 @@ const CFGIMP={
     const fk=new Set(existing.map(f=>f.src&&f.dst?fkey(f.src,f.dst,f.proto,f.ports||'',f.act==='deny'?'deny':'allow'):'')),rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10);let cut=0,dup=0;
     const uniq=l=>{const m=new Map();for(const e of l)m.set(ekey(e),e);return[...m.values()]};
     for(const d of devs){const via=ctx.via(d)||'';for(const r of d.rules){const{g,unres}=svcGroups(r.svc);
-      const S1=uniq(r.src.flatMap(s=>epOf(s,r.from,d,r.fromWan?'internet':null))),D1=uniq(r.dst.flatMap(s=>epOf(s,r.to,d,r.toWan?'internet':null)));
+      const S1=uniq(r.src.flatMap(s=>epOf(s,r.from,d,r.fromWan?'internet':null,r.zfrom))),D1=uniq(r.dst.flatMap(s=>epOf(s,r.to,d,r.toWan?'internet':null,r.zto)));
       for(const s of S1)for(const t of D1)for(const p of g){if(ekey(s)===ekey(t)&&s.t!=='any')continue;const k=fkey(s,t,p.proto,p.ports,r.act);if(fk.has(k)){dup++;continue}fk.add(k);
         if(flows.length>=this.MAXFLOWS){cut++;continue}
         flows.push({id:uid(),name:String(r.name||'').slice(0,80),src:s,dst:t,proto:p.proto,ports:p.ports,act:r.act,bidir:false,enc:'',via,
           why:[r.why,unres.length?FE('Services non reconnus : ','Unrecognised services: ')+unres.join(', '):''].filter(Boolean).join(' — ').slice(0,500),owner:'',review:rv,on:r.on!==false})}}}
-    return{flows,cut,dup}},
+    return{flows,cut,dup,idle:[...idle]}},
   /* ---------- construction du schéma ---------- */
   build(devs){const items=[],flows=[],notes=[];const sh=s=>norm(String(s||'').split('.')[0]).trim();
     /* noms en double (deux fichiers du même équipement) : suffixe */
@@ -4546,6 +4572,7 @@ const CFGIMP={
     /* ---- règles de filtrage → matrice des flux ---- */
     const fr=this.flowsFor(devs,{zones:zItems.map(z=>({id:z.id,cidr:z.cidr})),nodeOf:ip=>{const hn=hostNodes.get(ip);if(hn)return hn.id;const ow=ownerIp.get(ip);return ow?ow.d.node.id:null},via:d=>d.node.id});
     flows.push(...fr.flows);const cut=fr.cut;
+    if(fr.idle.length)notes.push(FE(`règles des zones sans interface non reprises (${fr.idle.join(', ')})`,`rules of zones without interface skipped (${fr.idle.join(', ')})`));
     if(cut)notes.push(FE(`${cut} flux au-delà de ${this.MAXFLOWS} non repris`,`${cut} flows beyond ${this.MAXFLOWS} not imported`));
     return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length}}},
   vfmt(l){const n=[...new Set(l.map(Number))].filter(x=>!isNaN(x)).sort((a,b)=>a-b),out=[];for(let i=0;i<n.length;i++){let j=i;while(j+1<n.length&&n[j+1]===n[j]+1)j++;out.push(j>i+1?n[i]+'-'+n[j]:j===i+1?n[i]+', '+n[j]:String(n[i]));i=j}return out.join(', ')},
@@ -4569,7 +4596,7 @@ const CFGIMP={
     if(!r.flows.length)return toast(r.dup?FE('Ces règles sont déjà dans la matrice','These rules are already in the matrix'):FE('Aucun flux à ajouter','No flow to add'));
     FLOWS.save([...FLOWS.list(),...r.flows]);FLOWS.st.view='list';FLOWS.st.cell=null;if(el)FLOWS.render(el);
     const noVia=devs.filter(d=>d.rules.length&&!via(d)).map(d=>d.host);
-    toast(FE(`${r.flows.length} flux ajouté(s) depuis ${devs.filter(d=>d.rules.length).map(d=>d.host).join(', ')}`,`${r.flows.length} flow(s) added from ${devs.filter(d=>d.rules.length).map(d=>d.host).join(', ')}`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):'')+(r.cut?FE(` · ${r.cut} au-delà de la limite`,` · ${r.cut} beyond the limit`):'')+(noVia.length?FE(' · équipement absent du schéma : ',' · device not on the diagram: ')+noVia.join(', '):''),8000)},
+    toast(FE(`${r.flows.length} flux ajouté(s) depuis ${devs.filter(d=>d.rules.length).map(d=>d.host).join(', ')}`,`${r.flows.length} flow(s) added from ${devs.filter(d=>d.rules.length).map(d=>d.host).join(', ')}`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):'')+(r.cut?FE(` · ${r.cut} au-delà de la limite`,` · ${r.cut} beyond the limit`):'')+(r.idle.length?FE(` · règles des zones sans interface non reprises (${r.idle.join(', ')})`,` · rules of zones without interface skipped (${r.idle.join(', ')})`):'')+(noVia.length?FE(' · équipement absent du schéma : ',' · device not on the diagram: ')+noVia.join(', '):''),8000)},
   /* fenêtre : fichiers ou texte collé */
   open(){if(S.ro&&!(NET.on&&HOME.isOpen()))return toast('🔒 Lecture seule');
     const c=fmodal(`<h3>${FE('Importer des configurations d\'équipements','Import device configurations')}</h3>
