@@ -233,6 +233,27 @@ test('fichiers venus de Windows : UTF-16 (PowerShell « > »), copie PuTTY avec 
     .toEqual(['format Huawei / H3C, pas encore pris en charge', 'sauvegarde pfSense chiffrée : refaites-la sans cocher « Encrypt this configuration file »']);
 });
 
+test('D-Link DGS-1210 : la sauvegarde config.bin de la page web (en clair ou compressée) donne le même switch ; une sauvegarde chiffrée est expliquée', async ({ localPage: page }) => {
+  const ref = async files => { await choisir(page, files); return dump(page); };
+  const txt = await ref(['SW-ETAGE2-dlink.cfg']);
+  for (const f of ['SW-ETAGE2-dlink-web.bin', 'SW-ETAGE2-dlink-gzip.bin']) {
+    const d = await ref([f]);
+    expect(d.toast).toMatch(/^Import des configurations : 1 équipement/);
+    expect(d.json).not.toMatch(SECRETS);
+    expect(d.nodes['SW-ETAGE2']).toMatchObject({ icon: 'switch', info: txt.nodes['SW-ETAGE2'].info });
+    expect(d.zones).toEqual(txt.zones);
+  }
+  // chiffré (octets pseudo-aléatoires) : refusé avec l'en-tête, sans rien d'autre du contenu
+  const tmp = path.join(require('os').tmpdir(), 'config-chiffre.bin');
+  let x = 12345; fs.writeFileSync(tmp, Buffer.from(Array.from({ length: 8192 }, () => (x = (x * 1103515245 + 12345) >>> 0) >>> 24)));
+  await page.evaluate(() => { $('#toast').textContent = ''; });
+  await page.locator('#fAny').setInputFiles(tmp);
+  await page.waitForFunction(() => /Aucune configuration/.test($('#toast').textContent));
+  expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/config-chiffre\.bin : sauvegarde binaire ou chiffrée.*chiffrée ou compressée, en-tête [0-9a-f]{2}( [0-9a-f]{2}){7}\).*show config current_config/);
+  // un fichier texte avec des retours arrière PuTTY n'est pas pris pour du binaire
+  expect(await page.evaluate(() => CFGIMP.isBin(new TextEncoder().encode('show run\n' + ' --More-- \b\b\b\b\b\b\b\b\b\b'.repeat(50) + 'hostname X\n')))).toBe(false);
+});
+
 test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name », sans ligne hostname)', async ({ localPage: page }) => {
   await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); });
   await choisir(page, ['SW-ATELIER-dgs1520.txt']);

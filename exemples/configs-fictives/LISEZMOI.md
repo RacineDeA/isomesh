@@ -6,7 +6,7 @@ Les faux secrets (`SECRET-…`, `ENC …`) servent aux tests : ils ne doivent ja
 
 | Site | Fichiers |
 |---|---|
-| Siège | `FW-01-fortigate.conf` (FortiGate), `SW-CORE-ios-xe.txt` (Cisco Catalyst 9300), `SW-ETAGE1-ios.txt` (Cisco IOS), `SW-ETAGE2-dlink.cfg` (D-Link DGS-1210, ancienne syntaxe) |
+| Siège | `FW-01-fortigate.conf` (FortiGate), `SW-CORE-ios-xe.txt` (Cisco Catalyst 9300), `SW-ETAGE1-ios.txt` (Cisco IOS), `SW-ETAGE2-dlink.cfg` (D-Link DGS-1210, ancienne syntaxe ; le même en sauvegarde binaire de la page web : `SW-ETAGE2-dlink-web.bin` en clair entre des octets binaires, `SW-ETAGE2-dlink-gzip.bin` compressé) |
 | Agence | `FW-AGENCE-pfsense.xml` (pfSense), `SW-AGENCE-dgs1510.txt` (D-Link DGS-1510, syntaxe standard) |
 | Datacenter | `FW-DC-asa.txt` (Cisco ASA), `SW-DC-nxos.txt` (Cisco Nexus) |
 | Autres | `FW-JUNIPER-srx.conf` (Juniper SRX), `FW-SONICWALL.txt` (SonicWall SonicOS, `show current-config`), `FW-SONICWALL-export.exp` (le même en sauvegarde .exp « Export Settings »), `SW-ATELIER-dgs1520.txt` (D-Link DGS-1520 empilé, seul : sa passerelle est déduite), `SW-WIFI-dgs1520.txt` (D-Link DGS-1520 avec des VLAN Wi-Fi sans adresse IP : une zone par VLAN quand même) |
