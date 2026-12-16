@@ -386,3 +386,17 @@ test('inventaire CSV (AD + DHCP) importé sur le schéma des configurations : un
   expect(z['VLAN 40 — ADMIN']).toBe(3);
   expect(await page.evaluate(() => page().items.filter(i => i.kind === 'node' && i.info && i.info.status === 'down').length)).toBe(0);
 });
+
+test('beaucoup de machines dans une zone (CSV puis table MAC) : la zone s\'élargit au lieu de devenir une longue bande', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); });
+  let csv = 'Nom;Type;Hostname;IP;OS\n';
+  for (let i = 1; i <= 80; i++) csv += `PC-${i};Poste;pc-${i}.lab.local;10.50.150.${10 + i};Windows 11\n`;
+  const f = { name: 'SW-WIFI-dgs1520.txt', text: fs.readFileSync(EX('configs-fictives/SW-WIFI-dgs1520.txt'), 'utf8') };
+  await page.evaluate(([x, c]) => { closeModals(); CFGIMP.run([x]); page().items.push(mkZone(0, 40, 13, 6, { label: 'Postes', cidr: '10.50.150.0/24' })); page().items.push(mkNode('server', 20, 42, { label: 'A-DROITE' })); importCSV(c, 'ad.csv', true); }, [f, csv]);
+  await page.locator('#cmpPanel [data-cmpok]').click();
+  const r = await page.evaluate(() => { const z = page().items.find(i => i.kind === 'zone' && i.label === 'Postes'), n = page().items.filter(i => i.kind === 'node' && inZone(i, z)); const d = page().items.find(i => i.label === 'A-DROITE');
+    return { w: z.w, h: z.h, n: n.length, right: d.x >= z.x + z.w }; });
+  expect(r.n).toBe(80);
+  expect(r.h / r.w).toBeLessThan(2);      // avant : 13 de large, plus de 60 de haut
+  expect(r.right).toBe(true);             // ce qui était à droite de la zone reste à sa droite
+});

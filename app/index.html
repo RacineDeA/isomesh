@@ -3094,6 +3094,11 @@ function openScanDiff(hosts,kind,fileName,fallback){if(S.ro)return toast('🔒 L
   p.onclick=e=>{const t=e.target;if(t.closest('[data-cmpx]'))return CMP.close();if(t.closest('[data-cmpnew]')){CMP.close();return fallback()}
     if(t.closest('[data-cmpok]'))return applyScanDiff(list.filter(r=>r.on),delMode);
     if(t.closest('input,label,select'))return;const r=t.closest('[data-cloc]');if(r)locate(r.dataset.cloc)}}
+/* zone qui reçoit beaucoup de machines : élargie (grille plus carrée, 12 colonnes au plus) au lieu de s'allonger en une longue bande ;
+   ce qui est à sa droite (x au-delà de son bord) est décalé d'autant, liaisons comprises puisqu'elles suivent les équipements */
+function widenZone(pg,z,add,step){if(!z||add<=0)return;const have=pg.items.filter(i=>i.kind==='node'&&inZone(i,z)).length,cur=Math.max(1,Math.floor((z.w-1)/step)),
+    want=Math.min(12,Math.max(cur,Math.ceil(Math.sqrt((have+add)*2))));if(want<=cur)return;const w=want*step+1,dx=w-z.w,edge=z.x+z.w;
+  for(const i of pg.items)if(i!==z&&typeof i.x==='number'&&i.x>=edge&&!(i.kind==='node'&&inZone(i,z)))i.x+=dx;z.w=w}
 function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)=>p.items.some(i=>i.kind==='node'&&Math.abs(i.x-x)<2&&Math.abs(i.y-y)<2);
   for(const r of rows.filter(r=>r.t==='mod')){const n=r.n;for(const x of r.f){if(x.k==='label')n.label=x.new;
       else if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}
@@ -3108,6 +3113,8 @@ function applyScanDiff(rows,delMode){let a=0,m=0,d=0;const pg=page(),occ=(p,x,y)
     for(const g of[...grp.values()].sort((a,b)=>a.net-b.net)){const cidr=[g.net>>>24,(g.net>>16)&255,(g.net>>8)&255,0].join('.')+'/24',cols=Math.max(1,Math.min(g.n,8,Math.ceil(Math.sqrt(g.n*2)))),w=cols*3+1,h=Math.ceil(g.n/cols)*3+4;
       if(g.vz){g.vz.cidr=cidr;if(g.vz.w<w&&!pg.items.some(i=>i.kind==='node'&&inZone(i,g.vz)))g.vz.w=w;continue}
       pg.items.unshift(mkZone(start.x+ox,start.y,w,h,{label:(g.v?'VLAN '+g.v+' — ':FE('Réseau ','Network '))+cidr,cidr,...(g.v?{vlan:g.v}:{}),color:pal[zOx/3%pal.length|0]}));ox+=w+3;zOx=ox}}
+  {const zFor=r=>{const ip=ip2n((r.h.info||{}).ip);return ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((x,y)=>x.w*x.h-y.w*y.h)[0]},cnt=new Map();
+    for(const r of rows.filter(r=>r.t==='add')){const z=zFor(r);if(z)cnt.set(z,(cnt.get(z)||0)+1)}for(const[z,n]of cnt)widenZone(pg,z,n,3)}
   for(const r of rows.filter(r=>r.t==='add')){const ip=ip2n((r.h.info||{}).ip);
     const z=ip==null?null:pg.items.filter(i=>i.kind==='zone'&&(c=>c&&((ip&c.mask)>>>0)===c.net)(parseCidr(i.cidr))).sort((x,y)=>x.w*x.h-y.w*y.h)[0];let x,y;
     if(z){const cols=Math.max(1,Math.floor((z.w-1)/3));for(let i=0;;i++){x=z.x+1+(i%cols)*3;y=z.y+4+Math.floor(i/cols)*3;if(!occ(pg,x,y))break;if(i>400)break}if(y+2>z.y+z.h)z.h=y+2-z.y}
@@ -3324,6 +3331,7 @@ const DEVOUT={
     const adds=rows.filter(x=>x.t==='add'),upQ=lane(adds.filter(x=>x.k==='neigh').length,-6),dnQ=lane(adds.filter(x=>x.k!=='neigh'&&!zoneOf(x)).length,6);
     const near=up=>(up?upQ:dnQ).shift()||freeSpot(pg);
     const inZ=z=>{let q;const cols=Math.max(1,Math.floor((z.w-1)/4));for(let i=0;;i++){q={x:z.x+1+(i%cols)*4,y:z.y+4+Math.floor(i/cols)*4};if(!occ(q.x,q.y)||i>400)break}if(q.y+2>z.y+z.h)z.h=q.y+2-z.y;rsv.push(q);return q};
+    {const cnt=new Map();for(const x of rows){if(x.t!=='add')continue;const z=x.k==='neigh'?(/^(switch|router|firewall|wifi)$/.test(this.icon(x.x.caps,x.x.plat,x.x.name))?null:ipZone(x)):zoneOf(x);if(z)cnt.set(z,(cnt.get(z)||0)+1)}for(const[z,n]of cnt)widenZone(pg,z,n,4)}
     const setF=(n,f)=>{for(const x of f||[]){if(x.k==='mac'){const cf=(n.custom||[]).filter(c=>!/^mac$/i.test(c[0]));cf.push(['MAC',x.new]);n.custom=cf}else n.info={...(n.info||{}),[x.k]:x.k==='ip'&&(n.info||{}).ip?(n.info.ip+', '+x.new):x.new}}};
     const pk=x=>{const p=String((x.acc&&x.acc.port)||x.port||'');const d=p.match(/\d+/g)||[];return d.map(v=>v.padStart(5,'0')).join('.')};
     {const hs=x=>x.t==='add'&&x.k!=='neigh';rows=[...rows.filter(x=>!hs(x)),...rows.filter(hs).sort((u,v)=>pk(u).localeCompare(pk(v)))]}
@@ -4531,7 +4539,7 @@ const CFGIMP={
       const xs=ns.map(x=>x.x),ys=ns.map(x=>x.y),x0=Math.min(...xs)-2,y0=Math.min(...ys)-2;let w=Math.max(...xs)-x0+3,h=Math.max(...ys)-y0+3;
       const m=n.hostNodes.length,cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(m||1))));n.hostNodes.forEach((hn,i)=>{hn.x=x0+1+(i%cols)*3;hn.y=y0+h+Math.floor(i/cols)*3;items.push(hn)});if(m){h+=Math.ceil(m/cols)*3+1;w=Math.max(w,cols*3+1)}
       zItems.push(mkZone(x0,y0,w,h,{label:n.label,cidr:n.cidr,...(n.vlan?{vlan:n.vlan}:{}),color:ZONE_COLORS[zItems.length%ZONE_COLORS.length],opacity:.10}));V=Math.max(V,x0+y0+w+h+3);n.done=true}
-    for(const z of zoneNets){if(z.done)continue;const m=z.hostNodes.length;z.cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(m||1))));z.w=Math.max(5,z.cols*3+1);z.h=Math.max(4,Math.ceil((m||0)/z.cols)*3+2);row.push(z);if(row.length>=5)flush()}flush();
+    for(const z of zoneNets){if(z.done)continue;const m=z.hostNodes.length;z.cols=Math.max(1,Math.min(10,Math.ceil(Math.sqrt((m||1)*2))));z.w=Math.max(5,z.cols*3+1);z.h=Math.max(4,Math.ceil((m||0)/z.cols)*3+2);row.push(z);if(row.length>=5)flush()}flush();
     items.unshift(...zItems);
     for(const l of links){const m=l.media||'ethernet',o={media:m,color:MEDIA[m].color,width:m==='fibre'?3:2,style:l.guess?'dashed':MEDIA[m].style,arrow:'none',route:'xy',label:l.lbl||'',...(l.bw?{bw:l.bw}:{}),...(l.guess?{guess:true}:{})};
       if(l.pa)o.pa=l.pa;if(l.pb)o.pb=l.pb;if(l.ifa||l.ifb)o.desc=[l.ifa?nodeName(l.a)+' '+l.ifa:'',l.ifb?nodeName(l.b)+' '+l.ifb:''].filter(Boolean).join(' ↔ ');items.push(mkConn({id:l.a.id},{id:l.b.id},o))}
