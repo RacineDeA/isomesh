@@ -3072,9 +3072,10 @@ function scanDiff(hosts,kind){const nodes=allNodes(),used=new Set(),rows=[];
     rows.push({t:f.length?'mod':'same',h,n,p:m.p,f,on:true})}
   /* disparus : seulement dans les sous-réseaux /24 présents dans le fichier (un scan partiel ne fait pas disparaître le reste) */
   const nets=new Set(hosts.map(h=>net24((h.info||{}).ip)).filter(x=>x!=null));
-  /* un inventaire CSV (AD, DHCP…) ne liste pas les équipements réseau : ils ne sont jamais proposés comme disparus */
+  /* un inventaire CSV (AD, DHCP…) ne liste pas les équipements réseau : ils ne sont jamais proposés comme disparus ;
+     ni les machines à adresse fixe (copieurs, NAS, serveurs repris des objets du pare-feu) : avec un CSV, les autres disparus sont proposés décochés */
   for(const{n,p}of nodes){if(used.has(n.id))continue;const st=(n.info||{}).status;if(st==='down'||st==='plan')continue;if(kind==='csv'&&/^(switch|router|firewall|wifi|lb|vpn|nat|waf|ont|antenna)$/.test(n.icon))continue;
-    if(ipsOf(n).some(ip=>nets.has(net24(ip))))rows.push({t:'del',n,p,on:true})}
+    if(ipsOf(n).some(ip=>nets.has(net24(ip))))rows.push({t:'del',n,p,on:kind!=='csv'})}
   return rows}
 function openScanDiff(hosts,kind,fileName,fallback){if(S.ro)return toast('🔒 Lecture seule');if(S.preview)stopPreview();closeModals();
   const rows=scanDiff(hosts,kind),same=rows.filter(r=>r.t==='same').length,list=rows.filter(r=>r.t!=='same');let delMode='down';
