@@ -254,6 +254,30 @@ test('D-Link DGS-1210 : la sauvegarde config.bin de la page web (en clair ou com
   expect(await page.evaluate(() => CFGIMP.isBin(new TextEncoder().encode('show run\n' + ' --More-- \b\b\b\b\b\b\b\b\b\b'.repeat(50) + 'hostname X\n')))).toBe(false);
 });
 
+test('D-Link DGS-1210 : config.bin en valeurs SNMP (OID ⇥ type ⇥ valeur), deux copies, listes de ports binaires ; diagnostic masqué', async ({ localPage: page }) => {
+  await choisir(page, ['SW-ATELIER-dgs1210-snmp.bin']);
+  const d = await dump(page);
+  expect(d.toast).toMatch(/^Import des configurations : 1 équipement/);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.nodes['SW-ATELIER-1210']).toMatchObject({ icon: 'switch', info: { hostname: 'SW-ATELIER-1210', ip: '10.20.0.5', model: 'DGS-1210-26', os: 'D-Link 4.00.012' } });
+  const bin = [...fs.readFileSync(CFG('SW-ATELIER-dgs1210-snmp.bin'))];
+  const cli = await page.evaluate(async a => (await CFGIMP.unbin(new Uint8Array(a))).text, bin);
+  expect(cli).toContain('config snmp system_name "SW-ATELIER-1210"');
+  expect(cli).toContain('create vlan POSTES tag 20');
+  expect(cli).toContain('config vlan vlanid 20 add untagged 2-23');
+  expect(cli).toContain('config vlan vlanid 20 add tagged 1,26');
+  expect(cli).toContain('config vlan vlanid 30 add tagged 5,7');          // octet 0x0a (saut de ligne) dans la liste de ports
+  expect(cli).toContain('config ipif System ipaddress 10.20.0.5/255.255.255.0');
+  expect(cli).toContain('create iproute default 10.20.0.254');
+  expect(cli).toContain('config ports 1 description "Uplink FW-01 X2"');
+  expect(cli).not.toMatch(/100M|SECRET/);
+  // diagnostic : forme des données seulement
+  const diag = await page.evaluate(a => CFGIMP.diag(new Uint8Array(a)), bin);
+  expect(diag).toMatch(/flux zlib à l'octet 32/);
+  expect(diag).toMatch(/VLAN 20 « AAAAAA » : non marqués 2,3/);
+  expect(diag).not.toMatch(/ATELIER|10\.20|POSTES|Uplink|SECRET/);
+});
+
 test('D-Link DGS-1520 empilé (syntaxe standard, nom dans « snmp-server name », sans ligne hostname)', async ({ localPage: page }) => {
   await page.evaluate(() => { S.doc.pages.push({ id: uid(), name: 'vide', items: [] }); goPage(S.doc.pages.length - 1); });
   await choisir(page, ['SW-ATELIER-dgs1520.txt']);

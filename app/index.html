@@ -4245,11 +4245,79 @@ const CFGIMP={
   strs(b){const out=[];let st=-1;const ok=x=>x===9||x===10||x===13||(x>=32&&x<127);
     for(let i=0;i<=b.length;i++){if(i<b.length&&ok(b[i])){if(st<0)st=i;continue}if(st>=0&&i-st>=4)out.push(new TextDecoder('latin1').decode(b.subarray(st,i)));st=-1}
     return out.join('\n')},
-  async unbin(b,depth=0){if(!this.isBin(b))return{text:this.decode(b)};const ok=t=>{const c=this.clean(t);return this.detect(c)||this.expMap(c)?t:''};
+  /* sauvegarde « web smart » D-Link (config.bin des DGS-1210…) : une fois décompressée, c'est une liste de valeurs SNMP, une par ligne :
+     « OID ⇥ type ⇥ valeur » (2 entier, 64 adresse IP, 65/66/67 compteurs) ou, pour une chaîne (type 4), « OID ⇥ 4 ⇥ longueur ⇥ octets ».
+     Les OID ne sont pas documentés pour chaque modèle : nom (sysName), adresses IP (type 64), VLAN (table dot1qVlan …7.6.1 : nom, ports membres, ports non marqués)
+     et descriptions de ports sont repérés par leur forme, puis réécrits en commandes D-Link (create vlan, config ipif…) lues par l'import D-Link. */
+  snmpRecs(u){const R=[],n=u.length;let p=0;const asc=(a,z)=>{let o='';for(let k=a;k<z&&k<a+4096;k++)o+=String.fromCharCode(u[k]);return o};
+    const upto=(a,c)=>{let q=a;while(q<n&&u[q]!==c&&u[q]!==10)q++;return q},eol=a=>{let q=a;while(q<n&&u[q]!==10)q++;return q+1};
+    while(p<n&&R.length<50000){const q=upto(p,9),oid=asc(p,q).trim();if(q>=n||u[q]!==9||!/^\d+(?:\.\d+){4,}$/.test(oid)){p=eol(p);continue}
+      const q2=upto(q+1,9),t=+asc(q+1,q2).trim();if(q2>=n||u[q2]!==9||!Number.isInteger(t)){p=eol(q);continue}
+      if(t===4){const q3=upto(q2+1,9),ln=asc(q2+1,q3).trim();if(u[q3]===9&&/^\d{1,5}$/.test(ln)){const a=q3+1,z=Math.min(n,a+ +ln);R.push({oid,t,b:u.subarray(a,z)});p=eol(z);continue}
+        const z=eol(q2+1)-1;R.push({oid,t,b:u.subarray(q2+1,z)});p=z+1;continue}
+      const z=eol(q2+1);R.push({oid,t,v:asc(q2+1,z-1).replace(/\t/g,' ').trim()});p=z}
+    return R},
+  snmpParse(u,head){if(u.length<40)return null;{let ok=false;const L=Math.min(u.length,4096);for(let i=0;i<L-6;i++)if((i===0||u[i-1]===10)&&u[i]===49&&u[i+1]===46&&u[i+2]===51&&u[i+3]===46){ok=true;break}if(!ok)return null}
+    const R=this.snmpRecs(u);if(R.length<20)return null;const V=new Map();for(const r of R)if(!V.has(r.oid))V.set(r.oid,r);
+    const cnt=new Map();for(const o of V.keys()){const q=o.split('.');if(q[6]==='171'&&q.length>11){const k=q.slice(0,10).join('.');cnt.set(k,(cnt.get(k)||0)+1)}}
+    const base=[...cnt].sort((a,b)=>b[1]-a[1])[0];if(!base)return null;const B=base[0]+'.';
+    const latin=b=>{let o='';for(const x of b||[])o+=String.fromCharCode(x);return o},txt=r=>r?(r.t===4?latin(r.b):r.v||'').replace(/[\x00-\x1f\x7f]/g,'').trim():'';
+    const tab=pre=>{const m=new Map();for(const[o,r]of V)if(o.startsWith(pre)){const i=o.slice(pre.length);if(/^\d+$/.test(i))m.set(+i,r)}return m};
+    const h=latin(head||[]).replace(/[^\x20-\x7e]/g,' '),mm=h.match(/\b((?:DES|DGS|DXS)-\d{3,4}[\w-]*)/),fw=mm?(h.slice(h.indexOf(mm[1])+mm[1].length).match(/\b(\d+\.\d{2}(?:\.\d+)?)\b/)||[])[1]:'';
+    const info={base:base[0],n:R.length,model:mm?mm[1]:'',fw:fw||'',name:'',loc:'',ip:'',mask:'',gw:'',ports:0,vlans:[],desc:new Map(),descFrom:''};
+    info.name=txt(V.get('1.3.6.1.2.1.1.5.0'))||txt(V.get(B+'1.1.0'))||txt(V.get(B+'1.1'));info.loc=txt(V.get('1.3.6.1.2.1.1.6.0'));
+    info.ports=tab('1.3.6.1.2.1.2.2.1.7.').size||+((info.model.match(/^\w+-\d+-(\d+)/)||[])[1]||0)||0;
+    if(!info.ports){const c=new Map();for(const o of V.keys())if(o.startsWith(B)){const m=o.match(/^(.*)\.(\d+)$/);if(m)c.set(m[1],(c.get(m[1])||0)+1)}const f=new Map();for(const k of c.values())if(k>=8&&k<=56)f.set(k,(f.get(k)||0)+1);info.ports=([...f].sort((a,b)=>b[1]-a[1])[0]||[0])[0]}
+    /* adresse IP : une valeur de type 64 dont la colonne suivante de la même ligne est un masque ; passerelle : une autre adresse du même réseau */
+    const isMask=v=>{const x=ip2n(v);if(x==null||!x)return false;const inv=(~x)>>>0;return((inv+1)&inv)===0},ipOk=v=>{const x=ip2n(v);return x!=null&&x!==0&&x!==0xffffffff&&!isMask(v)&&!/^127\./.test(v)};
+    const ips=[...V.values()].filter(r=>r.t===64&&ip2n(r.v)!=null),sib=r=>{const m=r.oid.match(/^(.*)\.(\d+)\.(\d+)$/);return m?V.get(m[1]+'.'+(+m[2]+1)+'.'+m[3]):null};
+    const prim=ips.filter(r=>ipOk(r.v)&&sib(r)&&sib(r).t===64&&isMask(sib(r).v)).sort((a,b)=>(a.oid.startsWith(B)?0:1)-(b.oid.startsWith(B)?0:1))[0]||ips.find(r=>ipOk(r.v));
+    if(prim){info.ip=prim.v;const sm=sib(prim);info.mask=sm&&sm.t===64&&isMask(sm.v)?sm.v:(ips.find(r=>isMask(r.v))||{}).v||'255.255.255.0';
+      const mk=ip2n(info.mask),net=(ip2n(info.ip)&mk)>>>0,g=ips.find(r=>ipOk(r.v)&&r.v!==info.ip&&((ip2n(r.v)&mk)>>>0)===net);if(g)info.gw=g.v}
+    /* liste de ports SNMP : octets bruts, ou écrits en hexadécimal ; bit de poids fort du 1er octet = port 1 */
+    const plist=r=>{if(!r||r.t!==4)return[];let b=r.b;const s=latin(b);if(/^[\s:.-]*(?:[0-9a-f]{2}[\s:.-]*)+$/i.test(s)&&s.replace(/[^0-9a-f]/gi,'').length>=2){const hx=s.replace(/[^0-9a-f]/gi,'');b=hx.match(/../g).map(x=>parseInt(x,16))}
+      const out=[];for(let k=0;k<b.length*8;k++)if(b[k>>3]&(0x80>>(k&7))){const pn=k+1;if(!info.ports||pn<=info.ports)out.push(pn)}return out};
+    const vn=tab(B+'7.6.1.1.'),ve=tab(B+'7.6.1.2.'),vu=tab(B+'7.6.1.4.');
+    for(const[vid,r]of vn){if(vid<1||vid>4094)continue;const u_=plist(vu.get(vid)),e_=plist(ve.get(vid)).filter(x=>!u_.includes(x));info.vlans.push({vid,name:txt(r)||'VLAN'+vid,untagged:u_,tagged:e_})}
+    /* descriptions de ports : colonne de chaînes indexée par port (1 à N), la plus « parlante » ; sysPortDescString (…1.14.1.3) d'abord */
+    if(info.ports){const cols=new Map();for(const[o,r]of V){if(r.t!==4||!o.startsWith(B))continue;const m=o.match(/^(.*)\.(\d+)$/);if(!m||+m[2]<1||+m[2]>info.ports)continue;(cols.get(m[1])||cols.set(m[1],new Map()).get(m[1])).set(+m[2],txt(r))}
+      const junk=/^(?:\d+(?:\.\d+)*|[0-9a-f:.-]{8,}|auto|full|half|enable|disable|enabled|disabled|copper|fiber|none|n\/a|-+|\d+[mg](?:bps)?(?:\/\w+)?)$/i;
+      let best=null,bs=0;for(const[k,m]of cols){if(m.size<info.ports*0.6)continue;const vals=[...m.values()].filter(v=>v&&!junk.test(v)&&/[a-z]/i.test(v));const sc=(k===B+'1.14.1.3'?1000:0)+vals.length+new Set(vals).size;if(vals.length&&sc>bs){bs=sc;best=[k,m]}}
+      if(best){info.descFrom=best[0].slice(B.length);for(const[pn,v]of best[1])if(v&&!junk.test(v))info.desc.set(pn,v.slice(0,64))}}
+    return info},
+  snmpCli(u,head){const i=this.snmpParse(u,head);if(!i)return'';const q=s=>String(s).replace(/"/g,"'"),w=s=>String(s).replace(/\s+/g,'_').replace(/"/g,'')||'vlan';
+    const rg=a=>{const s=[...a].sort((x,y)=>x-y),o=[];for(let k=0;k<s.length;k++){let j=k;while(j+1<s.length&&s[j+1]===s[j]+1)j++;o.push(j>k?s[k]+'-'+s[j]:String(s[k]));k=j}return o.join(',')};
+    const L=[`# ${i.model||'DGS-1210'} Configuration`,`# Firmware: Build ${i.fw||'?'}`,'# config.bin (valeurs SNMP) converti par Isomesh'];
+    if(i.name)L.push(`config snmp system_name "${q(i.name)}"`);
+    for(const v of i.vlans){L.push(`create vlan ${w(v.name)} tag ${v.vid}`);if(v.untagged.length)L.push(`config vlan vlanid ${v.vid} add untagged ${rg(v.untagged)}`);if(v.tagged.length)L.push(`config vlan vlanid ${v.vid} add tagged ${rg(v.tagged)}`)}
+    if(i.ip)L.push(`config ipif System ipaddress ${i.ip}/${i.mask}`);if(i.gw)L.push(`create iproute default ${i.gw}`);
+    for(let pn=1;pn<=i.ports;pn++)L.push(i.desc.has(pn)?`config ports ${pn} description "${q(i.desc.get(pn))}"`:`config ports ${pn} state enable`);
+    return L.join('\n')+'\n'},
+  /* diagnostic masqué d'un fichier (lettres → A/a, chiffres → 9) : la forme des données, à transmettre sans rien révéler du réseau */
+  mask(s,max=60){let o='';for(const ch of String(s).slice(0,max)){const c=ch.charCodeAt(0);o+=/[A-Z]/.test(ch)?'A':/[a-z]/.test(ch)?'a':/\d/.test(ch)?'9':c>=32&&c<127?ch:'<'+c.toString(16).padStart(2,'0')+'>'}return o+(String(s).length>max?'…':'')},
+  async diag(b){const L=[],hx=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join(' ');L.push(`taille : ${b.length} octets`,`en-tête : ${hx(b.subarray(0,16))}`);
+    const hs=new TextDecoder('latin1').decode(b.subarray(0,64)).replace(/[^\x20-\x7e]/g,' ').trim(),mm=hs.match(/(?:DES|DGS|DXS)-[\w-]+/);if(mm)L.push('modèle : '+mm[0]);
+    let data=b,head=b.subarray(0,64);const lim=Math.min(b.length-2,65536);
+    for(let i=0;i<lim;i++){const gz=b[i]===0x1f&&b[i+1]===0x8b&&b[i+2]===8,zl=b[i]===0x78&&[1,0x5e,0x9c,0xda].includes(b[i+1])&&((b[i]<<8)|b[i+1])%31===0;if(!gz&&!zl)continue;
+      const u=await this.inflateAt(b,i,gz?'gzip':'deflate');L.push(`flux ${gz?'gzip':'zlib'} à l'octet ${i} : ${u?u.length+' octets décompressés':'illisible'}`);if(u){data=u;head=b.subarray(0,i);break}}
+    const info=this.snmpParse(data,head);
+    if(info){const latin=x=>{let o='';for(const c of x||[])o+=String.fromCharCode(c);return o};
+      L.push('',`valeurs SNMP : ${info.n}, branche ${info.base}`,`nom : ${this.mask(info.name)||'—'} · IP : ${this.mask(info.ip)||'—'} / ${this.mask(info.mask)||'—'} · passerelle : ${this.mask(info.gw)||'—'}`,`ports : ${info.ports} · descriptions : ${info.desc.size}${info.descFrom?' (…'+info.descFrom+')':''}`);
+      for(const v of info.vlans)L.push(`VLAN ${v.vid} « ${this.mask(v.name)} » : non marqués ${v.untagged.join(',')||'—'} · marqués ${v.tagged.join(',')||'—'}`);
+      L.push('','OID (sans la branche) · type · valeur masquée :');const seen=new Set();
+      for(const r of this.snmpRecs(data)){if(seen.has(r.oid))continue;seen.add(r.oid);const o=r.oid.startsWith(info.base+'.')?'…'+r.oid.slice(info.base.length):r.oid;
+        L.push(`${o}  t=${r.t}  ${r.t===4?'l='+r.b.length+'  '+(r.b.some(x=>x<32||x>126)?'hex '+hx(r.b.subarray(0,16)):this.mask(latin(r.b))):this.mask(r.v)}`);if(L.length>700){L.push('…');break}}}
+    else{L.push('','texte trouvé (masqué) :');for(const l of this.strs(data).split('\n').slice(0,120))L.push(this.mask(l,100))}
+    return L.join('\n')},
+  diagPick(){const f=document.createElement('input');f.type='file';f.onchange=()=>{const x=f.files[0];if(!x)return;x.arrayBuffer().then(a=>this.diag(new Uint8Array(a))).then(t=>{
+      const c=fmodal(`<h3>${FE('Diagnostic masqué','Masked diagnostic')} · ${esc(x.name)}</h3><p class="tips" style="margin-top:0">${FE('Lettres remplacées par A/a, chiffres par 9 : seule la forme des données apparaît, ni nom, ni adresse, ni mot de passe. Vous pouvez transmettre ce texte pour faire reconnaître le format.','Letters replaced by A/a, digits by 9: only the shape of the data shows, no name, address or password. You can share this text to get the format supported.')}</p>
+        <textarea rows="18" readonly spellcheck="false" class="do-text" id="cfgDiag"></textarea><div class="btns"><button class="btn" data-close>${FE('Fermer','Close')}</button><button class="btn pri" data-diagcp>${FE('Copier','Copy')}</button></div>`,'wide');
+      $('#cfgDiag').value=t;c.querySelector('[data-diagcp]').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast(FE('Diagnostic copié','Diagnostic copied')),()=>{})}})};f.click()},
+  async unbin(b,depth=0,head){const sc0=this.snmpCli(b,head||b.subarray(0,64));if(sc0)return{text:sc0};if(!this.isBin(b))return{text:this.decode(b)};const ok=t=>{const c=this.clean(t);return this.detect(c)||this.expMap(c)?t:''};
     /* 1. gzip / zlib : en-têtes cherchés dans les 64 premiers Kio, 12 essais au plus */
     const cand=[],lim=Math.min(b.length-2,65536);
     for(let i=0;i<lim&&cand.length<12;i++){if(b[i]===0x1f&&b[i+1]===0x8b&&b[i+2]===8)cand.push([i,'gzip']);else if(b[i]===0x78&&[1,0x5e,0x9c,0xda].includes(b[i+1])&&((b[i]<<8)|b[i+1])%31===0)cand.push([i,'deflate'])}
-    for(const[o,fmt]of cand){const u=await this.inflateAt(b,o,fmt);if(!u)continue;const r=depth<2?await this.unbin(u,depth+1):{text:this.isBin(u)?this.strs(u):this.decode(u)};if(r.text&&ok(r.text))return{text:r.text}}
+    for(const[o,fmt]of cand){const u=await this.inflateAt(b,o,fmt);if(!u)continue;const r=depth<2?await this.unbin(u,depth+1,b.subarray(0,o)):{text:this.isBin(u)?this.strs(u):this.decode(u)};if(r.text&&ok(r.text))return{text:r.text}}
     /* 2. configuration en clair entre des octets binaires (en-tête, sommes de contrôle, bourrage) */
     const s=this.strs(b);if(ok(s))return{text:s};if(depth)return{text:''};
     /* 3. illisible : chiffré, ou format inconnu. Entropie sur 64 Kio ; seuls les 8 premiers octets sont montrés, pour pouvoir identifier le format */
@@ -4498,10 +4566,10 @@ const CFGIMP={
     const c=fmodal(`<h3>${FE('Importer des configurations d\'équipements','Import device configurations')}</h3>
       <p class="tips" style="margin-top:0">${FE('Choisissez une ou plusieurs configurations (une par équipement) : le schéma est dessiné d\'un coup, liaisons, réseaux et règles de filtrage compris. L\'analyse se fait dans votre navigateur ; mots de passe, clés et communautés SNMP ne sont jamais repris.','Choose one or more configurations (one per device): the diagram is drawn in one go, links, networks and filtering rules included. Parsing happens in your browser; passwords, keys and SNMP communities are never kept.')}</p>
       <div class="do-cmds"><code>Cisco IOS / IOS-XE · show running-config</code><code>Cisco NX-OS</code><code>Cisco ASA</code><code>FortiGate · backup</code><code>pfSense / OPNsense · config.xml</code><code>Juniper · show configuration (| display set)</code><code>SonicWall · show current-config ou sauvegarde .exp</code><code>D-Link DES / DGS · show config current_config ou config.bin</code></div>
-      <div class="btns" style="justify-content:flex-start;margin:10px 0"><button class="btn pri" data-cfgf>${FE('Choisir des fichiers…','Choose files…')}</button></div>
+      <div class="btns" style="justify-content:flex-start;margin:10px 0"><button class="btn pri" data-cfgf>${FE('Choisir des fichiers…','Choose files…')}</button><button class="btn" data-cfgdiag title="${FE('Pour un fichier non reconnu : affiche sa structure avec lettres et chiffres masqués, à transmettre sans rien révéler','For an unrecognised file: shows its structure with letters and digits masked, safe to share')}">${FE('Diagnostic masqué d\'un fichier…','Masked diagnostic of a file…')}</button></div>
       <textarea id="cfgText" rows="9" spellcheck="false" class="do-text" placeholder="${FE('… ou collez une configuration ici','… or paste a configuration here')}"></textarea>
       <div class="btns"><button class="btn" data-close>${FE('Annuler','Cancel')}</button><button class="btn pri" data-cfggo>${FE('Générer le schéma','Generate the diagram')}</button></div>`,'wide');
-    c.onclick=e=>{if(e.target.closest('[data-cfgf]')){const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set,.exp,.bin';
+    c.onclick=e=>{if(e.target.closest('[data-cfgdiag]')){closeModals();return this.diagPick()}if(e.target.closest('[data-cfgf]')){const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set,.exp,.bin';
         f.onchange=()=>{const fs=[...f.files];if(fs.length){closeModals();this.readFiles(fs)}};f.click();return}
       if(e.target.closest('[data-cfggo]')){const t=$('#cfgText').value;if(!t.trim())return toast(FE('Collez une configuration ou choisissez des fichiers','Paste a configuration or choose files'));if(this.run([{name:'',text:t}]))closeModals()}}},
   readFiles(fs){Promise.all(fs.slice(0,200).map(f=>this.readOne(f))).then(l=>this.run(l))}};
