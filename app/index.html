@@ -553,6 +553,7 @@ body.guest #netbar,body.guest #bHome,body.guest [data-cmd=new],body.guest [data-
  <button class="ib" data-cmd="comments" id="bComments" title="Afficher / masquer les commentaires"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><span id="cCount"></span></button>
     <button class="ib" data-cmd="minimap" id="bMini" title="Mini-carte"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="11" y="11" width="7" height="6" rx="1"/></svg></button>
     <button class="ib" data-cmd="anim" id="bAnim" title="Animer les échanges de données"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><path d="M15 8l4 4-4 4"/></svg></button>
+    <button class="ib" data-cmd="bundle" id="bBundle" title="Regrouper les câbles qui vont vers une même zone (schémas de 20 câbles et plus)"><svg viewBox="0 0 24 24"><path d="M3 12h9M12 12l8-6M12 12h8M12 12l8 6"/><circle cx="12" cy="12" r="1.6"/></svg></button>
     <button class="ib" data-cmd="legend" id="bLegend" title="Légende des liaisons"><svg viewBox="0 0 24 24"><path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10"/></svg></button>
     <button class="ib" data-cmd="zoomout" title="Dézoomer (-)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
     <b id="zl" title="Réinitialiser (0)">100%</b>
@@ -680,7 +681,7 @@ I18N.add({
 'Affichage et aide':'Display & help','Grille isométrique':'Isometric grid','Thème clair / sombre':'Light / dark theme','Aide et raccourcis':'Help & shortcuts',
 'Rechercher une icône…':'Search icons…','Sélection (V)':'Select (V)','Déplacer la vue (H / Espace)':'Pan (H / Space)','Connecteur (C)':'Connector (C)',
 'Texte (T)':'Text (T)','Commentaire épinglé (M)':'Pinned comment (M)','Analyse réseau : chemin, pannes, SPOF (A)':'Network analysis: paths, failures, SPOF (A)',
-'◀ Retour':'◀ Back','Afficher / masquer les commentaires':'Show / hide comments','Mini-carte':'Minimap','Animer les échanges de données':'Animate data flows',
+'◀ Retour':'◀ Back','Afficher / masquer les commentaires':'Show / hide comments','Mini-carte':'Minimap','Animer les échanges de données':'Animate data flows','Regrouper les câbles qui vont vers une même zone (schémas de 20 câbles et plus)':'Group the links that go to the same zone (diagrams with 20 links or more)',
 'Légende des liaisons':'Link legend','Dézoomer (-)':'Zoom out (-)','Réinitialiser (0)':'Reset (0)','Zoomer (+)':'Zoom in (+)','Ajuster à l\'écran (F)':'Fit to screen (F)',
 'Quitter la présentation (Échap)':'Exit presentation (Esc)',
 /* export */
@@ -1523,7 +1524,7 @@ function computeLanes(cs){const segs=[],out=new Map(),E=1e-6;
     for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],h=Math.abs(a[1]-b[1])<E&&Math.abs(a[0]-b[0])>E,v=Math.abs(a[0]-b[0])<E&&Math.abs(a[1]-b[1])>E;if(!h&&!v)continue;
       /* sens dans lequel le câble repart après le tronçon : sert à ranger les voies pour croiser le moins possible */
       const k=h?1:0,nb=[P[i-2],P[i+1]].filter(Boolean).map(q=>q[k]-a[k]),side=nb.length?nb.reduce((x,y)=>x+y,0)/nb.length:0;
-      const fixed=Array.isArray(c.via)&&c.via.length>0;
+      const fixed=Array.isArray(c.via)&&c.via.length>0&&!c.bundle;
       /* ancrage caché d'un câble coudé (bout de câble sous l'icône de l'équipement) : ne compte pas */
       if(fixed&&(i===1||i===P.length-1)&&Math.hypot(a[0]-b[0],a[1]-b[1])<.45)continue;
       segs.push({c,i,n:P.length,h,f:h?a[1]:a[0],lo:Math.min(a[h?0:1],b[h?0:1]),hi:Math.max(a[h?0:1],b[h?0:1]),side,fixed,off:0})}}
@@ -1645,16 +1646,52 @@ function labelSVG(n,ex=0){const B=labelBox(n,ex);if(!B)return'';const{l1,l2,X,to
   o+=l1&&l2?txt(l1,cx,r2(by-h+12),12,'#0f172a',600)+txt(l2,cx,r2(by-h+26),10.5,'#64748b',400):txt(l1||l2,cx,r2(by-11),l1?12:10.5,l1?'#0f172a':'#64748b',l1?600:400);
   return`<g data-id="${n.id}" data-kind="node">${o}</g>`}
 const depth=(a,b)=>(a.x+a.y)-(b.x+b.y)||a.x-b.x;
+/* câbles regroupés par zone : quand au moins BUNDLE_MIN câbles partent d'un même équipement (un switch) vers les équipements d'une zone
+   où il n'est pas, ils sont dessinés comme UN câble qui s'arrête au bord de la zone, avec une pastille « N liaisons ».
+   Affichage seulement : les câbles restent dans le schéma (analyse, inventaire, exports de données). Ils réapparaissent un par un
+   dès qu'on sélectionne le switch, un des équipements ou la zone ; un câble coudé à la main n'est jamais regroupé.
+   Bouton « Regrouper les câbles » de la barre du bas pour tout voir. Seuils : */
+const BUNDLE_MIN=3,BUNDLE_PAGE=20;/* … seulement sur une page chargée (au moins BUNDLE_PAGE câbles) : un petit schéma dessiné à la main garde tous ses câbles */
+function bundleConns(cs,its){if(S.bundle===false||cs.length<BUNDLE_PAGE)return{cs,bundles:[]};
+  const zs=its.filter(i=>i.kind==='zone');if(!zs.length)return{cs,bundles:[]};
+  const nd=new Map(its.filter(i=>i.kind==='node').map(n=>[n.id,n])),zc=new Map(),sel=S.sel||new Set();
+  const zOf=n=>{if(!zc.has(n.id))zc.set(n.id,zs.filter(z=>inZone(n,z)).sort((a,b)=>a.w*a.h-b.w*b.h)[0]||null);return zc.get(n.id)};
+  /* pour chaque câble : les regroupements possibles (switch hors de la zone de l'autre bout) */
+  const cand=new Map(),cnt=new Map();
+  for(const c of cs){if(!c.from.id||!c.to.id||(Array.isArray(c.via)&&c.via.length)||sel.has(c.id)||sel.has(c.from.id)||sel.has(c.to.id))continue;
+    const a=nd.get(c.from.id),b=nd.get(c.to.id);if(!a||!b)continue;const ks=[];
+    for(const[h,l]of[[a,b],[b,a]]){const z=zOf(l);if(z&&!sel.has(z.id)&&!inZone(h,z)){const k=h.id+'|'+z.id;ks.push({k,h,z});cnt.set(k,(cnt.get(k)||0)+1)}}
+    if(ks.length)cand.set(c.id,ks)}
+  const grp=new Map();
+  for(const c of cs){const ks=cand.get(c.id);if(!ks)continue;const best=ks.sort((x,y)=>cnt.get(y.k)-cnt.get(x.k))[0];if(cnt.get(best.k)<BUNDLE_MIN)continue;
+    if(!grp.has(best.k))grp.set(best.k,{h:best.h,z:best.z,m:[]});grp.get(best.k).m.push(c)}
+  const hidden=new Set(),bundles=[];
+  for(const[k,g]of grp){if(g.m.length<BUNDLE_MIN)continue;g.m.forEach(c=>hidden.add(c.id));
+    const{h,z}=g,x0=z.x-.5,x1=z.x+z.w-.5,y0=z.y-.5,y1=z.y+z.h-.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),
+      dx=h.x<x0?x0-h.x:h.x>x1?h.x-x1:0,dy=h.y<y0?y0-h.y:h.y>y1?h.y-y1:0;
+    /* le câble entre dans la zone par le côté qui fait face au switch */
+    const to=dy>=dx?{x:cl(h.x,z.x,z.x+z.w-1),y:h.y<y0?y0:y1}:{x:h.x<x0?x0:x1,y:cl(h.y,z.y,z.y+z.h-1)},
+      /* par le côté, sans être en face : il file sur la ligne du switch, descend (ou monte) le long de la zone et y entre,
+         au lieu de longer une rangée d'équipements d'autres zones */
+      xe=h.x<x0?x0-.5:x1+.5,via=dy<dx&&Math.abs(to.y-h.y)>1e-6?[[xe,h.y],[xe,to.y]]:null;
+    const md=g.m.every(c=>c.media===g.m[0].media)?g.m[0].media:'',col=g.m.every(c=>(c.color||'')===(g.m[0].color||''))?g.m[0].color:'';
+    bundles.push({kind:'conn',id:'bdl-'+k.replace('|','-'),bundle:true,members:g.m.map(c=>c.id),from:{id:h.id},to,route:dy>=dx?'xy':'yx',...(via?{via}:{}),media:md,color:col,
+      width:Math.min(6,(Math.max(...g.m.map(c=>c.width||2)))+1.5),label:FE(g.m.length+' liaisons',g.m.length+' links')})}
+  return{cs:[...cs.filter(c=>!hidden.has(c.id)),...bundles],bundles}}
+function bundleSVG(c,part){return connSVG(c,part).replace('data-kind="conn"','data-kind="bundle" pointer-events="none"')}
 function render(){updFlat();const its=items().filter(i=>i.kind!=='comment'&&visibleIt(i)),nodes=its.filter(i=>i.kind==='node').sort(depth);
   L.zones.innerHTML=its.filter(i=>i.kind==='zone').map(zoneSVG).join('');
   L.texts.innerHTML=its.filter(i=>i.kind==='text').map(textSVG).join('');
-  const vis=new Set(its.map(i=>i.id)),cs=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))),lo=labelOffsets(nodes);LANE=computeLanes(cs);placeConnLabels(cs,nodes,lo);
-  L.conns.innerHTML=cs.map(c=>connSVG(c,'line')).join('');L.pills.innerHTML=cs.map(c=>connSVG(c,'pill')).join('');
+  const vis=new Set(its.map(i=>i.id)),cs0=its.filter(i=>i.kind==='conn'&&(!i.from.id||vis.has(i.from.id))&&(!i.to.id||vis.has(i.to.id))),lo=labelOffsets(nodes),{cs}=bundleConns(cs0,its);LANE=computeLanes(cs);placeConnLabels(cs,nodes,lo);
+  /* vue dézoomée d'un schéma chargé : les pastilles des câbles (ports, débits) sont illisibles et couvrent le plan ; seules restent
+     celles des câbles regroupés et du câble sélectionné. L'export (sans LOD) les garde toutes. */
+  const quiet=LOD&&cs0.length>=BUNDLE_PAGE,cv=(c,p)=>c.bundle?bundleSVG(c,p):p==='pill'&&quiet&&!S.sel.has(c.id)?'':connSVG(c,p);
+  L.conns.innerHTML=cs.map(c=>cv(c,'line')).join('');L.pills.innerHTML=cs.map(c=>cv(c,'pill')).join('');
   L.nodes.innerHTML=nodes.map(n=>nodeSVG(n)).join('');
   L.labels.innerHTML=nodes.map(n=>labelSVG(n,lo.get(n.id)||0)).join('');
   renderSel();renderGhost();syncPanel();renderLegend();renderExtras();applyMarks()}
 function renderLegend(){const el=$('#legend'),used={};for(const c of items())if(c.kind==='conn'&&MEDIA[c.media])used[c.media]=(used[c.media]||0)+1;
-  const ks=Object.keys(MEDIA).filter(k=>used[k]);$('#bLegend').classList.toggle('on',S.legend);$('#bAnim').classList.toggle('on',S.anim);
+  const ks=Object.keys(MEDIA).filter(k=>used[k]);$('#bLegend').classList.toggle('on',S.legend);$('#bAnim').classList.toggle('on',S.anim);$('#bBundle').classList.toggle('on',S.bundle!==false);
   if(!S.legend||!ks.length){el.style.display='none';return}
   el.innerHTML='<h5>Liaisons</h5>'+ks.map(k=>{const m=MEDIA[k],d=m.style==='dashed'?'6 4':m.style==='dotted'?'1.5 4':'';
     return`<div class="lg"><svg viewBox="0 0 46 16">${m.tube?`<line x1="3" y1="8" x2="33" y2="8" stroke="${m.color}" stroke-opacity=".2" stroke-width="10" stroke-linecap="round"/>`:''}${m.glow?`<line x1="3" y1="8" x2="33" y2="8" stroke="${m.color}" stroke-opacity=".25" stroke-width="7" stroke-linecap="round"/>`:''}<line x1="3" y1="8" x2="33" y2="8" stroke="${m.color}" stroke-width="${m.width}" stroke-linecap="round"${d?` stroke-dasharray="${d}"`:''}/><g transform="translate(38,8) scale(.75)"><circle r="9" fill="#fff" stroke="${m.color}" stroke-width="2"/>${mediaGlyph(k,m.color)}</g></svg>${esc(m.name)}<small>${used[k]}</small></div>`}).join('');
@@ -1732,7 +1769,7 @@ function afterDocChange(ops){S.cur=Math.max(0,Math.min(S.cur,S.doc.pages.length-
 function undo(){if(S.preview)return;commit();const h=S.hist.pop();if(!h)return toast('Rien à annuler');S.fut.push(h);applyLocal(h.inv)}
 function redo(){if(S.preview)return;const h=S.fut.pop();if(!h)return;S.hist.push(h);applyLocal(h.fwd)}
 function saveLocal(){if(NET.on)return;try{localStorage.setItem(KEY,JSON.stringify(S.base));autoVersion()}catch(e){if(!S.lsWarned){S.lsWarned=true;toast('⚠️ Sauvegarde auto indisponible ici — pensez à enregistrer le fichier (⌘S)')}}savePrefs()}
-function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({theme:S.theme,grid:S.grid,anim:S.anim,legend:S.legend,minimap:S.minimap,comments:S.showComments,libHidden:S.libHidden,cur:S.cur,views:S.views}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify({theme:S.theme,grid:S.grid,anim:S.anim,bundle:S.bundle!==false,legend:S.legend,minimap:S.minimap,comments:S.showComments,libHidden:S.libHidden,cur:S.cur,views:S.views}))}catch(e){}}
 /* Sécurité : couleurs et images d'un document sont limitées à des formats sûrs (anti-injection HTML/SVG) */
 const SAFE_COLOR=/^(#[0-9a-f]{3,8}|[a-z]{3,24}|(rgb|hsl)a?\([\d.,%\s]+\)|none|transparent|currentColor)$/i,SAFE_SRC=/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[a-z0-9+/=\s]+$/i;
 const SAFE_ID=/^[\w.:-]{1,80}$/,NUM_KEYS=new Set(['x','y','w','h','scale','size','width','labelH','opacity','i']);
@@ -2432,7 +2469,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tool]');if
     diagrams:()=>NET.openPicker(),account:()=>NET.openAccount(),team:()=>NET.openTeam(),share:()=>NET.share(),access:()=>NET.openAccess(NET.diag),shares:()=>NET.diag&&openShares(NET.diag),export:openExport,undo,redo,grid:toggleGrid,libtoggle:toggleLib,viewiso:()=>setFlat(false),view2d:()=>setFlat(true),
     lang:()=>I18N.set(I18N.lang==='fr'?'en':'fr'),
     theme:()=>{S.theme=S.theme==='light'?'dark':'light';document.body.classList.toggle('dark',S.theme==='dark');savePrefs();render();applyView()},
-    anim:()=>{S.anim=!S.anim;savePrefs();render()},legend:()=>{S.legend=!S.legend;savePrefs();renderLegend()},
+    anim:()=>{S.anim=!S.anim;savePrefs();render()},bundle:()=>{S.bundle=S.bundle===false;savePrefs();render();toast(S.bundle?FE('Câbles regroupés par zone : sélectionnez un switch ou une zone pour voir le détail','Links grouped by zone: select a switch or a zone to see each one'):FE('Tous les câbles sont affichés','All links are shown'))},legend:()=>{S.legend=!S.legend;savePrefs();renderLegend()},
     present:togglePresent,help:()=>openModal('mHelp'),zoomin:()=>zoomBy(1.2),zoomout:()=>zoomBy(1/1.2),fit})[b.dataset.cmd]||CMDX[b.dataset.cmd];if(fn)fn()});
 $('#zl').addEventListener('click',()=>zoomBy(1/S.view.k));
 $('#title').addEventListener('input',e=>{S.doc.title=e.target.value;sizeTitle();document.title=(e.target.value||'Schéma')+' — Isomesh'});
@@ -2446,7 +2483,7 @@ document.addEventListener('DOMContentLoaded',async function init(){
   /* Anciens noms de l'app : reprise des données déjà enregistrées dans ce navigateur */
   try{for(const k of['doc','prefs','versions','clip']){const n='isomesh:'+k;for(const o of['isoefrei:'+k,'isoerei:'+k])if(localStorage.getItem(n)==null&&localStorage.getItem(o)!=null)localStorage.setItem(n,localStorage.getItem(o))}}catch(e){}
 let pr={};try{pr=JSON.parse(localStorage.getItem(PREF)||'{}')}catch(e){}
-  S.theme=pr.theme||'dark';S.grid=pr.grid!==false;S.anim=pr.anim!==false;S.legend=pr.legend!==false;S.minimap=pr.minimap!==false;S.showComments=pr.comments!==false;S.libHidden=!!pr.libHidden;document.body.classList.toggle('libhid',S.libHidden);S.views=pr.views||{};
+  S.theme=pr.theme||'dark';S.grid=pr.grid!==false;S.anim=pr.anim!==false;S.bundle=pr.bundle!==false;S.legend=pr.legend!==false;S.minimap=pr.minimap!==false;S.showComments=pr.comments!==false;S.libHidden=!!pr.libHidden;document.body.classList.toggle('libhid',S.libHidden);S.views=pr.views||{};
   document.body.classList.toggle('dark',S.theme==='dark');$('#bGrid').classList.toggle('on',S.grid);$('#bMini').classList.toggle('on',S.minimap);
   S.doc=blankDoc();S.base=clone(S.doc);setTool('select');
   if(await GUEST.detect()){isoUnboot();return}

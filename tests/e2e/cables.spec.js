@@ -104,3 +104,49 @@ test('câbles : un coude se déplace au dixième de case et s\'aimante sur l\'al
   await page.mouse.move(x + u.x[0] * 1.3 + u.y[0] * .12, y + u.x[1] * 1.3 + u.y[1] * .12, { steps: 8 }); await page.mouse.up();
   expect(await page.evaluate(() => byId('c').via[0])).toEqual([7.3, 2]);
 });
+
+test('câbles : sur un schéma chargé, les câbles d\'un switch vers une même zone sont regroupés en un seul (affichage seulement)', async ({ localPage: page }) => {
+  // sw1 relié à 6 postes de la zone (regroupés), sw2 à 2 postes (pas assez pour regrouper), 14 postes hors zone : 22 câbles en tout
+  const n = (id, icon, x, y) => ({ kind: 'node', id, icon, x, y, label: id });
+  const c = (id, a, b) => ({ kind: 'conn', id, from: { id: a }, to: { id: b }, route: 'xy', media: 'ethernet', label: 'Gi1/0/' + id });
+  const its = [{ kind: 'zone', id: 'z', label: 'VLAN 151', x: 10, y: 10, w: 10, h: 6 }, n('sw1', 'switch', 2, 2), n('sw2', 'switch', 2, 6)];
+  for (let i = 0; i < 8; i++) { its.push(n('pc' + i, 'desktop', 11 + (i % 4) * 2, 11 + Math.floor(i / 4) * 2)); its.push(c('l' + i, i < 6 ? 'sw1' : 'sw2', 'pc' + i)) }
+  for (let i = 0; i < 14; i++) { its.push(n('h' + i, 'desktop', 30 + i * 2, 4)); its.push(c('m' + i, 'sw2', 'h' + i)) }
+  await page.evaluate(d => loadDoc(d), { v: 1, title: 'Faisceaux', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', flat: true, items: its }] });
+  const vus = () => page.evaluate(() => ({ cables: [...document.querySelectorAll('#gConns [data-kind="conn"]')].map(e => e.dataset.id),
+    faisceaux: [...document.querySelectorAll('#gConns [data-kind="bundle"]')].length, pastilles: [...document.querySelectorAll('#gPills [data-kind="bundle"]')].map(e => e.textContent) }));
+  let v = await vus();
+  expect(v.faisceaux).toBe(1);
+  expect(v.pastilles).toEqual(['6 liaisons']);
+  for (let i = 0; i < 6; i++) expect(v.cables).not.toContain('l' + i);
+  expect(v.cables).toEqual(expect.arrayContaining(['l6', 'l7', 'm0']));
+  // le câble regroupé part du switch et s'arrête au bord de la zone
+  const p = await page.evaluate(() => { const its = page().items, b = bundleConns(its.filter(i => i.kind === 'conn'), its).bundles[0]; return connGeom(b).pts });
+  expect(p[0]).toEqual([2, 2]);
+  expect(p[p.length - 1][1]).toBe(9.5);
+  // les câbles restent dans le schéma
+  expect(await page.evaluate(() => page().items.filter(i => i.kind === 'conn').length)).toBe(22);
+  // sélectionner le switch (ou un poste) : ses câbles réapparaissent un par un
+  await page.evaluate(() => { S.sel = new Set(['sw1']); render(); });
+  v = await vus();
+  expect(v.faisceaux).toBe(0);
+  for (let i = 0; i < 6; i++) expect(v.cables).toContain('l' + i);
+  await page.evaluate(() => { S.sel = new Set(['pc2']); render(); });
+  v = await vus();
+  expect(v.cables).toContain('l2');
+  expect(v.faisceaux).toBe(1);
+  expect(v.pastilles).toEqual(['5 liaisons']);
+  // bouton de la barre du bas : tout afficher
+  await page.evaluate(() => { S.sel = new Set(); render(); });
+  await page.locator('#bBundle').click();
+  v = await vus();
+  expect(v.faisceaux).toBe(0);
+  expect(v.cables.length).toBe(22);
+  await page.locator('#bBundle').click();
+  expect((await vus()).faisceaux).toBe(1);
+  // petit schéma (moins de 20 câbles) : rien n'est regroupé
+  await page.evaluate(() => { page().items = page().items.filter(i => !/^m/.test(i.id) && !/^h\d/.test(i.id)); render(); });
+  v = await vus();
+  expect(v.faisceaux).toBe(0);
+  expect(v.cables.length).toBe(8);
+});
