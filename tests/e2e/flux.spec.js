@@ -30,7 +30,8 @@ test('matrice des flux : brouillon depuis le schéma, contrôles ANSSI, enregist
   // brouillon : une ligne par paire de zones reliées, avec le pare-feu trouvé sur le chemin
   await page.evaluate(() => openInventory('flux'));
   await page.click('[data-fla="draft"]');
-  await expect(page.locator('.fl-t tbody tr')).toHaveCount(3); // 2 flux + la règle finale d'interdiction
+  await expect(page.locator('.fl-t tbody tr')).toHaveCount(2); // 2 flux, chacun sous sa zone source
+  await expect(page.locator('.fl-grp h4')).toHaveText(['Depuis Internet', 'Depuis DMZ']); // de la zone la moins sûre à la plus sensible
   await expect(page.locator('.fl-final')).toContainText('Tout flux non listé ci-dessus est interdit');
   let fl = await page.evaluate(() => S.doc.flows.map(f => [f.name, f.via]));
   expect(fl.map(x => x[1]).sort()).toEqual(['fw1', 'fw2']);
@@ -177,8 +178,8 @@ test('matrice des flux épurée : un même réseau dans deux zones ne fait qu\'u
   await expect(page.locator('.fl-m thead th.fl-h')).toHaveCount(3); // DMZ, LAN (+ VLAN 1 — default), Internet
   await expect(page.locator('.fl-m thead th[data-flh="lan"]')).toHaveAttribute('title', /VLAN 1 — default/);
   // les flux de l'autre zone et de sa machine tombent dans la ligne commune
-  await expect(page.locator('[data-flc="lan|internet"] .fl-n')).toHaveText('1');
-  await expect(page.locator('[data-flc="lan|dmz"] .fl-n')).toHaveText('1');
+  await expect(page.locator('[data-flc="lan|internet"] .fl-s')).toHaveText('HTTPS');
+  await expect(page.locator('[data-flc="lan|dmz"] .fl-s')).toHaveText('SSH');
   // les interdictions « Tout » ne s'affichent pas dans chaque case : une seule mention au-dessus
   await expect(page.locator('.fl-c .fl-x')).toHaveCount(0);
   await expect(page.locator('.fl-glob')).toContainText('2 interdiction(s) « Tout »');
@@ -195,4 +196,46 @@ test('import SonicWall : les règles d\'une zone sans interface ne deviennent pa
     return { n: x.flows.length, any: x.flows.some(f => f.src.t === 'any' || f.dst.t === 'any'), idle: x.idle };
   });
   expect(r).toEqual({ n: 1, any: false, idle: ['DMZ'] });
+});
+
+test('matrice des flux lisible : zones rangées par niveau de confiance, services dans les cases, liste groupée par source ou destination', async ({ localPage: page }) => {
+  const doc = JSON.parse(JSON.stringify(DOC));
+  doc.pages[0].items.push(
+    { kind: 'zone', id: 'adm', x: 26, y: 0, w: 6, h: 6, label: 'Administration', cidr: '10.0.99.0/24' },
+    { kind: 'zone', id: 'wifi', x: 34, y: 0, w: 6, h: 6, label: 'Wi-Fi invités', cidr: '10.0.90.0/24' });
+  doc.flows = [
+    { id: 'a', name: 'Web', src: { t: 'internet' }, dst: { t: 'zone', id: 'dmz' }, proto: 'TCP', ports: '443', act: 'allow', enc: 'oui', why: 'Site public', on: true },
+    { id: 'b', name: 'Dépôt', src: { t: 'internet' }, dst: { t: 'zone', id: 'dmz' }, proto: 'TCP', ports: '21', act: 'allow', enc: 'non', why: 'Dépôt de fichiers des partenaires', on: true },
+    { id: 'c', name: 'Annuaire', src: { t: 'node', id: 'web' }, dst: { t: 'zone', id: 'lan' }, proto: 'TCP', ports: '389 445 3389 22', act: 'allow', enc: 'oui', why: 'AD', on: true },
+    { id: 'd', name: 'Isolement', src: { t: 'zone', id: 'wifi' }, dst: { t: 'zone', id: 'lan' }, proto: 'IP', ports: '', act: 'deny', on: true },
+    { id: 'e', name: 'Admin', src: { t: 'zone', id: 'adm' }, dst: { t: 'any' }, proto: 'TCP', ports: '22', act: 'allow', enc: 'oui', why: 'Administration', on: true }];
+  await page.evaluate(d => loadDoc(d), doc);
+  await page.evaluate(() => openInventory('flux'));
+  // Internet, puis les zones exposées (DMZ, invités), puis l'interne, puis l'administration
+  await expect(page.locator('.fl-m thead th.fl-h b')).toHaveText(['🌐 Internet', 'DMZ', 'Wi-Fi invités', 'LAN', 'Administration']);
+  await expect(page.locator('.fl-m thead th.fl-h .fl-tier')).toHaveText(['Extérieur', 'Exposé', 'Exposé', 'Interne', 'Sensible']);
+  // les services se lisent dans la case ; FTP en clair est orange
+  await expect(page.locator('[data-flc="internet|dmz"] .fl-s')).toHaveText(['HTTPS', 'FTP']);
+  await expect(page.locator('[data-flc="internet|dmz"] .fl-s.w')).toHaveText('FTP');
+  await expect(page.locator('[data-flc="dmz|lan"] .fl-s')).toHaveText(['LDAP', 'SMB', 'RDP', '+1']);
+  await expect(page.locator('[data-flc="wifi|lan"] .fl-deny')).toHaveText('Interdit');
+  // la règle « Tout » de l'administration : pastilles en pointillé dans sa ligne
+  await expect(page.locator('[data-flc="adm|lan"] .fl-s.g')).toHaveText('SSH');
+  await expect(page.locator('[data-flc="lan|lan"] .fl-intra')).toHaveCount(1);
+
+  // liste : un tableau par zone source, la machine précise sous sa zone, les alertes sous la justification
+  await page.click('[data-flv="list"]');
+  await expect(page.locator('.fl-grp h4')).toHaveText(['Depuis Internet', 'Depuis DMZ', 'Depuis Wi-Fi invités', 'Depuis Administration']);
+  await expect(page.locator('.fl-grp').nth(1)).toContainText('depuis WEB-01');
+  await expect(page.locator('.fl-grp').nth(0).locator('.fl-act.w')).toHaveCount(1);
+  await expect(page.locator('.fl-grp').nth(0)).toContainText('protocole en clair (FTP)');
+  await expect(page.locator('.fl-grp').nth(3)).toContainText('Toutes les zones');
+  await expect(page.locator('.fl-final')).toContainText('Tout flux non listé ci-dessus est interdit');
+  // filtre « À vérifier », puis groupement par destination
+  await page.click('[data-fllf="deny"]');
+  await expect(page.locator('.fl-t tbody tr')).toHaveCount(1);
+  await expect(page.locator('[data-fla="clear"]')).toHaveText('🗑 Supprimer ces 1 flux');
+  await page.click('[data-fllf="all"]');
+  await page.click('[data-flby="dst"]');
+  await expect(page.locator('.fl-grp h4')).toHaveText(['Vers DMZ', 'Vers LAN', 'Vers Toutes les zones']);
 });

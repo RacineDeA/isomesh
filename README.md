@@ -494,7 +494,7 @@ Un plan réseau vieillit dès qu'on le dessine. Isomesh le confronte au réseau 
 
 ## 🧱 Matrice des flux entre zones
 
-**Inventaire › Matrice des flux** (ou la palette de commandes). Elle croise les zones du schéma, plus Internet : chaque case dit combien de flux sont autorisés de la zone source vers la zone destination, sur quels ports.
+**Inventaire › Matrice des flux** (ou la palette de commandes). Elle croise les zones du schéma, plus Internet, rangées de la moins sûre à la plus sensible (Extérieur, Exposé, Interne, Sensible) : chaque case montre les services autorisés de la zone source vers la zone destination (HTTPS, SMB, RDP…). L'onglet **Liste** regroupe les flux par zone source (ou par destination) et se lit comme une phrase : « depuis Utilisateurs, vers Serveurs, en SMB, pour les partages de fichiers », avec le chiffrement, la justification, les alertes et des filtres « À vérifier » et « Interdits ».
 
 Elle s'appuie sur trois références :
 - le **guide de cartographie du système d'information de l'ANSSI** (vue de l'infrastructure logique : zones, sous-réseaux, flux) ;
@@ -503,10 +503,11 @@ Elle s'appuie sur trois références :
 
 | Dans la matrice | Ce que c'est |
 |---|---|
-| 🟩 case verte | flux autorisés (nombre et ports) |
+| 🟩 case verte | services autorisés, en pastilles (orange : flux à vérifier) |
 | 🟥 case rouge | flux interdits explicitement (par exemple « la DMZ ne parle jamais à la base ») |
-| 🟧 case pointillée « ? » | zones reliées sur le schéma, mais aucun flux documenté |
-| ⚠ | un flux de la case est à vérifier |
+| pastilles en pointillé | ouvert par une règle « Tout » (listée au-dessus de la matrice) |
+| 🟧 case hachurée « À documenter » | zones reliées sur le schéma, mais aucun flux documenté |
+| • orange | un flux de la case est à vérifier |
 | · | rien : interdit par la règle finale |
 
 Un clic sur une case ouvre ses flux à droite (justification, responsable, date de revue, alertes) ; un double-clic sur une case vide en crée un. **Brouillon depuis le schéma** écrit une ligne par paire de zones reliées, avec le pare-feu trouvé sur le chemin : il reste à préciser les ports et la justification.

@@ -496,7 +496,7 @@ A network plan starts ageing the moment it is drawn. Isomesh checks it against t
 
 ## 🧱 Flow matrix between zones
 
-**Inventory › Flow matrix** (or the command palette). It crosses the diagram's zones, plus the Internet: each cell says how many flows are allowed from the source zone to the destination zone, on which ports.
+**Inventory › Flow matrix** (or the command palette). It crosses the diagram's zones, plus the Internet, ordered from the least trusted to the most sensitive (Outside, Exposed, Internal, Sensitive): each cell shows the services allowed from the source zone to the destination zone (HTTPS, SMB, RDP…). The **List** tab groups the flows by source zone (or by destination) and reads like a sentence: "from Users, to Servers, over SMB, for file shares", with encryption, justification, alerts and "To check" and "Denied" filters.
 
 It relies on three references:
 - the **ANSSI information system mapping guide** (logical infrastructure view: zones, subnets, flows);
@@ -505,10 +505,11 @@ It relies on three references:
 
 | In the matrix | What it is |
 |---|---|
-| 🟩 green cell | allowed flows (count and ports) |
+| 🟩 green cell | allowed services, as tags (orange: flow to check) |
 | 🟥 red cell | explicitly denied flows (for example "the DMZ never talks to the database") |
-| 🟧 dashed "?" cell | zones linked on the diagram, but no documented flow |
-| ⚠ | a flow in the cell needs checking |
+| dashed tags | opened by an "Any" rule (listed above the matrix) |
+| 🟧 hatched "To document" cell | zones linked on the diagram, but no documented flow |
+| orange • | a flow in the cell needs checking |
 | · | nothing: denied by the final rule |
 
 Clicking a cell opens its flows on the right (justification, owner, review date, alerts); double-clicking an empty cell creates one. **Draft from the diagram** writes one line per pair of linked zones, with the firewall found on the path: only the ports and the justification remain to be filled in.
