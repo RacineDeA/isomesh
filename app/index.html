@@ -4016,7 +4016,7 @@ async function importVisio(buf,name){let vps;
   placeGenerated(pages,t);toast(FE(`Import Visio : ${pages.length} page(s), ${cnt('node')} équipement(s), ${cnt('conn')} liaison(s), ${cnt('zone')} zone(s)`,`Visio import: ${pages.length} page(s), ${cnt('node')} device(s), ${cnt('conn')} link(s), ${cnt('zone')} zone(s)`))}
 /* ---------- import de configurations d'équipements (Cisco IOS / IOS-XE / NX-OS / ASA, Fortinet FortiOS, pfSense / OPNsense, Juniper Junos, SonicWall SonicOS, D-Link) ----------
    Tout se passe dans le navigateur : la configuration n'est envoyée nulle part. Seuls des champs connus sont lus (nom, modèle, interfaces, VLAN,
-   adresses, route par défaut, objets et règles de filtrage) : mots de passe, clés, secrets partagés, communautés SNMP et certificats ne sont
+   adresses, routes statiques, NAT, objets et règles de filtrage) : mots de passe, clés, secrets partagés, communautés SNMP et certificats ne sont
    jamais repris dans le schéma, même dans les descriptions. */
 const CFGIMP={
   MAXB:8e6,MAXHOSTS:300,MAXFLOWS:500,
@@ -4034,13 +4034,26 @@ const CFGIMP={
     return null},
   /* ---- outils communs ---- */
   dev(fmt){return{fmt,vendor:{ios:'Cisco',nxos:'Cisco',asa:'Cisco',fortios:'Fortinet',pfsense:'Netgate',opnsense:'Deciso',junos:'Juniper',sonicos:'SonicWall',dlink:'D-Link'}[fmt]||'',
-    os:this.FMT[fmt]||'',model:'',host:'',kind:'',l3:false,ifs:[],vlans:{},gw:[],hosts:[],rules:[],zones:{},addr:{},grp:{},svc:{},sgrp:{}}},
+    os:this.FMT[fmt]||'',model:'',host:'',kind:'',l3:false,ifs:[],vlans:{},gw:[],hosts:[],rules:[],zones:{},addr:{},grp:{},svc:{},sgrp:{},routes:[],nat:[]}},
   ifc(d,name){let i=d.ifs.find(x=>x.name===name);if(!i){i={name,desc:'',addrs:[],vlan:'',access:'',trunk:[],down:false,zone:'',wan:false,dhcp:false};d.ifs.push(i)}return i},
   len(m){if(/^\d+$/.test(m))return Math.min(32,+m);const n=ip2n(m);if(n==null)return null;let b=0;for(let k=31;k>=0;k--){if(n&(1<<k))b++;else break}return b},
   /* masque inverse des ACL Cisco (0.0.0.255) */
   wlen(m){const n=ip2n(m);if(n==null)return null;return this.len(n2ip((~n)>>>0))},
   net(ip,len){const n=ip2n(ip);if(n==null||len==null)return'';const mask=len?(0xFFFFFFFF<<(32-len))>>>0:0;return n2ip((n&mask)>>>0)+'/'+len},
   words(s){const out=[];const re=/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g;let m;while((m=re.exec(s)))out.push(m[1]!==undefined?m[1].replace(/\\(.)/g,'$1'):m[2]!==undefined?m[2]:m[3]);return out},
+  /* route statique (hors route par défaut) : réseau atteint, passerelle et/ou interface de sortie */
+  route(d,cidr,gw,ifn,desc){const c=parseCidr(cidr||'');if(!c||!c.bits)return;cidr=this.net(cidr.split('/')[0],c.bits);gw=ip2n(gw||'')!=null&&gw!=='0.0.0.0'?gw:'';ifn=String(ifn||'');
+    if(!gw&&!ifn)return;if(d.routes.length>=500||d.routes.some(r=>r.cidr===cidr&&r.gw===gw&&r.ifn===ifn))return;d.routes.push({cidr,gw,ifn,desc:String(desc||'').slice(0,80)})},
+  /* règle NAT : dnat = redirection de port, static = 1:1, snat = traduction des adresses sources (masquerade, overload) */
+  natAdd(d,o){if(d.nat.length>=300)return null;const x={type:o.type||'dnat',name:String(o.name||'').slice(0,80),ext:String(o.ext||'').slice(0,80),int:String(o.int||'').slice(0,120),proto:String(o.proto||'').toUpperCase(),
+      eport:String(o.eport||'').replace(':','-'),iport:String(o.iport||o.eport||'').replace(':','-'),ifn:String(o.ifn||'').slice(0,40),on:o.on!==false};
+    if(x.proto==='ANY'||x.proto==='IP')x.proto='';const k=JSON.stringify(x);const y=d.nat.find(z=>JSON.stringify(z)===k);if(y)return y;d.nat.push(x);return x},
+  natTxt(x){const ep=(a,p)=>(a||'?')+(p&&p!=='*'?':'+p:''),on=x.ifn?FE(' (sur ',' (on ')+x.ifn+')':'';
+    if(x.type==='snat')return FE('sources ','sources ')+(x.int||FE('toutes','any'))+' → '+(x.ext||FE('adresse de l\'interface','interface address'))+(x.ifn?FE(' (sortie ',' (out ')+x.ifn+')':'');
+    return(x.proto?x.proto+' ':'')+ep(x.ext,x.eport)+' → '+ep(x.int,x.iport)+(x.type==='static'?' (1:1)':'')+on},
+  /* adresse d'un nom d'objet (ou adresse littérale) : « 10.0.0.5 », « 10.0.0.0/24 » ou « » */
+  firstAddr(d,n){n=String(n||'').trim();if(!n||/^(any|all|original|tout)$/i.test(n))return'';if(ip2n(n)!=null)return n;if(parseCidr(n)){const c=this.net(n.split('/')[0],+n.split('/')[1]);return/\/32$/.test(c)?c.slice(0,-3):c}
+    const e=this.expandAddr(d,n).find(x=>x.cidr||x.range);if(!e)return'';if(e.range)return e.range[0]+(e.range[1]&&e.range[1]!==e.range[0]?'-'+e.range[1]:'');return/\/32$/.test(e.cidr)?e.cidr.slice(0,-3):e.cidr},
   vlist(s){const out=[];for(const p of String(s||'').split(/[,\s]+/)){const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)continue;const a=+m[1],b=m[2]?Math.min(+m[2],a+4094):a;for(let v=a;v<=b&&v<=4094;v++)out.push(String(v))}return out},
   /* ports et services connus, par nom */
   PORTN:{echo:'7',ftp:'21','ftp-data':'20',ssh:'22',telnet:'23',smtp:'25',tacacs:'49',domain:'53',dns:'53',bootps:'67',bootpc:'68',dhcp:'67-68',tftp:'69',http:'80',www:'80',kerberos:'88',pop3:'110',
@@ -4063,7 +4076,7 @@ const CFGIMP={
   expand(s){/* interface range Gi1/0/1 - 4, Gi1/0/5-8 → noms d'interfaces */const out=[];
     for(const part of s.split(',')){const m=part.trim().match(/^(.*?)(\d+)\s*-\s*(?:\D[\w-]*?)?(?:\d+\/)*(\d+)$/);if(!m){if(part.trim())out.push(part.trim());continue}
       const a=+m[2],b=+m[3];if(b<a||b-a>96){out.push(part.trim());continue}for(let v=a;v<=b;v++)out.push(m[1].replace(/\s+$/,'')+v)}return out},
-  cisco(t,fmt){const d=this.dev(fmt),B=this.blocks(t),acl={},applied=[],dhcpHosts=[];
+  cisco(t,fmt){const d=this.dev(fmt),B=this.blocks(t),acl={},applied=[],dhcpHosts=[],natAcl=[],asaNat=[];
     if(fmt==='asa'){d.kind='firewall';d.l3=true}
     const ver=(t.match(/^(?:ASA|PIX) Version (\S+)/m)||t.match(/^version (\S+)/m)||[])[1];if(ver)d.os+=' '+ver;
     const pid=(t.match(/^license udi pid (\S+)/m)||t.match(/^!\s*(?:Model|Hardware)[:\s]+(\S+)/mi)||[])[1];if(pid)d.model=pid;
@@ -4095,9 +4108,16 @@ const CFGIMP={
             else if((q=k.match(/^ip access-group (\S+) (in|out)/)))applied.push({acl:q[1],dir:q[2],ifn:i.name})}
           if(i.trunkAll&&!i.trunk.length)i.trunk='all';if(l2)i.l2=true;
           const vm=i.name.match(/^(?:vlan|vl)\s*(\d+)$/i);if(vm)i.vlan=vm[1]}}
-      else if((m=h.match(/^ip route (?:vrf \S+ )?0\.0\.0\.0(?: 0\.0\.0\.0|\/0)\s+(?:(\S+)\s+)?(\d+\.\d+\.\d+\.\d+)?/))){const gw=m[2]||(ip2n(m[1]||'')!=null?m[1]:'');if(gw)d.gw.push(gw)}
+      else if((m=h.match(/^ip route (?:vrf \S+ )?(\d+\.\d+\.\d+\.\d+)(?:\/(\d+)|\s+(\d+\.\d+\.\d+\.\d+))\s+(.+)$/))){const len=m[2]!==undefined?+m[2]:this.len(m[3]),w=m[4].trim().split(/\s+/);let gw='',ifn='',nm='';
+        for(let k=0;k<w.length;k++){const x=w[k];if(x==='name'){nm=w[++k]||''}else if(/^(tag|track|vrf)$/.test(x))k++;else if(ip2n(x)!=null){if(!gw)gw=x}else if(k===0&&!/^\d+$/.test(x)&&!/^(permanent|primary|backup)$/i.test(x))ifn=x}
+        if(/^null/i.test(ifn)||len==null)continue;if(!len){if(gw)d.gw.push(gw)}else this.route(d,m[1]+'/'+len,gw,ifn,nm)}
+      else if((m=h.match(/^ip nat inside source static (?:(tcp|udp) )?(\d+\.\d+\.\d+\.\d+) (?:(\d+) )?(?:(\d+\.\d+\.\d+\.\d+)|interface (\S+))(?: (\d+))?/)))
+        this.natAdd(d,{type:m[1]?'dnat':'static',proto:m[1]||'',int:m[2],iport:m[3]||'',ext:m[4]||'',ifn:m[5]||'',eport:m[6]||''});
+      else if((m=h.match(/^ip nat inside source (?:list|route-map) (\S+) (?:interface (\S+)|pool (\S+))/)))natAcl.push({acl:m[1],x:this.natAdd(d,{type:'snat',int:'ACL '+m[1],ext:m[3]?'pool '+m[3]:'',ifn:m[2]||''})});
+      else if((m=h.match(/^nat \((\S+?),(\S+?)\)(?: after-auto)?(?: \d+)? source (static|dynamic) (\S+) (\S+)(?: destination static (\S+) (\S+))?(?: service (\S+) (\S+))?/)))asaNat.push({rif:m[1],mif:m[2],kind:m[3],real:m[4],mapped:m[5],dm:m[6],dr:m[7],sv:m[8]?[m[8],m[9]]:null,twice:true});
       else if((m=h.match(/^ip default-gateway (\S+)/)))d.gw.push(m[1]);
-      else if((m=h.match(/^route (\S+) 0\.0\.0\.0 0\.0\.0\.0 (\S+)/))){const g=ipOf(m[2]);if(g)d.gw.push(g)}
+      else if((m=h.match(/^route (\S+) (\S+) (\S+) (\S+)/))){const g=ipOf(m[4]),net=m[2]==='0'?'0.0.0.0':ipOf(m[2]),len=this.len(m[3]==='0'?'0.0.0.0':m[3]);if(!g||!net||len==null)continue;
+        if(!len)d.gw.push(g);else{const i=d.ifs.find(x=>x.zone===m[1]);this.route(d,net+'/'+len,g,i?i.name:m[1],'')}}
       else if((m=h.match(/^ip host (\S+) (\d+\.\d+\.\d+\.\d+)/)))d.hosts.push({name:m[1],ip:m[2]});
       else if((m=h.match(/^ip dhcp pool (\S+)/))){const q=b.k.map(k=>k.match(/^host (\d+\.\d+\.\d+\.\d+)/)).find(Boolean);if(q)dhcpHosts.push({name:m[1],ip:q[1]})}
       else if((m=h.match(/^ip access-list (?:extended |standard )?(\S+)$/))){(acl[m[1]]=acl[m[1]]||[]).push(...b.k.map(k=>({s:k,std:/standard/.test(h)})))}
@@ -4105,6 +4125,7 @@ const CFGIMP={
       else if((m=h.match(/^access-group (\S+) (in|out) interface (\S+)/))){const i=d.ifs.find(x=>x.zone===m[3]);applied.push({acl:m[1],dir:m[2],ifn:i?i.name:''})}
       else if((m=h.match(/^access-group (\S+) global/)))applied.push({acl:m[1],dir:'in',ifn:''});
       else if((m=h.match(/^object network (\S+)/))){const k=b.k.join(' ');let q;
+        for(const l of b.k){const z=l.match(/^nat \((\S+?),(\S+?)\) (static|dynamic) (\S+)(?: (?:net-to-net|dns|no-proxy-arp|route-lookup))*(?: service (tcp|udp) (\S+) (\S+))?/);if(z)asaNat.push({rif:z[1],mif:z[2],kind:z[3],real:m[1],mapped:z[4],proto:z[5],rp:z[6],mp:z[7]})}
         if((q=k.match(/\bhost (\S+)/))&&ipOf(q[1]))d.addr[m[1]]=[{cidr:ipOf(q[1])+'/32'}];else if((q=k.match(/\bsubnet (\S+) (\S+)/)))d.addr[m[1]]=[{cidr:this.net(q[1],this.len(q[2]))}];
         else if(/\bfqdn /.test(k))d.addr[m[1]]=[{fqdn:true}];else if((q=k.match(/\brange (\S+) (\S+)/)))d.addr[m[1]]=[{cidr:q[1]+'/32'}]}
       else if((m=h.match(/^object-group network (\S+)/))){const l=[];for(const k of b.k){let q;
@@ -4118,6 +4139,14 @@ const CFGIMP={
             l.push({p:p==='IP'?'IP':p,ports:q[2]?[q[2]==='range'?this.port(q[3])+'-'+this.port(q[4]):this.port(q[3])]:p==='TCP'||p==='UDP'||p==='TCP/UDP'?['*']:[]})}
           else if((q=k.match(/^(?:service-object object|group-object) (\S+)/)))l.push({ref:q[1]})}d.svc[m[1]]=l}}
     for(const h of dhcpHosts)if(!d.hosts.some(x=>x.ip===h.ip))d.hosts.push(h);
+    /* NAT : sources des ACL d'overload, objets et « interface » des ASA */
+    for(const a of natAcl){const L=acl[a.acl];if(!L||!a.x)continue;const src=[...new Set(L.map(e=>this.ace(e.s,e.std,d,fmt)).filter(r=>r&&r.act==='allow').flatMap(r=>r.src.map(x=>x.any?FE('toutes','any'):x.cidr||'')).filter(Boolean))];if(src.length)a.x.int=src.slice(0,6).join(', ')}
+    const ifIpZ=z=>{const i=d.ifs.find(x=>x.zone===z);return i&&i.addrs[0]?i.addrs[0].ip:''};
+    for(const n of asaNat){const real=this.firstAddr(d,n.real)||n.real,mapped=n.mapped==='interface'?ifIpZ(n.mif):this.firstAddr(d,n.mapped)||n.mapped;
+      if(n.kind==='dynamic')this.natAdd(d,{type:'snat',int:real,ext:n.mapped==='interface'?'':mapped,ifn:n.mif});
+      else if(!n.twice||(n.mapped!==n.real&&!/^any$/i.test(n.real))){const sv=n.sv?[this.expandSvc(d,n.sv[0])[0]||{},this.expandSvc(d,n.sv[1])[0]||{}]:null;
+        this.natAdd(d,{type:n.proto||sv?'dnat':'static',int:real,ext:mapped,ifn:n.mif,proto:n.proto||(sv&&sv[0].p)||'',iport:n.rp?this.port(n.rp):sv?(sv[0].ports||[])[0]:'',eport:n.mp?this.port(n.mp):sv?(sv[1].ports||[])[0]:''})}
+      if(n.dm&&n.dr&&n.dm!==n.dr)this.natAdd(d,{type:'dnat',ext:this.firstAddr(d,n.dm)||n.dm,int:this.firstAddr(d,n.dr)||n.dr,ifn:n.rif})}
     /* type d'équipement */
     if(!d.kind){const phys=d.ifs.filter(i=>this.isPhys(i.name)).length,l2=d.ifs.some(i=>i.l2)||Object.keys(d.vlans).length>1;
       d.kind=fmt==='nxos'||(l2&&(phys>=8||d.ifs.some(i=>/^vlan/i.test(i.name))))||/^(WS-C|C9[2-5]|C3[68]|C29|N[3579]K|DGS|DXS|DES)/i.test(d.model)?'switch':'router';
@@ -4170,7 +4199,7 @@ const CFGIMP={
       if(s.alias)i.desc=s.alias[0];if(s.description&&!i.desc)i.desc=s.description[0];if(s.vlanid)i.vlan=s.vlanid[0];if(s.interface)i.parent=s.interface[0];
       if(s.role&&s.role[0]==='wan')i.wan=true;if(s.mode&&/dhcp|pppoe/.test(s.mode[0]))i.dhcp=true;if(s.status&&s.status[0]==='down')i.down=true;i.ftype=(s.type||['physical'])[0]}
     for(const e of ent('system zone'))d.zones[e.id]=(e.set.interface||[]);
-    for(const e of ent('router static')){const s=e.set,dst=s.dst?s.dst.join(' '):'0.0.0.0 0.0.0.0';if(/^0\.0\.0\.0[ \/]0(\.0\.0\.0)?$/.test(dst)||!s.dst){if(s.gateway)d.gw.push(s.gateway[0]);if(s.device){const i=d.ifs.find(x=>x.name===s.device[0]);if(i)i.defrt=true}}}
+    for(const e of ent('router static')){const s=e.set,dst=s.dst?s.dst.join(' '):'0.0.0.0 0.0.0.0';if(!s.dstaddr&&!(s.blackhole&&s.blackhole[0]==='enable')&&(/^0\.0\.0\.0[ \/]0(\.0\.0\.0)?$/.test(dst)||!s.dst)){if(s.gateway)d.gw.push(s.gateway[0]);if(s.device){const i=d.ifs.find(x=>x.name===s.device[0]);if(i)i.defrt=true}}}
     for(const e of ent('firewall address')){const s=e.set,ty=(s.type||['ipmask'])[0];
       if(ty==='ipmask'&&s.subnet){const[ip,m]=s.subnet[0].includes('/')?s.subnet[0].split('/'):[s.subnet[0],s.subnet[1]];const ln=this.len(m);if(ln!=null&&ip2n(ip)!=null)d.addr[e.id]=[{cidr:this.net(ip,ln),name:e.id}]}
       else if(ty==='iprange'&&s['start-ip'])d.addr[e.id]=[{range:[s['start-ip'][0],(s['end-ip']||s['start-ip'])[0]],name:e.id}];
@@ -4182,12 +4211,24 @@ const CFGIMP={
       if(/ICMP/i.test(pr))l.push({p:'ICMP',ports:[]});else if(pr==='IP')l.push({p:'IP',ports:[]});else{if(tp.length)l.push({p:'TCP',ports:tp});if(up.length)l.push({p:'UDP',ports:up});if(!tp.length&&!up.length&&e.id!=='ALL')l.push(...(this.svcName(e.id)?[this.svcName(e.id)]:[]))}
       if(e.id==='ALL')l.splice(0,l.length,{p:'IP',ports:[]});d.svc[e.id]=l}
     for(const e of ent('firewall service group'))d.sgrp[e.id]=e.set.member||[];
+    /* routes statiques (réseau ou objet d'adresse) */
+    for(const e of ent('router static')){const s=e.set;if(s.blackhole&&s.blackhole[0]==='enable'||s.status&&s.status[0]==='disable')continue;const gw=(s.gateway||[''])[0],dev=(s.device||[''])[0],da=s.dstaddr&&d.addr[s.dstaddr[0]],nm=(s.comment||[''])[0]||(da&&da[0]&&da[0].desc)||(s.dstaddr||[''])[0];
+      const cs=s.dstaddr?s.dstaddr.flatMap(n=>this.expandAddr(d,n)).filter(x=>x.cidr).map(x=>x.cidr):s.dst?[(()=>{const v=s.dst.join(' '),[a,b]=v.includes('/')?v.split('/'):v.split(/\s+/),l=this.len(b||'');return l!=null&&ip2n(a)!=null?this.net(a,l):''})()]:[];
+      for(const c of cs)if(c)this.route(d,c,gw,dev,nm)}
+    /* IP virtuelles (NAT de destination) : l'objet désigne le serveur interne dans les règles */
+    for(const e of ent('firewall vip')){const s=e.set,ext=((s.extip||[''])[0]||'').split('-')[0],mp=((s.mappedip||[''])[0]||'').split('-')[0].split('/')[0],pf=s.portforward&&s.portforward[0]==='enable';if(ip2n(ext)==null||ip2n(mp)==null)continue;
+      const x=this.natAdd(d,{type:pf?'dnat':'static',name:e.id,ext,int:mp,proto:pf?(s.protocol||['tcp'])[0]:'',eport:pf?(s.extport||[''])[0]:'',iport:pf?(s.mappedport||s.extport||[''])[0]:'',ifn:(s.extintf||['any'])[0]==='any'?'':(s.extintf||[''])[0],on:!(s.status&&s.status[0]==='disable')});
+      d.addr[e.id]=[{cidr:mp+'/32',name:e.id,...(x?{nat:x}:{})}]}
+    for(const e of ent('firewall vipgrp'))d.grp[e.id]=e.set.member||[];
+    const pool={};for(const e of ent('firewall ippool')){const a=(e.set.startip||[''])[0],b=(e.set.endip||[''])[0];if(a)pool[e.id]=a+(b&&b!==a?'-'+b:'')}
     for(const c of C.filter(c=>c.path==='reserved-address'))for(const e of c.entries)if(e.set.ip)d.hosts.push({name:(e.set.description||[''])[0],ip:e.set.ip[0],mac:(e.set.mac||[''])[0]});
     const sideOf=l=>(l||[]).flatMap(n=>d.zones[n]?d.zones[n]:[n]).filter(n=>n!=='any');
     for(const e of ent('firewall policy')){const s=e.set;
       d.rules.push({name:(s.name||[''])[0]||FE('Règle ','Rule ')+e.id,why:(s.comments||[''])[0],from:sideOf(s.srcintf),to:sideOf(s.dstintf),
         src:(s.srcaddr||['all']).flatMap(n=>this.expandAddr(d,n)),dst:(s.dstaddr||['all']).flatMap(n=>this.expandAddr(d,n)),
-        svc:(s.service||['ALL']).flatMap(n=>this.expandSvc(d,n)),act:(s.action||['deny'])[0]==='accept'?'allow':'deny',on:!(s.status&&s.status[0]==='disable')})}
+        svc:(s.service||['ALL']).flatMap(n=>this.expandSvc(d,n)),act:(s.action||['deny'])[0]==='accept'?'allow':'deny',on:!(s.status&&s.status[0]==='disable')});
+      if(s.nat&&s.nat[0]==='enable'&&(s.action||[''])[0]==='accept'){const pn=s.ippool&&s.ippool[0]==='enable'?(s.poolname||[]).map(n=>pool[n]||n).join(', '):'';
+        for(const o of(s.dstintf||['any']))this.natAdd(d,{type:'snat',int:(s.srcaddr||['all']).join(', '),ext:pn,ifn:o==='any'?'':o,on:!(s.status&&s.status[0]==='disable')})}}
     return d},
   /* ---- pfSense / OPNsense : config.xml ---- */
   pfsense(t,fmt){let doc=null;try{doc=new DOMParser().parseFromString(t,'application/xml')}catch(e){}if(!doc||doc.querySelector('parsererror'))return null;
@@ -4205,6 +4246,19 @@ const CFGIMP={
     for(const a of root.querySelectorAll('aliases > alias')){const nm=q(a,'name'),ty=q(a,'type'),ct=(q(a,'address')||q(a,'content')).split(/\s+/).filter(Boolean);
       if(/port/.test(ty))d.svc[nm]=[{p:'TCP/UDP',ports:ct.map(x=>x.replace(':','-'))}];
       else if(/host|network/.test(ty))d.addr[nm]=ct.map(x=>ip2n(x)!=null?{cidr:x+'/32',name:ct.length===1?nm:''}:/\//.test(x)&&parseCidr(x)?{cidr:this.net(x.split('/')[0],+x.split('/')[1])}:{ref:x})}
+    /* routes statiques (passerelle désignée par son nom) et NAT : redirections de ports, 1:1, NAT sortant */
+    const gws={};for(const g of root.querySelectorAll(':scope > gateways > gateway_item')){const nm=q(g,':scope > name');if(nm)gws[nm]={ip:ip2n(q(g,':scope > gateway'))!=null?q(g,':scope > gateway'):'',ifk:q(g,':scope > interface')}}
+    for(const r of root.querySelectorAll(':scope > staticroutes > route')){if(r.querySelector(':scope > disabled'))continue;const net=q(r,':scope > network'),gn=q(r,':scope > gateway'),g=gws[gn]||{},i=g.ifk&&keyIf[g.ifk];
+      const cs=parseCidr(net)?[net]:this.expandAddr(d,net).filter(x=>x.cidr).map(x=>x.cidr);for(const c of cs)this.route(d,c,g.ip||(ip2n(gn)!=null?gn:''),i?i.name:gn,q(r,':scope > descr'))}
+    const ifIp=k=>{const i=keyIf[k];return i&&i.addrs[0]?i.addrs[0].ip:''},ifLbl=k=>keyIf[k]?keyIf[k].desc||k:k,adr=(v,k)=>{v=String(v||'');if(/ip$/.test(v)&&keyIf[v.replace(/ip$/,'')])return ifIp(v.replace(/ip$/,''))||ifLbl(v.replace(/ip$/,''));return this.firstAddr(d,v)||v||ifIp(k)};
+    for(const r of root.querySelectorAll(':scope > nat > rule')){const ifk=(q(r,':scope > interface')||'wan').split(',')[0],dst=r.querySelector(':scope > destination'),tgt=q(r,':scope > target');if(!tgt)continue;
+      const ext=dst?adr(q(dst,':scope > address')||q(dst,':scope > network'),ifk):ifIp(ifk),ep=dst?q(dst,':scope > port'):'',pr=q(r,':scope > protocol');
+      this.natAdd(d,{type:'dnat',name:q(r,':scope > descr'),ext,int:this.firstAddr(d,tgt)||tgt,proto:pr==='tcp/udp'?'TCP/UDP':pr,eport:ep,iport:q(r,':scope > local-port')||ep,ifn:ifLbl(ifk),on:!r.querySelector(':scope > disabled')})}
+    for(const r of root.querySelectorAll(':scope > nat > onetoone')){const ifk=q(r,':scope > interface')||'wan',int=adr(q(r,':scope > source > address')||q(r,':scope > source > network'),'');
+      if(q(r,':scope > external')&&int)this.natAdd(d,{type:'static',name:q(r,':scope > descr'),ext:q(r,':scope > external'),int,ifn:ifLbl(ifk),on:!r.querySelector(':scope > disabled')})}
+    {const om=q(root,':scope > nat > outbound > mode')||'automatic';if(om!=='disabled'){if(om!=='advanced')for(const[k,i]of Object.entries(keyIf))if(i.wan&&!i.down)this.natAdd(d,{type:'snat',name:FE('NAT sortant automatique','Automatic outbound NAT'),int:FE('réseaux internes','internal networks'),ifn:ifLbl(k)});
+      for(const r of root.querySelectorAll(':scope > nat > outbound > rule')){if(r.querySelector(':scope > disabled')||r.querySelector(':scope > nonat'))continue;const ifk=q(r,':scope > interface');
+        this.natAdd(d,{type:'snat',name:q(r,':scope > descr'),int:q(r,':scope > source > network')||(r.querySelector(':scope > source > any')?FE('toutes','any'):''),ext:q(r,':scope > target')&&q(r,':scope > target')!=='any'?adr(q(r,':scope > target'),ifk):'',ifn:ifLbl(ifk)})}}}
     const ep=(el,ifKey)=>{if(!el||el.querySelector(':scope > any'))return[{any:true,side:ifKey}];const n=q(el,':scope > network'),a=q(el,':scope > address');
       if(n){const k=n.replace(/ip$/,''),i=keyIf[k]||(n==='(self)'?null:null);if(!i)return[{any:true}];if(/ip$/.test(n))return i.addrs.map(x=>({cidr:x.ip+'/32'}));return i.addrs.map(x=>({cidr:this.net(x.ip,x.len)}))}
       if(a){if(ip2n(a)!=null)return[{cidr:a+'/32'}];if(parseCidr(a))return[{cidr:this.net(a.split('/')[0],+a.split('/')[1])}];return this.expandAddr(d,a)}return[{any:true}]};
@@ -4226,7 +4280,7 @@ const CFGIMP={
       else if(list)list.push(tok);else cur.push(tok)}
     return out.map(l=>l.filter(x=>x!=='inactive:'&&x!=='protect:'))},
   unq(s){return typeof s==='string'?s.replace(/^"|"$/g,''):s},
-  junos(t){const d=this.dev('junos'),S=this.junosSet(t),ifn=(i,u)=>u&&u!=='0'?i+'.'+u:i,vlName={},pol={},app={},appset={};
+  junos(t){const d=this.dev('junos'),S=this.junosSet(t),ifn=(i,u)=>u&&u!=='0'?i+'.'+u:i,vlName={},pol={},app={},appset={},natW=[];
     d.kind=S.some(w=>w[0]==='security'&&(w[1]==='zones'||w[1]==='policies'))?'firewall':S.some(w=>w.includes('ethernet-switching')||w[0]==='vlans')?'switch':'router';d.l3=d.kind!=='switch';
     const zn=(z)=>d.zones[z]=d.zones[z]||[];
     for(const w of S){const[a,b]=w;
@@ -4237,7 +4291,8 @@ const CFGIMP={
         else if(r[0]==='family'&&r[1]==='inet'&&r[2]==='dhcp')i.dhcp=true;
         else if(r[0]==='family'&&r[1]==='ethernet-switching'){i.l2=true;const phys=this.ifc(d,b);phys.l2=true;if(r[2]==='vlan'&&r[3]==='members')(phys.mem=phys.mem||[]).push(r[4]);if(r[2]==='interface-mode'||r[2]==='port-mode')phys.mode=r[3]}}
       else if(a==='vlans'){if(w[2]==='vlan-id'){d.vlans[w[3]]=b;vlName[b]=w[3]}else if(w[2]==='l3-interface')vlName['@'+w[3]]=b}
-      else if(a==='routing-options'&&b==='static'&&w[2]==='route'&&w[3]==='0.0.0.0/0'&&w[4]==='next-hop')d.gw.push(w[5]);
+      else if(a==='routing-options'&&b==='static'&&w[2]==='route'&&w[4]==='next-hop'){if(w[3]==='0.0.0.0/0')d.gw.push(w[5]);else if(ip2n(w[5])!=null)this.route(d,w[3],w[5],'','');else this.route(d,w[3],'',w[5],'')}
+      else if(a==='security'&&b==='nat')natW.push(w.slice(2));
       else if(a==='security'&&b==='zones'&&w[2]==='security-zone'){const z=w[3];zn(z);if(w[4]==='interfaces'&&w[5])zn(z).push(w[5]);
         if(w[4]==='address-book'&&w[5]==='address'){if(/\//.test(w[7]||''))d.addr[w[6]]=[{cidr:this.net(w[7].split('/')[0],+w[7].split('/')[1]),name:w[6]}];else d.addr[w[6]]=[{fqdn:true}]}
         if(w[4]==='address-book'&&w[5]==='address-set'&&w[7]==='address')(d.grp[w[6]]=d.grp[w[6]]||[]).push(w[8])}
@@ -4254,6 +4309,19 @@ const CFGIMP={
     for(const[z,l]of Object.entries(d.zones)){for(const n of l){const i=d.ifs.find(x=>x.name===n||x.name+'.0'===n||x.name===n.replace(/\.0$/,''));if(i){i.zone=z;if(/untrust|internet|wan|outside/i.test(z))i.wan=true}}}
     const appSvc=n=>appset[n]?appset[n].flatMap(appSvc):app[n]?[{p:(app[n].p||'tcp').toUpperCase(),ports:app[n].port?[String(app[n].port).replace(/\s/g,'')]:['*']}]:n==='any'?[{p:'IP',ports:[]}]:[this.svcName(n)||{unres:n}];
     const zif=z=>(d.zones[z]||[]).map(n=>{const i=d.ifs.find(x=>x.name===n||x.name===n.replace(/\.0$/,''));return i?i.name:n});
+    /* NAT : destination (pool), statique, source (interface ou pool) */
+    {const pool={},R={},ad=v=>this.firstAddr(d,v)||String(v||'').replace(/\/32$/,'');
+      for(const w of natW){const[k,x]=w;
+        if(x==='pool'){const p=pool[k+':'+w[2]]=pool[k+':'+w[2]]||{};if(w[3]==='address'){if(w[4]==='port')p.port=w[5];else if(w[4]==='to')p.to=w[5];else{p.ip=String(w[4]||'').replace(/\/32$/,'');if(w[5]==='port')p.port=w[6]}}}
+        else if(x==='rule-set'){const rs=R[k+':'+w[2]]=R[k+':'+w[2]]||{k,from:'',to:'',rules:{}};
+          if(w[3]==='from'&&w[4])rs.from=w[5]||w[4];else if(w[3]==='to'&&w[4])rs.to=w[5]||w[4];
+          else if(w[3]==='rule'&&w[4]){const r=rs.rules[w[4]]=rs.rules[w[4]]||{name:w[4]};
+            if(w[5]==='match'){if(w[6]==='destination-address')r.dst=w[7];else if(w[6]==='destination-address-name')r.dst=w[7];else if(w[6]==='source-address')r.src=w[7];else if(w[6]==='source-address-name')r.src=w[7];else if(w[6]==='destination-port')r.port=w[7]==='to'?'':w[7];else if(w[6]==='protocol')r.proto=w[7]}
+            else if(w[5]==='then'){if(w[6]==='destination-nat'){if(w[7]==='pool')r.pool=w[8];else if(w[7]==='off')r.off=true}else if(w[6]==='static-nat'){r.st=w[7]==='prefix'||w[7]==='prefix-name'?w[8]:w[7]}else if(w[6]==='source-nat'){r.sn=w[7]==='pool'?w[8]:w[7]}}}}}
+      for(const rs of Object.values(R))for(const r of Object.values(rs.rules)){
+        if(rs.k==='destination'&&r.pool&&!r.off){const p=pool['destination:'+r.pool]||{};this.natAdd(d,{type:'dnat',name:r.name,ext:ad(r.dst),eport:r.port||'',int:p.ip||r.pool,iport:p.port||r.port||'',proto:r.proto||(r.port?'tcp':''),ifn:rs.from})}
+        else if(rs.k==='static'&&r.st)this.natAdd(d,{type:'static',name:r.name,ext:ad(r.dst),int:ad(r.st),ifn:rs.from});
+        else if(rs.k==='source'&&r.sn&&r.sn!=='off'){const p=pool['source:'+r.sn];this.natAdd(d,{type:'snat',name:r.name,int:r.src?ad(r.src):FE('zone ','zone ')+rs.from,ext:r.sn==='interface'?'':p&&p.ip?p.ip+(p.to?'-'+String(p.to).replace(/\/32$/,''):''):r.sn,ifn:rs.to})}}}
     for(const p of Object.values(pol))d.rules.push({name:p.name,why:p.why||'',from:zif(p.from),to:zif(p.to),src:(p.src.length?p.src:['any']).flatMap(n=>this.expandAddr(d,n)),dst:(p.dst.length?p.dst:['any']).flatMap(n=>this.expandAddr(d,n)),svc:(p.app.length?p.app:['any']).flatMap(appSvc),act:p.act||'deny',on:p.on});
     return d},
   /* ---- SonicWall SonicOS 6.5 / 7 (sortie « show current-config » de la console) ---- */
@@ -4281,6 +4349,18 @@ const CFGIMP={
           svc:sv?this.expandSvc(d,sv):[{p:'IP',ports:[]}],act:/allow/i.test(act)?'allow':'deny',on:!/^\s*no enable\s*$/m.test(all)})}}
     const zif=z=>d.ifs.filter(i=>i.zone&&i.zone.toLowerCase()===String(z).toLowerCase()).map(i=>i.name);
     for(const r of d.rules){r.from=zif(r.zfrom);r.to=zif(r.zto);if(/^wan$/i.test(r.zfrom))r.fromWan=true;if(/^wan$/i.test(r.zto))r.toWan=true}
+    /* politiques NAT et de routage (« nat-policy … », « route-policy … » ou « policy ipv4 … » sous « routing ») */
+    const ifA=n=>{const i=d.ifs.find(x=>x.name===n);return i&&i.addrs[0]?i.addrs[0].ip:''},obj=v=>{if(!v||/^(any|original)$/i.test(v))return'';const m=String(v).match(/^(X\d+(?::V\d+)?|U\d+)\s+IP$/i);return m&&ifA(m[1])||this.firstAddr(d,v)||v};
+    const sv=v=>{if(!v||/^(any|original)$/i.test(v))return null;return this.expandSvc(d,v)[0]||null};
+    for(const b of B){const all=[b.h,...b.k].join(' ');if(!/^nat-policy\b/.test(b.h))continue;
+      const io=all.match(/\binbound\s+(\S+)/),oo=all.match(/\boutbound\s+(\S+)/),os=ref(all,'(?<!-)source'),ts=ref(all,'translated-source'),od=ref(all,'(?<!-)destination'),td=ref(all,'translated-destination'),osv=sv(ref(all,'(?<!-)service')),tsv=sv(ref(all,'translated-service'));
+      const nm=(b.k.join('\n').match(/^name\s+"([^"]*)"/m)||[])[1]||'',on=!/\bno enable\b/.test(all),inI=io&&io[1]!=='any'?io[1]:'',outI=oo&&oo[1]!=='any'?oo[1]:'';
+      if(td&&!/^original$/i.test(td))this.natAdd(d,{type:osv||tsv?'dnat':'static',name:nm,ext:obj(od),int:obj(td),proto:osv?osv.p:'',eport:osv&&osv.ports?osv.ports[0]:'',iport:(tsv||osv)&&(tsv||osv).ports?(tsv||osv).ports[0]:'',ifn:inI,on});
+      else if(ts&&!/^original$/i.test(ts))this.natAdd(d,{type:'snat',name:nm,int:obj(os)||FE('toutes','any'),ext:obj(ts),ifn:outI,on})}
+    for(const raw of t.split('\n')){const l=raw.trim(),q=l.match(/^(?:route-policy|policy) ipv4 interface (\S+)/);if(!q||!/\bdestination\b/.test(l))continue;
+      const dn=l.match(/\bdestination\s+(?:network\s+)?(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)/),gh=l.match(/\bgateway\s+(?:host\s+)?(\d+\.\d+\.\d+\.\d+)/),dv=ref(l,'destination'),gv=ref(l,'gateway');
+      const cs=dn?[this.net(dn[1],this.len(dn[2]))]:dv&&!/^any$/i.test(dv)?this.expandAddr(d,dv).filter(x=>x.cidr).map(x=>x.cidr):[],gw=gh?gh[1]:gv?this.firstAddr(d,gv):'';
+      const nm=(l.match(/\bcomment\s+"([^"]*)"/)||l.match(/\bname\s+"([^"]*)"/)||[])[1]||'';for(const c of cs)this.route(d,c,ip2n(gw)!=null?gw:'',q[1],nm)}
     return d},
   /* ---- D-Link : ancienne interface de commande (DES-30xx/32xx, DGS-11xx/12xx/31xx/32xx, « config vlan … add tagged ») ---- */
   dlink(t){const d=this.dev('dlink'),byName={},port=p=>{const i=this.ifc(d,'Port '+p);return i};d.kind='switch';
@@ -4296,6 +4376,7 @@ const CFGIMP={
         const vn=m[4]&&m[4]!=='state'?m[4]:'default';i.vlan=byName[vn]||(vn==='default'?'1':'');if(m[1]!=='System')d.l3=true}
       else if((m=l.match(/^config ipif (\S+) dhcp/)))this.ifc(d,m[1]).dhcp=true;
       else if((m=l.match(/^create iproute default (\d+\.\d+\.\d+\.\d+)/))||(m=l.match(/^config iproute default (\d+\.\d+\.\d+\.\d+)/)))d.gw.push(m[1]);
+      else if((m=l.match(/^create iproute (\d+\.\d+\.\d+\.\d+)\/(\S+) (\d+\.\d+\.\d+\.\d+)/))){const ln=this.len(m[2]);if(ln)this.route(d,m[1]+'/'+ln,m[3],'','')}
       else if((m=l.match(/^config ports (\S+) .*?description\s+(?:"([^"]*)"|(\S+))/)))for(const p of plist(m[1]))port(p).desc=m[2]||m[3];
       else if((m=l.match(/^config ports (\S+)/)))for(const p of plist(m[1]))port(p)}
     /* ports dans l'ordre */
@@ -4425,14 +4506,14 @@ const CFGIMP={
   sonicExp(m){const d=this.dev('sonicos');d.kind='firewall';d.l3=true;d.os+=' (.exp)';const g=k=>m[k]===undefined?'':String(m[k]).trim();
     const ip=v=>{v=String(v||'').trim();if(/^\d{4,10}$/.test(v)&&+v<4294967296)v=n2ip(+v>>>0);return ip2n(v)!=null&&v!=='0.0.0.0'?v:''};
     const idx=pre=>{const out=[];const re=new RegExp('^'+pre+'_(\\d+)$');for(const k in m){const q=k.match(re);if(q)out.push(+q[1])}return out.sort((a,b)=>a-b)};
-    d.host=g('firewallName')||g('sysName')||g('applianceName');const mod=g('shortProdName')||g('productName');if(mod)d.model=/sonicwall/i.test(mod)?mod:'SonicWall '+mod;const ver=g('firmwareVersion')||g('buildNum');if(ver)d.os+=' '+ver.replace(/^SonicOS\s*(Enhanced\s*)?/i,'');
+    const ifBy={};d.host=g('firewallName')||g('sysName')||g('applianceName');const mod=g('shortProdName')||g('productName');if(mod)d.model=/sonicwall/i.test(mod)?mod:'SonicWall '+mod;const ver=g('firmwareVersion')||g('buildNum');if(ver)d.os+=' '+ver.replace(/^SonicOS\s*(Enhanced\s*)?/i,'');
     /* zone côté Internet : par son nom (WAN…) ou parce qu'une de ses interfaces a une adresse publique ; le code de type de zone varie selon les versions, on ne s'y fie pas */
     const wanZ=new Set();for(const i of idx('zoneObjId')){const z=g('zoneObjId_'+i);if(/^(wan|untrust(ed)?|internet|outside|external)$/i.test(z))wanZ.add(z.toLowerCase())}wanZ.add('wan');
     const pub=a=>a&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|127\.)/.test(a);
     for(const n of idx('iface_name')){const nm=g('iface_name_'+n);if(!nm)continue;const vl=g('iface_vlan_tag_'+n),i=this.ifc(d,vl&&vl!=='0'&&!/:V\d+$/i.test(nm)?nm+':V'+vl:nm);if(vl&&vl!=='0')i.vlan=vl;
       i.zone=g('interface_Zone_'+n)||g('iface_zone_'+n);i.desc=g('iface_comment_'+n);
       let a='',k='';for(const f of['iface_lan_ip','iface_static_ip','iface_mgmt_ip','iface_ip']){a=ip(g(f+'_'+n));if(a){k=ip(g(f.replace(/_ip$/,'_mask')+'_'+n))||g(f.replace(/_ip$/,'_mask')+'_'+n);break}}
-      if(a&&k&&this.len(k)!=null)i.addrs.push({ip:a,len:this.len(k)});if(pub(a)&&i.zone)wanZ.add(i.zone.toLowerCase());i._gw=ip(g('iface_static_gateway_'+n));i._a=a}
+      if(a&&k&&this.len(k)!=null)i.addrs.push({ip:a,len:this.len(k)});if(pub(a)&&i.zone)wanZ.add(i.zone.toLowerCase());i._gw=ip(g('iface_static_gateway_'+n));i._a=a;ifBy[n]=i.name}
     for(const i of d.ifs){if(i.zone&&wanZ.has(i.zone.toLowerCase()))i.wan=true;if(i.wan&&!i._a)i.dhcp=true;if(i.wan&&i._gw)d.gw.push(i._gw);delete i._gw;delete i._a}
     for(const n of idx('addrObjId')){const nm=g('addrObjId_'+n),t=+g('addrObjType_'+n),a1=ip(g('addrObjIp1_'+n)),a2=g('addrObjIp2_'+n),z=g('addrObjZone_'+n);if(!nm)continue;
       if(t===8){d.grp[nm]=d.grp[nm]||[];continue}let e=null;
@@ -4449,12 +4530,25 @@ const CFGIMP={
         svc:sv&&!/^any$/i.test(sv)?this.expandSvc(d,sv):[{p:'IP',ports:[]}],act:act==='2'?'allow':'deny',on:g('policyEnabled_'+n)!=='0'})}
     const zif=z=>d.ifs.filter(i=>i.zone&&i.zone.toLowerCase()===String(z).toLowerCase()).map(i=>i.name);
     for(const r of d.rules){r.from=zif(r.zfrom);r.to=zif(r.zto);if(wanZ.has(r.zfrom.toLowerCase()))r.fromWan=true;if(wanZ.has(r.zto.toLowerCase()))r.toWan=true}
+    /* politiques NAT (natPolicy…_N) : objets d'origine et traduits ; interfaces données par leur numéro (-1 = toutes) */
+    const ifA=nm=>{const i=d.ifs.find(x=>x.name===nm);return i&&i.addrs[0]?i.addrs[0].ip:''},obj=v=>{v=String(v||'').trim();if(!v||/^(any|original)$/i.test(v))return'';const q=v.match(/^(X\d+(?::V\d+)?|U\d+)\s+IP$/i);return q&&ifA(q[1])||this.firstAddr(d,v)||v};
+    const sv=v=>{v=String(v||'').trim();if(!v||/^(any|original)$/i.test(v))return null;return this.expandSvc(d,v)[0]||null},ifN=v=>v&&v!=='-1'?ifBy[v]||'':'';
+    for(const n of idx('natPolicyOrigDst')){const td=g('natPolicyTransDst_'+n),ts=g('natPolicyTransSrc_'+n),os=g('natPolicyOrigSrc_'+n),od=g('natPolicyOrigDst_'+n),osv=sv(g('natPolicyOrigSvc_'+n)),tsv=sv(g('natPolicyTransSvc_'+n));
+      const nm=g('natPolicyName_'+n)||g('natPolicyComment_'+n),on=g('natPolicyEnabled_'+n)!=='0'||/^auto/i.test(g('natPolicyComment_'+n));
+      if(obj(td))this.natAdd(d,{type:osv||tsv?'dnat':'static',name:nm,ext:obj(od),int:obj(td),proto:osv?osv.p:'',eport:osv&&osv.ports?osv.ports[0]:'',iport:(tsv||osv)&&(tsv||osv).ports?(tsv||osv).ports[0]:'',ifn:ifN(g('natPolicySrcIface_'+n)),on});
+      else if(obj(ts)&&obj(ts)!==obj(os))this.natAdd(d,{type:'snat',name:nm,int:obj(os)||FE('toutes','any'),ext:obj(ts),ifn:ifN(g('natPolicyDstIface_'+n)),on})}
+    /* politiques de routage : noms de clés selon les versions (pbrObj…, routePolicy…) ; destination = objet d'adresse, passerelle = objet ou adresse */
+    {const RT={};for(const k in m){const q=k.match(/^(pbrObj|pbrPolicy|routePolicy|rtPolicy)(\w+?)_(\d+)$/);if(!q)continue;const f=q[2].toLowerCase(),r=RT[q[1]+q[3]]=RT[q[1]+q[3]]||{};
+        if(/^(dst|dest|destination|dstnet)$/.test(f))r.dst=g(k);else if(/^(gw|gateway|nexthop)$/.test(f))r.gw=g(k);else if(/^(iface|interface|ifc|ifnum)$/.test(f))r.ifn=g(k);else if(/^(comment|name|descr)$/.test(f))r.desc=g(k);else if(/^(dstmask|mask)$/.test(f))r.mask=g(k)}
+      for(const r of Object.values(RT)){if(!r.dst||/^any$/i.test(r.dst))continue;const gw=ip(r.gw)||this.firstAddr(d,r.gw),ifn=ifBy[r.ifn]||r.ifn||'';
+        const cs=ip(r.dst)&&r.mask?[this.net(ip(r.dst),this.len(ip(r.mask)||r.mask))]:this.expandAddr(d,r.dst).filter(x=>x.cidr).map(x=>x.cidr);for(const c of cs)this.route(d,c,ip2n(gw)!=null?gw:'',ifn,/^auto/i.test(r.desc||'')?'':r.desc)}}
     return d},
   parse(text,name){const xm=this.expMap(text);let t,f;if(xm){t='';f='sonicos'}else{t=this.clean(text);f=this.detect(t);if(!f)return null}
     const d=xm?this.sonicExp(xm):f==='fortios'?this.fortios(t):f==='pfsense'||f==='opnsense'?this.pfsense(t,f):f==='junos'?this.junos(t):f==='sonicos'?this.sonicos(t):f==='dlink'?this.dlink(t):this.cisco(t,f);
     if(!d)return null;d.file=name||'';if(!d.host)d.host=String(name||'').replace(/\.[^.]+$/,'').replace(/[-_ ](running|startup|config|conf|backup|cfg).*$/i,'')||this.FMT[f];d.host=d.host.slice(0,60);
     for(const i of d.ifs){i.addrs=i.addrs.filter(a=>ip2n(a.ip)!=null&&Number.isInteger(a.len)&&a.len>=0&&a.len<=32);i.phys=this.isPhys(i.name)||/^Port /.test(i.name);i.fibre=i.phys&&this.isFibre(i.name)}
     d.hosts=d.hosts.filter(h=>ip2n(h.ip)!=null);d.gw=d.gw.filter(g=>ip2n(g)!=null);
+    for(const x of d.nat)if(x.type!=='snat'&&!x.ext&&x.ifn){const i=d.ifs.find(j=>j.name===x.ifn||j.zone===x.ifn);if(i&&i.addrs[0])x.ext=i.addrs[0].ip}
     return d},
   /* interfaces côté Internet : marquées WAN, en DHCP/PPPoE, ou vers une passerelle par défaut qui n'est pas un autre équipement importé */
   wanCalc(devs,ownerIp){for(const d of devs){d.wanIf=new Set();const gwExt=d.gw.filter(g=>!ownerIp.has(g));
@@ -4489,12 +4583,25 @@ const CFGIMP={
     const ekey=e=>e.t+':'+(e.id||e.v||''),fkey=(s,t,proto,ports,act)=>[ekey(s),ekey(t),proto,ports,act].join('|');
     const fk=new Set(existing.map(f=>f.src&&f.dst?fkey(f.src,f.dst,f.proto,f.ports||'',f.act==='deny'?'deny':'allow'):'')),rv=new Date(Date.now()+365*864e5).toISOString().slice(0,10);let cut=0,dup=0;
     const uniq=l=>{const m=new Map();for(const e of l)m.set(ekey(e),e);return[...m.values()]};
-    for(const d of devs){const via=ctx.via(d)||'';for(const r of d.rules){const{g,unres}=svcGroups(r.svc);
-      const S1=uniq(r.src.flatMap(s=>epOf(s,r.from,d,r.fromWan?'internet':null,r.zfrom))),D1=uniq(r.dst.flatMap(s=>epOf(s,r.to,d,r.toWan?'internet':null,r.zto)));
+    /* NAT de destination : une règle qui vise l'adresse publique (ou l'IP virtuelle) vise en fait le serveur interne ; le flux le dit dans sa justification */
+    const pHit=(ep,svc)=>{if(!ep||ep==='*')return true;const[a,b]=ep.split('-').map(Number);if(isNaN(a))return true;
+      return svc.some(s=>!s||s.unres||s.p==='IP'||!(s.ports||[]).length||s.ports.some(p=>{if(p==='*')return true;const[x,y]=String(p).split('-').map(Number);return!isNaN(x)&&x<=(b||a)&&(isNaN(y)?x:y)>=a}))};
+    const natTag=x=>'NAT '+this.natTxt(x);
+    for(const d of devs){const via=ctx.via(d)||'',dn=(d.nat||[]).filter(x=>x.type!=='snat'&&x.on&&ip2n(x.int)!=null);
+      const ifIp=n=>{const i=d.ifs.find(x=>x.name.toLowerCase()===String(n).toLowerCase());return i&&i.addrs[0]?i.addrs[0].ip:''};
+      const natDst=(spec,svc)=>{if(spec.nat)return[{...spec,natN:natTag(spec.nat)}];const ui=spec.unknown&&(String(spec.unknown).match(/^(\S+)\s+IP$/i)||[])[1],ip=ui?ifIp(ui):spec.cidr&&/\/32$/.test(spec.cidr)?spec.cidr.slice(0,-3):'';if(!dn.length||!ip)return[spec];
+        const ext=dn.filter(x=>x.ext===ip&&pHit(x.eport,svc));if(ext.length)return ext.map(x=>({cidr:x.int+'/32',natN:natTag(x)}));const int=dn.find(x=>x.int===ip);return[int?{...spec,natN:natTag(int)}:spec]};
+      for(const r of d.rules){const{g,unres}=svcGroups(r.svc),natN=new Map();
+      const S1=uniq(r.src.flatMap(s=>epOf(s,r.from,d,r.fromWan?'internet':null,r.zfrom))),D1=uniq(r.dst.flatMap(s0=>natDst(s0,r.svc)).flatMap(s=>{const l=epOf(s,r.to,d,r.toWan?'internet':null,r.zto);if(s.natN)for(const e of l)natN.set(ekey(e),s.natN);return l}));
       for(const s of S1)for(const t of D1)for(const p of g){if(ekey(s)===ekey(t)&&s.t!=='any')continue;const k=fkey(s,t,p.proto,p.ports,r.act);if(fk.has(k)){dup++;continue}fk.add(k);
         if(flows.length>=this.MAXFLOWS){cut++;continue}
         flows.push({id:uid(),name:String(r.name||'').slice(0,80),src:s,dst:t,proto:p.proto,ports:p.ports,act:r.act,bidir:false,enc:'',via,
-          why:[r.why,unres.length?FE('Services non reconnus : ','Unrecognised services: ')+unres.join(', '):''].filter(Boolean).join(' — ').slice(0,500),owner:'',review:rv,on:r.on!==false})}}}
+          why:[natN.get(ekey(t))||'',r.why,unres.length?FE('Services non reconnus : ','Unrecognised services: ')+unres.join(', '):''].filter(Boolean).join(' — ').slice(0,500),owner:'',review:rv,on:r.on!==false})}}
+      /* équipement sans règle de filtrage (routeur) : chaque redirection NAT ouvre un accès depuis Internet, repris dans la matrice à vérifier */
+      if(!d.rules.length)for(const x of dn){const t=epOf({cidr:x.int+'/32'},[],d,null,null)[0],s={t:'internet'};if(!t)continue;const proto=x.proto||'IP',ports=proto==='IP'||proto==='ICMP'?'':x.iport||'';
+        const k=fkey(s,t,proto,ports,'allow');if(fk.has(k)){dup++;continue}fk.add(k);if(flows.length>=this.MAXFLOWS){cut++;continue}
+        flows.push({id:uid(),name:(x.name||FE('NAT ','NAT ')+(x.ext||'')).slice(0,80),src:s,dst:t,proto,ports,act:'allow',bidir:false,enc:'',via,
+          why:(natTag(x)+FE(' — aucune règle de filtrage lue sur cet équipement : à vérifier',' — no filtering rule read on this device: to check')).slice(0,500),owner:'',review:rv,on:true})}}
     return{flows,cut,dup,idle:[...idle]}},
   /* ---------- construction du schéma ---------- */
   build(devs){const items=[],flows=[],notes=[];const sh=s=>norm(String(s||'').split('.')[0]).trim();
@@ -4509,9 +4616,17 @@ const CFGIMP={
         for(const a of i.addrs){if(a.len>30&&!(a.len===31))continue;if(/^(lo|loopback|tunnel|tun|gre|ipsec|null)/i.test(i.name))continue;
           const n=addNet(this.net(a.ip,a.len));n.mem.push({d,i,ip:a.ip});if(i.vlan&&!n.vlan)n.vlan=i.vlan;const vn=i.vlan&&d.vlans[i.vlan];if(vn)n.names.push(vn);if(i.desc)n.names.push(i.desc);if(i.zone&&!/^(inside|lan\d*|opt\d+)$/i.test(i.zone))n.names.push(i.zone);
           if(d.wanIf.has(i.name))n.wan=true}}}
+    /* réseaux atteints par une route statique et absents des équipements importés : zone « réseau distant » ; une route résumée
+       (10.0.0.0/8 vers le switch de cœur importé) ne crée rien, les réseaux de cet équipement sont déjà dessinés */
+    let rtN=0,rtSkip=0;const local=[...nets.values()];
+    for(const d of devs)for(const r of d.routes){const c=parseCidr(r.cidr);if(!c||local.some(n=>n.c&&n.c.bits<=c.bits&&inCidr(c.net,n.c)))continue;
+      const own=r.gw&&ownerIp.get(r.gw);if(own&&own.d!==d&&[...own.d.ifs.flatMap(i=>i.addrs.map(a=>this.net(a.ip,a.len))),...own.d.routes.map(x=>x.cidr)].some(x=>{const y=parseCidr(x);return y&&y.bits>=c.bits&&inCidr(y.net,c)}))continue;
+      const k='rt:'+r.cidr;let n=nets.get(k);if(!n){if(rtN>=60){rtSkip++;continue}rtN++;n={cidr:r.cidr,c,mem:[],hosts:[],vlan:'',names:[],remote:true,via:[]};nets.set(k,n)}if(r.desc)n.names.push(r.desc);n.via.push({d,r})}
+    if(rtSkip)notes.push(FE(`${rtSkip} réseau(x) distant(s) non dessiné(s) (limite 60)`,`${rtSkip} remote network(s) not drawn (limit 60)`));
     /* machines connues : objets d'adresse /32, réservations DHCP, « ip host » */
     const hostIps=new Set();let hostsN=0,hostsSkipped=0;
-    for(const d of devs){const list=[...d.hosts.map(h=>({...h,src:'dhcp'})),...Object.entries(d.addr).flatMap(([nm,l])=>l.length===1&&l[0].cidr&&/\/32$/.test(l[0].cidr)?[{name:nm,ip:l[0].cidr.split('/')[0],desc:l[0].desc||''}]:[])];
+    for(const d of devs){const list=[...d.hosts.map(h=>({...h,src:'dhcp'})),...Object.entries(d.addr).flatMap(([nm,l])=>l.length===1&&l[0].cidr&&/\/32$/.test(l[0].cidr)?[{name:nm,ip:l[0].cidr.split('/')[0],desc:l[0].desc||''}]:[]),
+        ...d.nat.filter(x=>x.type!=='snat'&&ip2n(x.int)!=null).map(x=>({name:'',ip:x.int,desc:'NAT '+(x.name?x.name+' : ':'')+this.natTxt(x)}))];
       for(const h of list){if(!h.ip||hostIps.has(h.ip)||ownerIp.has(h.ip))continue;const n=ip2n(h.ip);const net=[...nets.values()].filter(x=>!x.wan&&x.c&&inCidr(n,x.c)).sort((a,b)=>b.c.bits-a.c.bits)[0];if(!net)continue;
         if(hostsN>=this.MAXHOSTS){hostsSkipped++;continue}hostIps.add(h.ip);hostsN++;net.hosts.push(h)}}
     /* nœuds des équipements */
@@ -4523,8 +4638,13 @@ const CFGIMP={
       const lines=d.ifs.filter(i=>i.addrs.length||i.desc||i.access||(Array.isArray(i.trunk)&&i.trunk.length)||i.trunk==='all').slice(0,40).map(i=>[i.name,i.addrs.map(a=>a.ip+'/'+a.len).join(' '),i.access?'VLAN '+i.access:'',Array.isArray(i.trunk)&&i.trunk.length?'trunk '+this.vfmt(i.trunk):i.trunk==='all'?'trunk':'',i.zone&&i.zone!==i.desc?FE('zone ','zone ')+i.zone:'',i.desc?'« '+i.desc+' »':'',i.down?FE('désactivée','disabled'):''].filter(Boolean).join(' · '));
       const info={hostname:d.host,ip:ips.slice(0,8).join(', '),os:d.os,role:d.kind==='switch'&&d.l3?FE('Switch de cœur (niveau 3)','Core switch (layer 3)'):KIND_ROLE[d.kind]||'',...(d.model?{model:d.model}:{}),...(vl.length?{vlan:this.vfmt(vl).slice(0,60)}:{})};
       if(d.cu.length||d.sf.length){info.ports=Math.min(96,d.cu.length);info.sfp=Math.min(8,d.sf.length)}
-      d.node=mkNode(d.kind,0,0,{label:d.host,sub:mg?mg.ip:'',info,desc:(lines.length?FE('Interfaces :\n','Interfaces:\n')+lines.join('\n'):'').slice(0,4000),
-        custom:[[FE('Constructeur','Vendor'),d.vendor],[FE('Source','Source'),FE('Configuration ','Configuration ')+this.FMT[d.fmt]+(d.file?' ('+d.file.slice(0,80)+')':'')]].filter(x=>x[1])})}
+      const rtl=d.routes.slice(0,40).map(r=>r.cidr+(r.gw?FE(' via ',' via ')+r.gw:'')+(r.ifn?' ('+r.ifn+')':'')+(r.desc?' « '+r.desc+' »':'')),
+        ntl=d.nat.slice(0,40).map(x=>({dnat:FE('Redirection','Port forward'),static:FE('Statique','Static'),snat:FE('Sortant','Outbound')}[x.type])+' · '+(x.name?x.name+' : ':'')+this.natTxt(x)+(x.on?'':FE(' — désactivée',' — disabled')));
+      const sec=[lines.length?(FE('Interfaces :\n','Interfaces:\n')+lines.join('\n')).slice(0,rtl.length||ntl.length?2400:4000):'',rtl.length?FE('Routes statiques :\n','Static routes:\n')+rtl.join('\n')+(d.routes.length>40?'\n…':''):'',
+        ntl.length?FE('NAT :\n','NAT:\n')+ntl.join('\n')+(d.nat.length>40?'\n…':''):''].filter(Boolean);
+      d.node=mkNode(d.kind,0,0,{label:d.host,sub:mg?mg.ip:'',info,desc:sec.join('\n\n').slice(0,4000),
+        custom:[[FE('Constructeur','Vendor'),d.vendor],[FE('Source','Source'),FE('Configuration ','Configuration ')+this.FMT[d.fmt]+(d.file?' ('+d.file.slice(0,80)+')':'')],
+          [FE('Routes statiques','Static routes'),d.routes.length?String(d.routes.length):''],['NAT',d.nat.length?FE(`${d.nat.filter(x=>x.type!=='snat').length} redirection(s) / 1:1, ${d.nat.filter(x=>x.type==='snat').length} sortant(s)`,`${d.nat.filter(x=>x.type!=='snat').length} port forward(s) / 1:1, ${d.nat.filter(x=>x.type==='snat').length} outbound`):'']].filter(x=>x[1])})}
     /* index de port (façade) d'une interface */
     const pidx=(d,ifn)=>{if(!ifn)return 0;const k=d.cu.findIndex(i=>i.name===ifn);if(k>=0)return k<96?k+1:0;const s=d.sf.findIndex(i=>i.name===ifn);return s>=0&&s<8?Math.min(96,d.cu.length)+s+1:0};
     /* liaisons */
@@ -4549,7 +4669,7 @@ const CFGIMP={
     /* 3. réseaux partagés et VLAN transportés : chaque équipement est relié au « moyeu » du réseau (le switch qui le porte) */
     const carriers=v=>v?devs.filter(d=>d.kind==='switch'&&d.ifs.some(i=>!i.down&&(i.access===v||(Array.isArray(i.trunk)&&i.trunk.includes(v))||i.trunk==='all'))):[];
     const accessIn=(d,v)=>d.ifs.some(i=>!i.down&&i.access===v);
-    for(const n of nets.values()){if(n.p2p||n.wan)continue;const ip=[...new Set(n.mem.map(m=>m.d))],car=carriers(n.vlan).filter(d=>!ip.includes(d)),cand=[...ip,...car];
+    for(const n of nets.values()){if(n.p2p||n.wan||n.remote)continue;const ip=[...new Set(n.mem.map(m=>m.d))],car=carriers(n.vlan).filter(d=>!ip.includes(d)),cand=[...ip,...car];
       const score=d=>(d.kind==='switch'?100:0)+(ip.includes(d)&&d.kind==='switch'?50:0)+d.ifs.filter(i=>i.trunk==='all'||(Array.isArray(i.trunk)&&i.trunk.length)).length*2+(d.l3?5:0)+d.ifs.length/100;
       const hub=cand.slice().sort((a,b)=>score(b)-score(a))[0];n.hub=hub;if(!hub)continue;
       const isConn=conn();
@@ -4564,6 +4684,19 @@ const CFGIMP={
       let n=gwNodes.get(g);if(!n){n=mkNode('router',0,0,{label:FE('Passerelle ','Gateway ')+g,sub:FE('déduite','inferred'),info:{ip:g,role:FE('Passerelle par défaut','Default gateway')},desc:FE('Équipement déduit : passerelle par défaut des équipements importés. Importez sa configuration pour le détailler.','Inferred device: default gateway of the imported devices. Import its configuration to detail it.')});gwNodes.set(g,n)}
       const up=d.ifs.find(i=>!i.down&&(i.trunk==='all'||i.trunkAll||(Array.isArray(i.trunk)&&i.trunk.length))&&/uplink|fw|pare|routeur|router|gw|passerelle/i.test(i.desc||''))||null;
       addLink(d.node,n,{media:'ethernet',guess:true,pa:up?pidx(d,up.name):0,lbl:'',ifa:up?up.name:''})}
+    /* routes statiques : nuage du réseau distant relié à sa passerelle (équipement importé, Internet, ou routeur déduit relié en pointillés) */
+    const priv=g=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(g),ifOfGw=(d,g)=>d.ifs.find(i=>!i.down&&i.addrs.some(a=>{const c=parseCidr(this.net(a.ip,a.len));return c&&inCidr(ip2n(g),c)}));
+    const vpnIf=(d,n)=>{const i=d.ifs.find(x=>x.name===n);return/^(tun|tunnel|st0|vti|ipsec|gre|wg|ovpn|vpn|ssl\.|dialer)/i.test(n||'')||!!(i&&i.ftype==='tunnel')};
+    for(const n of nets.values()){if(!n.remote)continue;const nm=n.names.find(Boolean)||'';
+      n.cloud=mkNode('cloud',0,0,{label:(nm||FE('Réseau distant','Remote network')).slice(0,60),sub:n.cidr,info:{ip:n.cidr,role:FE('Réseau distant (route statique)','Remote network (static route)')},
+        desc:(FE('Atteint par route statique :\n','Reached by static route:\n')+n.via.map(({d,r})=>d.host+' → '+n.cidr+(r.gw?' via '+r.gw:'')+(r.ifn?' ('+r.ifn+')':'')).join('\n')).slice(0,1000)});
+      for(const{d,r}of n.via){const own=r.gw&&ownerIp.get(r.gw);let hub,media='ethernet';
+        if(own){hub=own.d.node;if(vpnIf(d,r.ifn))media='vpn'}
+        else if(!r.gw){hub=d.node;media=vpnIf(d,r.ifn)?'vpn':'wan'}
+        else if(inet&&!priv(r.gw)&&d.gw.includes(r.gw)){hub=inet;media='wan'}
+        else{let g=gwNodes.get(r.gw);if(!g){g=mkNode('router',0,0,{label:FE('Routeur ','Router ')+r.gw,sub:FE('déduit','inferred'),info:{ip:r.gw,role:FE('Passerelle de routes statiques','Static route gateway')},desc:FE('Équipement déduit : passerelle des routes statiques des équipements importés. Importez sa configuration pour le détailler.','Inferred device: gateway of the static routes of the imported devices. Import its configuration to detail it.')});gwNodes.set(r.gw,g)}
+          const i=ifOfGw(d,r.gw);addLink(d.node,g,{media:'ethernet',guess:true,pa:i?pidx(d,i.name):0,lbl:'',ifa:i?i.name:r.ifn});hub=g;if(vpnIf(d,r.ifn))media='vpn'}
+        addLink(hub,n.cloud,{media,guess:media==='ethernet',lbl:r.gw?'via '+r.gw:r.ifn,ifa:r.gw||hub!==d.node?'':r.ifn});if(!n.hub)n.hub={node:hub}}}
     /* zones */
     /* VLAN déclarés sans adresse IP sur les équipements importés (VLAN de niveau 2 : Wi-Fi, invités…) : une zone aussi, rattachée au switch qui les porte */
     {const has=new Set([...nets.values()].map(n=>String(n.vlan||'')).filter(Boolean)),vl=new Map();
@@ -4572,14 +4705,15 @@ const CFGIMP={
         for(const i of d.ifs){if(i.access&&i.access!=='1')add(i.access,'');if(Array.isArray(i.trunk))for(const v of i.trunk)if(String(v)!=='1')add(v,'')}}
       for(const[v,e]of vl){const ds=[...e.ds],hub=ds.find(d=>accessIn(d,v))||ds[0];nets.set('vlan:'+v,{cidr:'',c:null,mem:[],hosts:[],vlan:v,names:e.names,hub,l2:true})}}
     const zoneNets=[...nets.values()].filter(n=>!n.p2p&&!n.wan).sort((a,b)=>(+a.vlan||9999)-(+b.vlan||9999)||(a.c?a.c.net:0)-(b.c?b.c.net:0));
-    for(const n of zoneNets){const nm=n.names.find(Boolean)||'';n.label=(n.vlan?'VLAN '+n.vlan+(nm&&nm!=='VLAN '+n.vlan?' — '+nm:''):nm||FE('Réseau ','Network ')+n.cidr).slice(0,80)}
+    for(const n of zoneNets){const nm=n.names.find(Boolean)||'';n.label=(n.vlan?'VLAN '+n.vlan+(nm&&nm!=='VLAN '+n.vlan?' — '+nm:''):n.remote?(nm?nm+FE(' (distant)',' (remote)'):FE('Réseau distant ','Remote network ')+n.cidr):nm||FE('Réseau ','Network ')+n.cidr).slice(0,80)}
     /* hôtes : reliés au switch d'accès qui porte leur VLAN (ou dont un port les nomme), sinon au moyeu du réseau */
     for(const n of zoneNets){n.hostNodes=n.hosts.slice(0,48).map(h=>{const icon=VISIO.iconFrom(h.name||'',true)||VISIO.iconFrom(h.name||'')||'server';
         const nd=mkNode(['globe','cloud'].includes(icon)?'server':icon,0,0,{label:(h.name||h.ip).slice(0,60),sub:h.ip,info:{ip:h.ip,...(h.name?{hostname:h.name}:{}),...(n.vlan?{vlan:n.vlan}:{})},...(h.desc&&h.desc!==h.name?{desc:h.desc.slice(0,300)}:{}),...(h.mac?{custom:[['MAC',h.mac]]}:{})});
-        hostNodes.set(h.ip,nd);let at=null,ai=null;
+        hostNodes.set(h.ip,nd);if(n.remote){addLink(nd,n.cloud,{media:'ethernet',guess:true,lbl:''});return nd}let at=null,ai=null;
         for(const d of devs)for(const i of d.ifs)if(!i.down&&!at&&sh(i.desc)&&String(i.desc).split(/[\s,;:()]+/).some(tk=>sh(tk)===sh(h.name)&&sh(tk).length>=3)){at=d;ai=i}
         if(!at&&n.vlan){const acc=devs.filter(d=>d.kind==='switch'&&accessIn(d,n.vlan));at=acc.find(d=>!d.l3)||acc[0]||null}
         if(!at)at=n.hub;if(at)addLink(nd,at.node,{media:'ethernet',guess:!ai,pb:ai?pidx(at,ai.name):0,lbl:'',ifb:ai?ai.name:''});return nd});
+      if(n.remote)n.hostNodes.unshift(n.cloud);
       if(n.hosts.length>48)notes.push(FE(`${n.hosts.length-48} machine(s) de ${n.cidr} non dessinée(s)`,`${n.hosts.length-48} host(s) of ${n.cidr} not drawn`))}
     if(hostsSkipped)notes.push(FE(`${hostsSkipped} objet(s) d'adresse non dessiné(s) (limite ${this.MAXHOSTS})`,`${hostsSkipped} address object(s) not drawn (limit ${this.MAXHOSTS})`));
     /* ---- disposition isométrique : étages vers le bas de l'écran (x+y croît), rangées le long de x−y ---- */
@@ -4617,7 +4751,7 @@ const CFGIMP={
     flows.push(...fr.flows);const cut=fr.cut;
     if(fr.idle.length)notes.push(FE(`règles des zones sans interface non reprises (${fr.idle.join(', ')})`,`rules of zones without interface skipped (${fr.idle.join(', ')})`));
     if(cut)notes.push(FE(`${cut} flux au-delà de ${this.MAXFLOWS} non repris`,`${cut} flows beyond ${this.MAXFLOWS} not imported`));
-    return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length}}},
+    return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length,routes:devs.reduce((k,d)=>k+d.routes.length,0),nat:devs.reduce((k,d)=>k+d.nat.length,0)}}},
   vfmt(l){const n=[...new Set(l.map(Number))].filter(x=>!isNaN(x)).sort((a,b)=>a-b),out=[];for(let i=0;i<n.length;i++){let j=i;while(j+1<n.length&&n[j+1]===n[j]+1)j++;out.push(j>i+1?n[i]+'-'+n[j]:j===i+1?n[i]+', '+n[j]:String(n[i]));i=j}return out.join(', ')},
   /* fichiers lus → schéma */
   run(files){const devs=[],bad=[];for(const f of files){if(String(f.text||'').length>this.MAXB){bad.push(f.name+FE(' (trop volumineux)',' (too large)'));continue}let d=null;try{d=this.parse(f.text,f.name)}catch(e){d=null}if(d)devs.push(d);else bad.push((f.name?f.name+FE(' : ',': '):'')+(f.err||this.why(f.text)))}
@@ -4625,6 +4759,7 @@ const CFGIMP={
     const r=this.build(devs);const title=devs.length===1?devs[0].host:FE('Infrastructure — ','Infrastructure — ')+devs.length+FE(' équipements',' devices');
     placeGenerated(r.page,title,{flows:r.flows});
     const st=r.stats;toast(FE(`Import des configurations : ${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`Configuration import: ${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+
+      (st.routes||st.nat?FE(` (${st.routes} route(s) statique(s), ${st.nat} règle(s) NAT)`,` (${st.routes} static route(s), ${st.nat} NAT rule(s))`):'')+
       (bad.length?FE(' · non reconnu(s) : ',' · not recognised: ')+bad.slice(0,3).join(', '):'')+(r.notes.length?' · '+r.notes.join(' · '):''),8000);return r},
   /* règles de pare-feu ajoutées à la matrice des flux du schéma ouvert (sans redessiner le schéma) */
   rulesPick(el){if(S.ro)return toast('🔒 Lecture seule');const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.txt,.cfg,.conf,.config,.xml,.log,.text,.bak,.backup,.set,.exp,.bin';

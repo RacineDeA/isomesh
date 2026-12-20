@@ -1,0 +1,41 @@
+!
+! Routeur d'agence fictif (Cisco ISR) : routes statiques vers l'entrepôt et le site partenaire, NAT sortant et redirections de ports
+version 17.6
+hostname RT-AGENCE
+!
+enable secret 9 $9$SECRET-ENABLE-RT-AGENCE-0021
+!
+ip host SRV-WEB-AG 10.30.0.10
+ip host NAS-ENTREPOT 10.31.2.5
+!
+interface GigabitEthernet0/0/0
+ description Lien operateur
+ ip address 203.0.113.34 255.255.255.248
+ ip nat outside
+!
+interface GigabitEthernet0/0/1
+ description LAN agence
+ ip address 10.30.0.1 255.255.255.0
+ ip nat inside
+!
+interface Tunnel1
+ description VPN site partenaire
+ ip address 172.31.255.1 255.255.255.252
+ tunnel source GigabitEthernet0/0/0
+ tunnel destination 198.51.100.77
+!
+ip access-list standard NAT-LAN
+ permit 10.30.0.0 0.0.0.255
+!
+ip nat inside source list NAT-LAN interface GigabitEthernet0/0/0 overload
+ip nat inside source static tcp 10.30.0.10 443 interface GigabitEthernet0/0/0 443
+ip nat inside source static 10.30.0.20 203.0.113.35
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.33
+ip route 10.31.0.0 255.255.0.0 10.30.0.250 name ENTREPOT
+ip route 172.16.50.0 255.255.255.0 Tunnel1 name SITE-PARTENAIRE
+ip route 192.0.2.128 255.255.255.128 Null0
+!
+snmp-server community SECRET-COMMUNAUTE-RT RO
+!
+end
