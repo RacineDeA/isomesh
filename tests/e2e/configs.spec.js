@@ -34,7 +34,8 @@ test('siège : FortiGate + Cisco IOS-XE + Cisco IOS + D-Link, schéma complet et
   await page.evaluate(() => { S.doc.flows = []; });
   await choisir(page, SIEGE);
   const d = await dump(page);
-  expect(d.toast).toBe('Import des configurations : 4 équipement(s), 5 réseau(x), 4 machine(s), 8 liaison(s), 13 flux');
+  // la route 10.0.0.0/8 du FortiGate vers SW-CORE résume des réseaux déjà dessinés : pas de zone « réseau distant » en plus
+  expect(d.toast).toBe('Import des configurations : 4 équipement(s), 5 réseau(x), 4 machine(s), 8 liaison(s), 13 flux (1 route(s) statique(s), 1 règle(s) NAT)');
   expect(d.json).not.toMatch(SECRETS);                                   // aucun mot de passe, clé ni communauté SNMP
   const N = d.nodes;
   expect(Object.fromEntries(Object.entries(N).map(([k, v]) => [k, v.icon]))).toEqual({
@@ -399,4 +400,147 @@ test('beaucoup de machines dans une zone (CSV puis table MAC) : la zone s\'élar
   expect(r.n).toBe(80);
   expect(r.h / r.w).toBeLessThan(2);      // avant : 13 de large, plus de 60 de haut
   expect(r.right).toBe(true);             // ce qui était à droite de la zone reste à sa droite
+});
+
+// ---- routes statiques et NAT ----
+test('routes statiques et NAT : réseaux distants dessinés derrière leur passerelle, NAT dans la fiche et la matrice (Cisco IOS, FortiGate)', async ({ localPage: page }) => {
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, ['RT-AGENCE-ios.txt']);
+  let d = await dump(page);
+  expect(d.toast).toBe('Import des configurations : 1 équipement(s), 3 réseau(x), 3 machine(s), 7 liaison(s), 2 flux (2 route(s) statique(s), 3 règle(s) NAT)');
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.zones.map(z => z.label + ' ' + z.cidr).sort()).toEqual(['ENTREPOT (distant) 10.31.0.0/16', 'LAN agence 10.30.0.0/24', 'SITE-PARTENAIRE (distant) 172.16.50.0/24']);
+  expect(d.nodes['ENTREPOT']).toMatchObject({ icon: 'cloud', sub: '10.31.0.0/16' });
+  expect(d.nodes['Routeur 10.30.0.250']).toMatchObject({ icon: 'router', sub: 'déduit' });
+  let C = d.conns, find = (a, b) => C.find(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  expect(find('RT-AGENCE', 'Routeur 10.30.0.250')).toMatchObject({ guess: true, media: 'ethernet' });   // passerelle de la route, absente des fichiers
+  expect(find('Routeur 10.30.0.250', 'ENTREPOT')).toMatchObject({ guess: true });
+  expect(find('RT-AGENCE', 'SITE-PARTENAIRE')).toMatchObject({ media: 'vpn' });                        // route vers l'interface Tunnel1
+  expect(find('NAS-ENTREPOT', 'ENTREPOT')).toBeTruthy();                                              // « ip host » du réseau distant, rangé dans sa zone
+  expect(C.some(c => /192\.0\.2\.128/.test(c.a + c.b))).toBe(false);                                   // route vers Null0 ignorée
+  const rt = await page.evaluate(() => page().items.find(i => i.label === 'RT-AGENCE'));
+  expect(rt.desc).toContain('Routes statiques :\n10.31.0.0/16 via 10.30.0.250 « ENTREPOT »\n172.16.50.0/24 (Tunnel1) « SITE-PARTENAIRE »');
+  expect(rt.desc).toContain('NAT :\nSortant · sources 10.30.0.0/24 → adresse de l\'interface (sortie GigabitEthernet0/0/0)\nRedirection · TCP 203.0.113.34:443 → 10.30.0.10:443 (sur GigabitEthernet0/0/0)\nStatique · 203.0.113.35 → 10.30.0.20 (1:1)');
+  expect(rt.custom).toEqual(expect.arrayContaining([['Routes statiques', '2'], ['NAT', '2 redirection(s) / 1:1, 1 sortant(s)']]));
+  // routeur sans règle de filtrage : chaque redirection ouvre un accès depuis Internet, à vérifier
+  expect(d.flows).toEqual(['allow internet → SRV-WEB-AG TCP 443 via RT-AGENCE', 'allow internet → 10.30.0.20 IP via RT-AGENCE']);
+  expect(await page.evaluate(() => S.doc.flows.map(f => f.why))).toEqual([
+    'NAT TCP 203.0.113.34:443 → 10.30.0.10:443 (sur GigabitEthernet0/0/0) — aucune règle de filtrage lue sur cet équipement : à vérifier',
+    'NAT 203.0.113.35 → 10.30.0.20 (1:1) — aucune règle de filtrage lue sur cet équipement : à vérifier']);
+
+  await page.evaluate(() => { S.doc.flows = []; });
+  await choisir(page, ['FW-NAT-fortigate.conf']);
+  d = await dump(page);
+  expect(d.json).not.toMatch(SECRETS);
+  expect(d.zones.map(z => z.label + ' ' + z.cidr).sort()).toEqual(['DMZ 10.41.0.0/24', 'LAN 10.40.0.0/24', 'Laboratoire (derriere le routeur 10.40.0.254) (distant) 10.60.0.0/16', 'Site de Paris (distant) 192.168.200.0/24']);
+  C = d.conns;
+  expect(find('FW-NAT', 'Site de Paris')).toMatchObject({ media: 'vpn' });                              // interface de type tunnel (IPsec)
+  expect(find('Routeur 10.40.0.254', 'Laboratoire (derriere le routeur 10.40.0.254)')).toBeTruthy();   // route vers un objet d'adresse
+  // IP virtuelles : la règle qui vise la VIP vise le serveur interne, la traduction est dans la justification
+  expect(d.flows).toEqual(['allow internet → SRV-WEB-DMZ TCP 443 via FW-NAT', 'allow internet → VIP-MAIL TCP 25 via FW-NAT', 'allow LAN → internet IP via FW-NAT']);
+  expect(await page.evaluate(() => S.doc.flows.map(f => f.why))).toEqual(['NAT TCP 203.0.113.51:443 → 10.41.0.10:8443 (sur wan)', 'NAT 203.0.113.52 → 10.41.0.20 (1:1) (sur wan)', '']);
+  const fw = await page.evaluate(() => page().items.find(i => i.label === 'FW-NAT').desc);
+  expect(fw).toContain('Sortant · sources LAN-NET → 203.0.113.53 (sortie wan)');
+});
+
+const ASA = `ASA Version 9.18(3)
+hostname FW-ASA
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 198.51.100.2 255.255.255.248
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.70.0.1 255.255.255.0
+object network SRV-WEB
+ host 10.70.0.10
+object network LAN-NET
+ subnet 10.70.0.0 255.255.255.0
+object network PUB-WEB
+ host 198.51.100.3
+object network SRV-WEB
+ nat (inside,outside) static PUB-WEB service tcp https https
+object network LAN-NET
+ nat (inside,outside) dynamic interface
+access-list OUTSIDE-IN extended permit tcp any object SRV-WEB eq https
+access-group OUTSIDE-IN in interface outside
+route outside 0.0.0.0 0.0.0.0 198.51.100.1 1
+route inside 10.80.0.0 255.255.0.0 10.70.0.254 1
+`;
+const PF = `<?xml version="1.0"?><pfsense><system><hostname>FW-PF</hostname></system>
+<interfaces><wan><enable/><if>igb0</if><descr>WAN</descr><ipaddr>192.0.2.10</ipaddr><subnet>28</subnet></wan><lan><enable/><if>igb1</if><descr>LAN</descr><ipaddr>10.90.0.1</ipaddr><subnet>24</subnet></lan></interfaces>
+<gateways><gateway_item><interface>wan</interface><gateway>192.0.2.1</gateway><name>WAN_GW</name></gateway_item><gateway_item><interface>lan</interface><gateway>10.90.0.253</gateway><name>GW_ATELIER</name></gateway_item></gateways>
+<staticroutes><route><network>10.91.0.0/16</network><gateway>GW_ATELIER</gateway><descr>Atelier</descr></route></staticroutes>
+<nat><outbound><mode>hybrid</mode></outbound><rule><interface>wan</interface><protocol>tcp</protocol><target>10.90.0.20</target><local-port>3389</local-port><destination><network>wanip</network><port>33890</port></destination><descr>RDP serveur</descr></rule>
+<onetoone><external>192.0.2.11</external><interface>wan</interface><source><address>10.90.0.30</address></source><descr>Caméras</descr></onetoone></nat>
+<filter><rule><type>pass</type><interface>wan</interface><protocol>tcp</protocol><source><any/></source><destination><address>10.90.0.20</address><port>3389</port></destination><descr>NAT RDP serveur</descr></rule></filter>
+</pfsense>`;
+const JUN = [
+ 'set system host-name FW-SRX', 'set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.40/29', 'set interfaces ge-0/0/1 unit 0 family inet address 10.95.0.1/24',
+ 'set security zones security-zone untrust interfaces ge-0/0/0.0', 'set security zones security-zone trust interfaces ge-0/0/1.0',
+ 'set routing-options static route 0.0.0.0/0 next-hop 192.0.2.41', 'set routing-options static route 10.96.0.0/16 next-hop 10.95.0.254', 'set routing-options static route 172.20.0.0/16 next-hop st0.1',
+ 'set security nat source rule-set SORTIE from zone trust', 'set security nat source rule-set SORTIE to zone untrust', 'set security nat source rule-set SORTIE rule R1 match source-address 10.95.0.0/24', 'set security nat source rule-set SORTIE rule R1 then source-nat interface',
+ 'set security nat destination pool P-WEB address 10.95.0.10/32 port 8080', 'set security nat destination rule-set ENTREE from zone untrust', 'set security nat destination rule-set ENTREE rule WEB match destination-address 192.0.2.42/32',
+ 'set security nat destination rule-set ENTREE rule WEB match destination-port 80', 'set security nat destination rule-set ENTREE rule WEB then destination-nat pool P-WEB',
+ 'set security nat static rule-set S1 from zone untrust', 'set security nat static rule-set S1 rule CAM match destination-address 192.0.2.43/32', 'set security nat static rule-set S1 rule CAM then static-nat prefix 10.95.0.30/32',
+ 'set security address-book global address SRV-WEB 10.95.0.10/32',
+ 'set security policies from-zone untrust to-zone trust policy WEB match source-address any', 'set security policies from-zone untrust to-zone trust policy WEB match destination-address SRV-WEB',
+ 'set security policies from-zone untrust to-zone trust policy WEB match application junos-http', 'set security policies from-zone untrust to-zone trust policy WEB then permit'].join('\n');
+const SW = `firewall-name FW-SONIC
+interface X0
+    ip-assignment LAN static
+        ip 10.97.0.1
+        netmask 255.255.255.0
+    exit
+exit
+interface X1
+    ip-assignment WAN static
+        ip 203.0.113.70
+        netmask 255.255.255.248
+        gateway 203.0.113.65
+    exit
+exit
+address-object ipv4 "SRV-WEB" host 10.97.0.10 zone LAN
+address-object ipv4 "NET-ENTREPOT" network 10.98.0.0 255.255.0.0 zone LAN
+access-rule ipv4 from WAN to LAN action allow source address any service name HTTPS destination address name "X1 IP"
+nat-policy inbound X1 outbound any source any translated-source original destination name "X1 IP" translated-destination name "SRV-WEB" service name HTTPS translated-service original
+nat-policy inbound X0 outbound X1 source any translated-source name "X1 IP" destination any translated-destination original service any translated-service original
+routing
+    policy ipv4 interface X0 metric 1 source any destination name "NET-ENTREPOT" service any gateway host 10.97.0.254 comment "Entrepot"
+exit
+`;
+const DL = `#  DGS-1210-28 Gigabit Ethernet Switch Configuration
+config snmp system_name SW-DL
+create vlan v10 tag 10
+create ipif System ipaddress 10.99.0.2/255.255.255.0 vlan default
+create iproute default 10.99.0.1 1
+create iproute 10.100.0.0/255.255.0.0 10.99.0.250 1 primary
+`;
+test('routes statiques et NAT des autres formats : ASA, pfSense, Junos, SonicWall (console et .exp), D-Link, NX-OS', async ({ localPage: page }) => {
+  const one = (t, n) => page.evaluate(([t, n]) => { const d = CFGIMP.parse(t, n); return { fmt: d.fmt, routes: d.routes.map(r => [r.cidr, r.gw, r.ifn, r.desc].join(' | ')), nat: d.nat.map(x => x.type + ' ' + CFGIMP.natTxt(x)) }; }, [t, n]);
+  expect(await one(ASA, 'asa.txt')).toEqual({ fmt: 'asa', routes: ['10.80.0.0/16 | 10.70.0.254 | GigabitEthernet0/1 | '],
+    nat: ['dnat TCP 198.51.100.3:443 → 10.70.0.10:443 (sur outside)', 'snat sources 10.70.0.0/24 → adresse de l\'interface (sortie outside)'] });
+  expect(await one(PF, 'pf.xml')).toEqual({ fmt: 'pfsense', routes: ['10.91.0.0/16 | 10.90.0.253 | igb1 | Atelier'],
+    nat: ['dnat TCP 192.0.2.10:33890 → 10.90.0.20:3389 (sur WAN)', 'static 192.0.2.11 → 10.90.0.30 (1:1) (sur WAN)', 'snat sources réseaux internes → adresse de l\'interface (sortie WAN)'] });
+  expect(await one(JUN, 'srx.set')).toEqual({ fmt: 'junos', routes: ['10.96.0.0/16 | 10.95.0.254 |  | ', '172.20.0.0/16 |  | st0.1 | '],
+    nat: ['snat sources 10.95.0.0/24 → adresse de l\'interface (sortie untrust)', 'dnat TCP 192.0.2.42:80 → 10.95.0.10:8080 (sur untrust)', 'static 192.0.2.43 → 10.95.0.30 (1:1) (sur untrust)'] });
+  expect(await one(SW, 'sonic.txt')).toEqual({ fmt: 'sonicos', routes: ['10.98.0.0/16 | 10.97.0.254 | X0 | Entrepot'],
+    nat: ['dnat TCP 203.0.113.70:443 → 10.97.0.10:443 (sur X1)', 'snat sources toutes → 203.0.113.70 (sortie X1)'] });
+  expect(await one(DL, 'dl.cfg')).toEqual({ fmt: 'dlink', routes: ['10.100.0.0/16 | 10.99.0.250 |  | '], nat: [] });
+  expect((await one('hostname SW-NX\nfeature interface-vlan\ninterface Vlan10\n  ip address 10.20.10.2/24\nip route 0.0.0.0/0 10.20.10.1\nip route 10.21.0.0/16 Vlan10 10.20.10.254 name LAB\n', 'nx.txt')).routes).toEqual(['10.21.0.0/16 | 10.20.10.254 | Vlan10 | LAB']);
+  // .exp SonicWall : politiques NAT (natPolicy…_N, interfaces par numéro) et de routage (pbrObj…_N)
+  const exp = ['iface_name_0=X0', 'interface_Zone_0=LAN', 'iface_lan_ip_0=10.97.0.1', 'iface_lan_mask_0=255.255.255.0', 'iface_name_1=X1', 'interface_Zone_1=WAN', 'iface_static_ip_1=203.0.113.70', 'iface_static_mask_1=255.255.255.248',
+    'addrObjId_0=SRV-WEB', 'addrObjType_0=1', 'addrObjIp1_0=10.97.0.10', 'addrObjZone_0=LAN', 'addrObjId_1=X1 IP', 'addrObjType_1=1', 'addrObjIp1_1=203.0.113.70', 'addrObjId_2=NET-ENTREPOT', 'addrObjType_2=4', 'addrObjIp1_2=10.98.0.0', 'addrObjIp2_2=255.255.0.0',
+    'svcObjId_0=HTTPS', 'svcObjType_0=1', 'svcObjIpType_0=6', 'svcObjPort1_0=443', 'svcObjPort2_0=443',
+    'natPolicyOrigSrc_0=', 'natPolicyOrigDst_0=X1 IP', 'natPolicyOrigSvc_0=HTTPS', 'natPolicyTransSrc_0=', 'natPolicyTransDst_0=SRV-WEB', 'natPolicyTransSvc_0=', 'natPolicySrcIface_0=1', 'natPolicyDstIface_0=-1', 'natPolicyEnabled_0=1', 'natPolicyComment_0=Publication web',
+    'natPolicyOrigSrc_1=', 'natPolicyOrigDst_1=', 'natPolicyOrigSvc_1=', 'natPolicyTransSrc_1=X1 IP', 'natPolicyTransDst_1=', 'natPolicyTransSvc_1=', 'natPolicySrcIface_1=0', 'natPolicyDstIface_1=1', 'natPolicyEnabled_1=1', 'natPolicyComment_1=Auto-added outbound NAT Policy for X1 WAN',
+    'natPolicyOrigSrc_2=', 'natPolicyOrigDst_2=X1 IP', 'natPolicyOrigSvc_2=', 'natPolicyTransSrc_2=', 'natPolicyTransDst_2=', 'natPolicyTransSvc_2=', 'natPolicySrcIface_2=0', 'natPolicyDstIface_2=-1', 'natPolicyEnabled_2=1',
+    'pbrObjDst_0=NET-ENTREPOT', 'pbrObjGw_0=10.97.0.254', 'pbrObjIface_0=0', 'pbrObjComment_0=Entrepot'].map(x => x.replace(/ /g, '+')).join('&');
+  expect(await one(exp, 'fw.exp')).toEqual({ fmt: 'sonicos', routes: ['10.98.0.0/16 | 10.97.0.254 | X0 | Entrepot'],
+    nat: ['dnat TCP 203.0.113.70:443 → 10.97.0.10:443 (sur X1)', 'snat sources toutes → 203.0.113.70 (sortie X1)'] });
+  // matrice : la règle SonicWall qui vise « X1 IP » vise le serveur publié
+  await page.evaluate(() => { S.doc.flows = []; });
+  await page.evaluate(t => CFGIMP.run([{ name: 'sonic.txt', text: t }]), SW);
+  expect(await page.evaluate(() => S.doc.flows.map(f => (page().items.find(i => i.id === f.dst.id) || {}).label + ' ' + f.ports + ' | ' + f.why))).toEqual(['SRV-WEB 443 | NAT TCP 203.0.113.70:443 → 10.97.0.10:443 (sur X1)']);
 });
