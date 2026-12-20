@@ -2657,12 +2657,13 @@ Object.assign(PANEL_ACTS,{
   lock(b,its){const v=!its[0].locked;its.forEach(i=>{if(v)i.locked=true;else delete i.locked});commit();S.panelKey=null;render();toast(v?'🔒 Verrouillé : ne peut plus être déplacé ni supprimé':'🔓 Déverrouillé')},
   openLink(b,its){followLink(its[0])},
   goTool(b){setTool(b.dataset.tool2)},
-  goInv(b){openInventory(b.dataset.tab)}});
+  goInv(b){openInventory(b.dataset.tab)},
+  compact(){compactCurrent()}});
 function pageExtras(){const l=runChecks(),cm=items().filter(c=>c.kind==='comment'&&!c.resolved).length,ic=k=>{const e=document.querySelector(k+' svg');return e?e.outerHTML:''};
   /* état des contrôles : mêmes comptes que l'onglet Contrôles de l'inventaire ; icônes reprises du menu Outils */
   const chk=l.length?['err','warn','info'].filter(s=>s==='err'||l.some(x=>x.sev===s)).map(s=>`<b class="${l.some(x=>x.sev===s)?s:''}">${chkCount(l,s)}</b>`).join(' · '):'✓ Contrôles OK';
   const T=(a,k,t,s)=>`<button class="mini" ${a} title="${t}">${ic(k)}<span>${s||t}</span></button>`;
-  return`<div class="ptools"><button class="mini chk${l.length?'':' ok'}" data-act="goInv" data-tab="chk" title="Contrôles du schéma">${ic('[data-cmd="checks"]')}<span>${chk}</span></button>${T('data-cmd="inventory"','[data-cmd="inventory"]','Inventaire')}${T('data-act="goInv" data-tab="ip"','[data-cmd="inventory"]','Plan IP')}${T('data-cmd="racks"','[data-cmd="racks"]','Baies')}${T('data-cmd="docs"','[data-cmd="docs"]','Documentation')}${T('data-cmd="scenes"','[data-cmd="scenes"]','Scènes')}${T('data-act="goTool" data-tool2="analyze"','[data-tool="analyze"]','Analyse réseau',FE('Analyse réseau','Analysis'))}</div>${cm?`<span class="chip">💬 ${cm} commentaire(s) ouvert(s)</span>`:''}`}
+  return`<div class="ptools"><button class="mini chk${l.length?'':' ok'}" data-act="goInv" data-tab="chk" title="Contrôles du schéma">${ic('[data-cmd="checks"]')}<span>${chk}</span></button>${T('data-cmd="inventory"','[data-cmd="inventory"]','Inventaire')}${T('data-act="goInv" data-tab="ip"','[data-cmd="inventory"]','Plan IP')}${T('data-cmd="racks"','[data-cmd="racks"]','Baies')}${T('data-cmd="docs"','[data-cmd="docs"]','Documentation')}${T('data-cmd="scenes"','[data-cmd="scenes"]','Scènes')}${T('data-act="goTool" data-tool2="analyze"','[data-tool="analyze"]','Analyse réseau',FE('Analyse réseau','Analysis'))}${S.ro?'':`<button class="mini" data-act="compact" title="${FE('Range les équipements par étages et les zones en grille serrée, au format d\'une feuille paysage : pour imprimer ou tout voir d\'un coup (⌘Z pour annuler)','Arranges devices in tiers and zones in a tight grid, shaped like a landscape sheet: to print or see everything at once (⌘Z to undo)')}">⊞<span>${FE('Compacter','Compact')}</span></button>`}</div>${cm?`<span class="chip">💬 ${cm} commentaire(s) ouvert(s)</span>`:''}`}
 
 /* ---------- liens & navigation ---------- */
 function linkField(it){const l=it.link||'',isUrl=l.startsWith('url:'),sel=isUrl?'url':l;
@@ -3543,7 +3544,7 @@ const SCENE_KEYS={arrowright:CMDX.scNext,arrowdown:CMDX.scNext,pagedown:CMDX.scN
 const pal={items:[],idx:0,mode:'all'};
 function actionList(){return[['Nouveau schéma / modèles','',()=>openTemplates()],['Ouvrir un fichier','⌘O',()=>$('#fOpen').click()],['Importer : CSV, scan Nmap, texte…','',()=>CMDX.import()],[FE('Importer des sorties d\'équipements (CDP, LLDP, ARP)','Import device outputs (CDP, LLDP, ARP)'),'',()=>DEVOUT.open()],[FE('Importer des configurations d\'équipements (Cisco, FortiGate, pfSense…)','Import device configurations (Cisco, FortiGate, pfSense…)'),'',()=>CFGIMP.open()],[FE('Matrice des flux entre zones','Flow matrix between zones'),'',()=>openInventory('flux')],['Exporter (PNG, SVG, PDF, dossier…)','⌘E',openExport],
   ['Inventaire des équipements','I',()=>openInventory('eq')],['Liste des liaisons','',()=>openInventory('links')],['Plan d\'adressage IP','',()=>openInventory('ip')],['Contrôles du schéma','',()=>openInventory('chk')],
-  ['Analyse réseau : chemin, pannes, points critiques','A',()=>setTool('analyze')],['Épingler un commentaire','M',()=>setTool('comment')],['Calques','L',()=>toggleLayers(true)],['Scènes de présentation','',openScenes],['Mode présentation','P',togglePresent],
+  ['Analyse réseau : chemin, pannes, points critiques','A',()=>setTool('analyze')],[FE('Compacter la page (pour imprimer ou tout voir d\'un coup)','Compact the page (to print or see everything at once)'),'',compactCurrent],['Épingler un commentaire','M',()=>setTool('comment')],['Calques','L',()=>toggleLayers(true)],['Scènes de présentation','',openScenes],['Mode présentation','P',togglePresent],
   ['Historique des versions','',openVersions],['Schéma en texte (as code)','',()=>openDSL()],['Dossier technique (HTML imprimable)','',()=>EXPORTX.report()],['Export PDF de toutes les pages','',()=>EXPORTX.pdf()],['Exporter l\'inventaire en CSV','',exportCSV],
   ['Ajuster à l\'écran','F',fit],['Thème clair / sombre','',()=>$('[data-cmd=theme]').click()],['Afficher / masquer la grille','G',toggleGrid],[FE('Afficher / masquer la bibliothèque d\'icônes','Show / hide the icon library'),'B',toggleLib],['Mini-carte','',()=>CMDX.minimap()],['Raccourcis clavier','?',()=>openModal('mHelp')]]}
 function openPalette(mode){pal.mode=mode||'all';pal.idx=0;const q=$('#palQ');q.value='';q.placeholder=pal.mode==='el'?'Rechercher un équipement : nom, IP, hostname, OS…':'Rechercher une action, un équipement, une zone, une icône…';$('#palette').classList.add('open');palRender();setTimeout(()=>q.focus(),10)}
@@ -3922,6 +3923,57 @@ function placeGenerated(pg,title,extra){FIT_MIN=.5;const pgs=Array.isArray(pg)?p
   if(NET.on&&(HOME.isOpen()||!NET.diag))return NET.importDoc({v:1,title,pages:pgs,customIcons:[],...(fl.length?{flows:fl}:{})},title);
   if(fl.length)S.doc.flows=[...(Array.isArray(S.doc.flows)?S.doc.flows:[]),...fl];
   S.doc.pages.push(...pgs);commit();goPage(S.doc.pages.length-pgs.length);requestAnimationFrame(fit)}
+/* ---------- disposition compacte (pour imprimer ou tout voir d'un coup) ----------
+   Les équipements hors zone (Internet, pare-feu, routeurs, switchs de cœur…) sont rangés par étages en haut, dans l'ordre de leur profondeur actuelle ;
+   les zones (avec tout ce qu'elles contiennent, déplacé d'un bloc) sont rangées en dessous, en rayonnages serrés dont la largeur vise le format d'une feuille
+   paysage. Les liaisons suivent leurs équipements (leurs coudes manuels sont retirés). Rien n'est créé ni supprimé : seules les positions changent. */
+function pageBox(pg){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of pg.items){if(typeof i.x!=='number')continue;x0=Math.min(x0,i.x);y0=Math.min(y0,i.y);x1=Math.max(x1,i.x+(i.w||1));y1=Math.max(y1,i.y+(i.h||1))}return x0>x1?{w:0,h:0}:{x:x0,y:y0,w:x1-x0,h:y1-y0}}
+function compactPage(pg,o={}){const it=pg.items.filter(i=>i.kind!=='conn'&&typeof i.x==='number'&&!i.locked),zones=it.filter(i=>i.kind==='zone');if(!it.length)return null;
+  const saved=it.map(i=>[i,i.x,i.y,i.w,i.h]),before=pageBox(pg),area=z=>z.w*z.h,same=(a,b)=>a.x===b.x&&a.y===b.y&&a.w===b.w&&a.h===b.h;
+  /* zones de premier niveau : pas contenues dans une autre (deux zones identiques : la première garde l'autre) */
+  const top=zones.filter((z,k)=>!zones.some((p,j)=>p!==z&&inZone(z,p)&&(!same(z,p)||j<k)));
+  const owner=new Map();for(const i of it){if(top.includes(i))continue;const z=top.filter(z=>inZone(i,z)).sort((a,b)=>area(a)-area(b))[0];if(z)owner.set(i,z)}
+  const free=it.filter(i=>!top.includes(i)&&!owner.has(i)&&i.kind==='node');
+  /* intérieur des zones clairsemées (équipements en diagonale, grands vides) : équipements remis en grille, zone resserrée ; jamais agrandie,
+     et laissée telle quelle si elle contient une autre zone, un texte ou un commentaire */
+  for(const z of top){const own=it.filter(i=>owner.get(i)===z);if(!own.length||own.some(i=>i.kind!=='node'))continue;
+    /* équipements réseau d'abord, par étages (cœur au-dessus de l'accès), puis les machines en grille */
+    const isNet=n=>/^(switch|router|firewall|wifi|lb|vpn|nat|waf)$/.test(n.icon),tiers=[];
+    for(const n of own.filter(isNet).sort((a,b)=>(a.x+a.y)-(b.x+b.y)||(a.x-a.y)-(b.x-b.y))){const r=tiers[tiers.length-1];if(r&&n.x+n.y-r.d<=2&&r.l.length<6)r.l.push(n);else tiers.push({d:n.x+n.y,l:[n]})}
+    const hs=own.filter(n=>!isNet(n)).sort((a,b)=>a.y-b.y||a.x-b.x),cols=Math.max(1,Math.min(hs.length||1,10,Math.ceil(Math.sqrt(hs.length*2)))),
+      w=Math.max(5,cols*3+1,...tiers.map(r=>r.l.length*3+1)),h=Math.max(4,2+tiers.length*3+Math.ceil(hs.length/cols)*3);
+    if(w*h>=z.w*z.h*.8)continue;
+    /* étages alignés à gauche : chaque étage reste « plus bas » que le précédent aussi en vue isométrique */
+    tiers.forEach((r,k)=>{r.l.sort((a,b)=>(a.x-a.y)-(b.x-b.y));r.l.forEach((n,i)=>{n.x=z.x+1+i*3;n.y=z.y+2+k*3})});
+    hs.forEach((n,i)=>{n.x=z.x+1+(i%cols)*3;n.y=z.y+2+tiers.length*3+Math.floor(i/cols)*3});z.w=w;z.h=h}
+  /* textes et commentaires hors zone : suivent l'équipement libre le plus proche (à 4 cases au plus), sinon restent où ils sont */
+  for(const i of it){if(top.includes(i)||owner.has(i)||i.kind==='node')continue;let b=null,bd=5;for(const n of free){const d=Math.max(Math.abs(n.x-i.x),Math.abs(n.y-i.y));if(d<bd){bd=d;b=n}}if(b)owner.set(i,b)}
+  /* étages : profondeur x+y (de haut en bas), puis x−y (de gauche à droite) ; au plus 10 équipements par rangée */
+  const rows=[];for(const n of [...free].sort((a,b)=>(a.x+a.y)-(b.x+b.y)||(a.x-a.y)-(b.x-b.y))){const r=rows[rows.length-1];if(r&&n.x+n.y-(r.d)<=2&&r.l.length<10)r.l.push(n);else rows.push({d:n.x+n.y,l:[n]})}
+  for(const r of rows)r.l.sort((a,b)=>(a.x-a.y)-(b.x-b.y));
+  const SX=4,SY=3,GAP=2,tierW=Math.max(0,...rows.map(r=>(r.l.length-1)*SX+1));
+  /* rayonnages : largeur cible = feuille paysage (≈ √2 fois plus large que haute), jamais plus étroite que l'étage le plus large ni que la plus grande zone */
+  const zs=[...top].sort((a,b)=>(a.x+a.y+(a.w+a.h)/2)-(b.x+b.y+(b.w+b.h)/2)||(a.x-a.y)-(b.x-b.y));
+  const tierH=rows.length?(rows.length-1)*SY+2:0,ratio=o.ratio||1.414;
+  /* largeur des rayonnages : celle qui donne le plus grand dessin sur une feuille paysage (toutes les largeurs utiles sont essayées) */
+  const pack=W=>{let cx=0,cy=0,sh=0;const out=[];for(const z of zs){if(cx>0&&cx+z.w>W){cy+=sh+GAP;cx=0;sh=0}out.push({z,x:cx,y:cy});cx+=z.w+GAP;sh=Math.max(sh,z.h)}return{out,w:Math.max(0,...out.map(p=>p.x+p.z.w)),h:out.length?cy+sh:0}};
+  const fitOf=q=>Math.max(Math.max(q.w,tierW)/ratio,tierH+(tierH&&q.h?GAP+1:0)+q.h);
+  let P=pack(0),best=fitOf(P);for(let W=Math.max(1,...zs.map(z=>z.w)),end=zs.reduce((s,z)=>s+z.w+GAP,0);W<=end;W++){const q=pack(W),f=fitOf(q);if(f<best-1e-9){best=f;P=q}}
+  const W=Math.max(P.w,tierW),ox=before.x,oy=before.y,moved=new Map();
+  const zy=oy+(rows.length?tierH+GAP+1:0),zx=ox+Math.round((W-P.w)/2);for(const p of P.out)moved.set(p.z,{dx:zx+p.x-p.z.x,dy:zy+p.y-p.z.y});
+  /* étages centrés au-dessus de la zone la plus reliée à eux (en général celle du cœur de réseau) : câbles courts, et l'ordre de haut en bas tient aussi en vue isométrique */
+  const fs=new Set(free),hit=new Map();for(const c of pg.items){if(c.kind!=='conn')continue;const a=it.find(i=>i.id===(c.from||{}).id),b=it.find(i=>i.id===(c.to||{}).id);
+    for(const[u,v]of[[a,b],[b,a]])if(u&&v&&fs.has(u)&&owner.has(v)&&top.includes(owner.get(v))){const z=owner.get(v);hit.set(z,(hit.get(z)||0)+1)}}
+  const hz=[...hit].sort((a,b)=>b[1]-a[1])[0],hp=hz&&P.out.find(p=>p.z===hz[0]),cx=hp?zx+hp.x+hp.z.w/2:ox+W/2;
+  rows.forEach((r,k)=>{const rw=(r.l.length-1)*SX,x0=Math.max(ox,Math.min(ox+W-1-rw,Math.round(cx-rw/2-.5)));r.l.forEach((n,i)=>{moved.set(n,{dx:x0+i*SX-n.x,dy:oy+k*SY-n.y})})});
+  for(const i of it){const m=moved.get(i)||moved.get(owner.get(i))||(owner.get(i)&&moved.get(owner.get(owner.get(i))));if(!m)continue;i.x+=m.dx;i.y+=m.dy}
+  /* déjà compacte (gain de moins de 10 % sur une feuille paysage) : rien ne change */
+  const after=pageBox(pg),sc=b=>Math.max(b.w/(o.ratio||1.414),b.h);
+  if(sc(after)>sc(before)*.9){for(const[i,x,y,w,h]of saved){i.x=x;i.y=y;if(w!==undefined)i.w=w;if(h!==undefined)i.h=h}return{before,after:before,same:true}}
+  for(const c of pg.items)if(c.kind==='conn'&&Array.isArray(c.pts))delete c.pts;
+  return{before,after}}
+function compactCurrent(){if(S.ro)return toast('🔒 Lecture seule');const r=compactPage(page());if(!r)return toast(FE('Page vide','Empty page'));if(r.same)return toast(FE('Cette page est déjà compacte','This page is already compact'));commit();render();requestAnimationFrame(fit);
+  const k=x=>Math.round(x);toast(FE(`Page compactée : ${k(r.before.w)}×${k(r.before.h)} → ${k(r.after.w)}×${k(r.after.h)} cases · ⌘Z pour annuler`,`Page compacted: ${k(r.before.w)}×${k(r.before.h)} → ${k(r.after.w)}×${k(r.after.h)} tiles · ⌘Z to undo`),7000)}
 /* ---------- import d'un schéma Microsoft Visio (.vsdx, .vsdm) ----------
    Le .vsdx est une archive ZIP de fichiers XML : on la lit dans le navigateur (DecompressionStream), sans dépendance.
    Chaque page Visio devient une page Isomesh : formes réseau → équipements (icône d'après le gabarit, le texte et les données de forme),
@@ -4824,7 +4876,7 @@ const CFGIMP={
   /* fichiers lus → schéma */
   run(files){const devs=[],bad=[];for(const f of files){if(String(f.text||'').length>this.MAXB){bad.push(f.name+FE(' (trop volumineux)',' (too large)'));continue}let d=null;try{d=this.parse(f.text,f.name)}catch(e){d=null}if(d)devs.push(d);else bad.push((f.name?f.name+FE(' : ',': '):'')+(f.err||this.why(f.text)))}
     if(!devs.length){toast(FE('⚠️ Aucune configuration reconnue (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)','⚠️ No recognised configuration (Cisco, FortiOS, pfSense, OPNsense, Junos, SonicOS, D-Link)')+(bad.length?' · '+bad.slice(0,3).join(' · '):''),10000);return null}
-    const r=this.build(devs);const title=devs.length===1?devs[0].host:FE('Infrastructure — ','Infrastructure — ')+devs.length+FE(' équipements',' devices');
+    const r=this.build(devs);compactPage(r.page);const title=devs.length===1?devs[0].host:FE('Infrastructure — ','Infrastructure — ')+devs.length+FE(' équipements',' devices');
     placeGenerated(r.page,title,{flows:r.flows});
     const st=r.stats;toast(FE(`Import des configurations : ${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`Configuration import: ${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+
       (st.routes||st.nat?FE(` (${st.routes} route(s) statique(s), ${st.nat} règle(s) NAT)`,` (${st.routes} static route(s), ${st.nat} NAT rule(s))`):'')+
@@ -5060,9 +5112,9 @@ const BULK={
       if(e.target.closest('[data-bgo]')){const ti=$('#blkTitle');const title=(ti&&ti.value.trim())||defT;this.title='';closeModals();this.run(items.filter(x=>x.on),title)}}},
   keepTitle(){const ti=$('#blkTitle');if(ti)this.title=ti.value},
   /* application, dans l'ordre ; renvoie le compte rendu */
-  steps(list){const rep=[],cf=list.filter(x=>x.k==='config');
+  steps(list){const rep=[],cf=list.filter(x=>x.k==='config');let drawn=page().items.some(i=>i.kind==='node'||i.kind==='zone')?null:page();
     if(cf.length){const r=CFGIMP.build(cf.map(x=>x.dev)),pg=page();
-      if(!pg.items.some(i=>i.kind==='node'||i.kind==='zone')){pg.items=r.page.items;if(this.home()||/^(page|plan)\s*\d*$/i.test(pg.name||''))pg.name=r.page.name}else{S.doc.pages.push(r.page);S.cur=S.doc.pages.length-1}
+      if(!pg.items.some(i=>i.kind==='node'||i.kind==='zone')){pg.items=r.page.items;if(this.home()||/^(page|plan)\s*\d*$/i.test(pg.name||''))pg.name=r.page.name}else{S.doc.pages.push(r.page);S.cur=S.doc.pages.length-1;drawn=r.page}
       if(r.flows.length)S.doc.flows=[...FLOWS.list(),...r.flows];const st=r.stats;
       rep.push({k:'config',f:cf.length===1?cf[0].name:cf.length+FE(' fichiers',' files'),ok:FE(`${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+(st.routes||st.nat?FE(` · ${st.routes} route(s), ${st.nat} NAT`,` · ${st.routes} route(s), ${st.nat} NAT`):''),notes:r.notes})}
     for(const x of list.filter(x=>x.k==='inv')){const pg=page();
@@ -5078,6 +5130,8 @@ const BULK={
         const c=DEVOUT.apply(rows,g.src,g.r,true);rep.push({k:'out',f:fl,ok:(g.src.n?nodeName(g.src.n):g.src.name+FE(' (créé)',' (created)'))+FE(` : ${c.a} machine(s), ${c.l} liaison(s), ${c.m} complétée(s)`,` : ${c.a} host(s), ${c.l} link(s), ${c.m} completed`)})}}
     for(const x of list.filter(x=>x.k==='flows')){const r=FLOWCSV.merge(x.rows,x.h);
       rep.push({k:'flows',f:x.name,ok:FE(`${r.flows.length} flux ajouté(s)`,`${r.flows.length} flow(s) added`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):''),notes:r.skipped.slice(0,5).concat(r.skipped.length>5?['…']:[])})}
+    /* page dessinée par cet import : rangée en disposition compacte une fois tout placé (lisible à l'écran comme à l'impression) */
+    if(drawn&&drawn===page())compactPage(drawn);
     return rep},
   async run(list,title){const home=this.home(),keep={doc:S.doc,cur:S.cur};let rep=[],err=null,doc=null;
     if(!home&&S.preview)stopPreview();
