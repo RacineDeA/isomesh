@@ -103,7 +103,7 @@ test('matrice des flux : neuf zones aux noms longs se voient en entier, sans dé
   await expect(page.locator('#flDet')).toContainText('Siège · Serveurs');
 });
 
-test('matrice des flux : un « Tout → Tout » autorisé apparaît dans chaque case, la règle « Implicit Deny » d\'un CSV n\'est pas importée', async ({ localPage: page }) => {
+test('matrice des flux : un « any → any » autorisé apparaît dans chaque case, la règle « Implicit Deny » d\'un CSV n\'est pas importée', async ({ localPage: page }) => {
   await page.evaluate(d => loadDoc(d), DOC);
   const fs = require('fs'), os = require('os'), path = require('path');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flux-')), 'regles.csv');
@@ -182,7 +182,7 @@ test('matrice des flux épurée : un même réseau dans deux zones ne fait qu\'u
   await expect(page.locator('[data-flc="lan|dmz"] .fl-s')).toHaveText('SSH');
   // les interdictions « Tout » ne s'affichent pas dans chaque case : une seule mention au-dessus
   await expect(page.locator('.fl-c .fl-x')).toHaveCount(0);
-  await expect(page.locator('.fl-glob')).toContainText('2 interdiction(s) « Tout »');
+  await expect(page.locator('.fl-glob')).toContainText('2 interdiction(s) « any »');
   // les contrôles signalent les deux zones du même réseau
   expect(await page.evaluate(() => FLOWS.checks().some(c => /Même réseau 10\.0\.2\.0\/24/.test(c.msg) && /VLAN 1 — default/.test(c.msg)))).toBe(true);
 });
@@ -229,7 +229,7 @@ test('matrice des flux lisible : zones rangées par niveau de confiance, service
   await expect(page.locator('.fl-grp').nth(1)).toContainText('depuis WEB-01');
   await expect(page.locator('.fl-grp').nth(0).locator('.fl-act.w')).toHaveCount(1);
   await expect(page.locator('.fl-grp').nth(0)).toContainText('protocole en clair (FTP)');
-  await expect(page.locator('.fl-grp').nth(3)).toContainText('Toutes les zones');
+  await expect(page.locator('.fl-grp').nth(3)).toContainText('any');
   await expect(page.locator('.fl-final')).toContainText('Tout flux non listé ci-dessus est interdit');
   // filtre « À vérifier », puis groupement par destination
   await page.click('[data-fllf="deny"]');
@@ -237,5 +237,5 @@ test('matrice des flux lisible : zones rangées par niveau de confiance, service
   await expect(page.locator('[data-fla="clear"]')).toHaveText('🗑 Supprimer ces 1 flux');
   await page.click('[data-fllf="all"]');
   await page.click('[data-flby="dst"]');
-  await expect(page.locator('.fl-grp h4')).toHaveText(['Vers DMZ', 'Vers LAN', 'Vers Toutes les zones']);
+  await expect(page.locator('.fl-grp h4')).toHaveText(['Vers DMZ', 'Vers LAN', 'Vers any']);
 });
