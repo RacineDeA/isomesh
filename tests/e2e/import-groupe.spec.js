@@ -111,3 +111,29 @@ test('serveur : dossier client déposé sur l\'accueil, un seul schéma créé',
   const z = doc.pages[0].items.filter(i => i.kind === 'zone').map(x => x.cidr).filter(Boolean);
   expect(new Set(z).size).toBe(z.length);
 });
+
+test('« Compacter » : zones rangées sans chevauchement, chaque équipement reste dans sa zone, plus petit, un seul ⌘Z', async ({ localPage: page }) => {
+  const files = ['FW-01-fortigate.conf', 'SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt', 'SW-ETAGE2-dlink.cfg', 'FW-DC-asa.txt', 'SW-DC-nxos.txt', 'RT-AGENCE-ios.txt', 'SW-AGENCE-dgs1510.txt']
+    .map(f => ({ name: f, text: fs.readFileSync(EX('configs-fictives/' + f), 'utf8') }));
+  // page dessinée par l'ancienne disposition (en escalier), sans compaction
+  await page.evaluate(fl => { const r = CFGIMP.build(fl.map(f => CFGIMP.parse(f.text, f.name)).filter(Boolean)); S.doc.pages.push(r.page); commit(); goPage(S.doc.pages.length - 1); }, files);
+  const snap = () => page.evaluate(() => {
+    const p = page(), zs = p.items.filter(i => i.kind === 'zone');
+    return {
+      box: pageBox(p), json: JSON.stringify(p.items.filter(i => i.kind !== 'conn').map(i => [i.id, i.x, i.y, i.w, i.h])),
+      home: Object.fromEntries(p.items.filter(i => i.kind === 'node').map(n => [n.id, (zs.filter(z => inZone(n, z)).sort((x, y) => x.w * x.h - y.w * y.h)[0] || {}).id])),
+      overlap: zs.some((a, i) => zs.some((b, j) => j > i && !inZone(a, b) && !inZone(b, a) && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)),
+    };
+  });
+  const a = await snap();
+  await page.locator('[data-act="compact"]').click();
+  const b = await snap();
+  expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/Page compactée/);
+  expect(Math.max(b.box.w / 1.414, b.box.h)).toBeLessThan(Math.max(a.box.w / 1.414, a.box.h) * 0.8); // au moins 20 % plus grand sur une feuille paysage
+  expect(b.overlap).toBe(false);
+  expect(b.home).toEqual(a.home);                                                                      // chaque équipement reste dans sa zone (la plus petite qui le contient)
+  await page.locator('[data-act="compact"]').click();
+  expect(await page.evaluate(() => $('#toast').textContent)).toMatch(/déjà compacte/);
+  await page.evaluate(() => undo());
+  expect((await snap()).json).toBe(a.json);
+});
