@@ -74,9 +74,11 @@ function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); retur
 function checkPw(u, pw) { try { return crypto.timingSafeEqual(crypto.scryptSync(String(pw), u.salt, 64), Buffer.from(u.hash, 'hex')); } catch { return false; } }
 const validLogin = s => typeof s === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(s);
 const validPw = s => typeof s === 'string' && s.length >= 12 && s.length <= 200;
+// Mot de passe absent = champ vidé en route (extension du navigateur), à ne pas confondre avec un mot de passe trop court
+const pwError = (s, short) => validPw(s) ? '' : typeof s !== 'string' || !s ? 'Mot de passe non reçu par le serveur : une extension du navigateur l\'a peut-être bloqué' : s.length > 200 ? 'Mot de passe trop long (200 caractères maximum)' : short || 'Mot de passe trop court (12 caractères minimum)';
 function createUser({ username, name, password, admin, role }) {
   if (!validLogin(username)) throw new Error('Identifiant invalide (2–32 caractères : lettres, chiffres, . _ -)');
-  if (!validPw(password)) throw new Error('Mot de passe trop court (12 caractères minimum)');
+  if (!validPw(password)) throw new Error(pwError(password));
   if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Cet identifiant existe déjà');
   const u = { id: uid(), username, name: String(name || username).slice(0, 60), role: ACC_ROLES.includes(role) ? role : (admin ? 'admin' : 'member'), color: COLORS[users.length % COLORS.length], created: Date.now(), ...hashPw(password) };
   users.push(u); saveUsers(); return u;
@@ -1185,7 +1187,7 @@ async function handle(req, res) {
 
   if (p === '/api/me/password' && m === 'POST') {
     if (!checkPw(me, body.old)) return send(res, 403, { error: 'Mot de passe actuel incorrect' });
-    if (!validPw(body.password)) return send(res, 400, { error: 'Nouveau mot de passe trop court (12 caractères minimum)' });
+    if (!validPw(body.password)) return send(res, 400, { error: pwError(body.password, 'Nouveau mot de passe trop court (12 caractères minimum)') });
     Object.assign(me, hashPw(body.password)); saveUsers(); audit(req, me, 'motdepasse', 'Changé par l\'utilisateur');
     const cur = sessKeyOf(req); dropSessions((x, k) => x.uid === me.id && k !== cur);
     return send(res, 200, { ok: true });
@@ -1215,7 +1217,7 @@ async function handle(req, res) {
       return send(res, 200, { ok: true });
     }
     if (m === 'PATCH') {
-      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: 'Mot de passe trop court (12 caractères minimum)' }); Object.assign(u, hashPw(body.password)); delete u.ssoOnly; dropSessions(x => x.uid === u.id); }
+      if (body.password !== undefined) { if (!validPw(body.password)) return send(res, 400, { error: pwError(body.password) }); Object.assign(u, hashPw(body.password)); delete u.ssoOnly; dropSessions(x => x.uid === u.id); }
       if (body.name) u.name = String(body.name).slice(0, 60);
       if (body.role !== undefined) {
         if (!ACC_ROLES.includes(body.role)) return send(res, 400, { error: 'Rôle invalide' });
