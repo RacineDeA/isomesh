@@ -1,13 +1,19 @@
-# Compteur de téléchargements de l'image Docker (ghcr.io/racinedea/isomesh) pour le badge des READMEs.
-# GitHub n'expose ce nombre dans aucune API : il est lu une fois par jour sur la page publique du paquet,
-# puis écrit dans docker.json sur la branche « compteurs » (format « endpoint » de shields.io).
-# Aucune action tierce : seulement curl et git, avec le jeton du workflow limité à cette écriture.
+# Compteurs de téléchargements des badges des READMEs, écrits une fois par jour sur la branche « compteurs »
+# (format « endpoint » de shields.io) :
+#  - docker.json : image Docker (ghcr.io/racinedea/isomesh). GitHub n'expose ce nombre dans aucune API :
+#    il est lu sur la page publique du paquet ;
+#  - telechargements.json : fichiers de toutes les versions publiées, lus dans l'API de GitHub avec le jeton du
+#    workflow. Le badge direct de shields.io passe par ses jetons partagés et affiche « invalid » quand GitHub les refuse.
+# Aucune action tierce : seulement curl, gh et git, avec le jeton du workflow limité à cette écriture.
 name: Compteurs
 
 on:
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/compteurs.yml]
 
 permissions:
   contents: write
@@ -17,12 +23,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  docker:
+  compteurs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Lire le nombre de téléchargements du paquet
-        id: lire
+      - name: Lire le nombre de téléchargements des versions publiées
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].assets[].download_count' | awk '{ t += $1 } END { print t + 0 }')
+          [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::Nombre de téléchargements des versions illisible"; exit 1; }
+          msg=$(awk -v n="$n" 'BEGIN{ if (n < 1000) print n; else if (n < 1e6) { s = sprintf("%.1fk", n/1000); sub(/\.0k$/, "k", s); print s } else { s = sprintf("%.1fM", n/1e6); sub(/\.0M$/, "M", s); print s } }')
+          printf '{"schemaVersion":1,"label":"downloads","message":"%s","color":"22C55E","total":%s}\n' "$msg" "$n" > "$RUNNER_TEMP/telechargements.json"
+          echo "Téléchargements des versions : $n"
+
+      # même si l'étape précédente a échoué : un compteur en panne ne doit pas bloquer l'autre
+      - name: Lire le nombre de téléchargements de l'image Docker
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           n=$(curl -fsSL --retry 3 "https://github.com/${GITHUB_REPOSITORY_OWNER}/${GITHUB_REPOSITORY#*/}/pkgs/container/isomesh" | tr -d '\n' \
@@ -33,7 +51,8 @@ jobs:
           printf '{"schemaVersion":1,"label":"docker","message":"%s","color":"2496ED","total":%s}\n' "$msg" "$n" > "$RUNNER_TEMP/docker.json"
           echo "Téléchargements de l'image : $n"
 
-      - name: Écrire docker.json sur la branche compteurs
+      - name: Écrire les compteurs sur la branche compteurs
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -43,8 +62,9 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin compteurs; then git checkout -q -b compteurs FETCH_HEAD; else git switch -q --orphan compteurs; fi
-          cp "$RUNNER_TEMP/docker.json" docker.json
-          git add docker.json
-          if git diff --cached --quiet; then echo "Compteur inchangé"; exit 0; fi
-          git commit -q -m "Compteur de téléchargements de l'image Docker : $(grep -o '"total":[0-9]*' docker.json | cut -d: -f2)"
+          for f in docker.json telechargements.json; do
+            if [ -f "$RUNNER_TEMP/$f" ]; then cp "$RUNNER_TEMP/$f" "$f"; git add "$f"; fi
+          done
+          if git diff --cached --quiet; then echo "Compteurs inchangés"; exit 0; fi
+          git commit -q -m "Compteurs de téléchargements : $(grep -o '"total":[0-9]*' ./*.json | sed 's|^\./||; s|\.json:"total":| |' | paste -sd, -)"
           git push -q origin compteurs
