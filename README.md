@@ -250,6 +250,7 @@ Avec Compose : `git pull`, puis `docker compose up -d --build`.
 - **Éditeur vide après un build sous Windows** (fins de ligne Windows dans le clone) : corrigé depuis le 15/12/2026, faites `git pull` et reconstruisez avec `--no-cache`.
 - **« name is already in use »** au `docker run` : l'ancien conteneur existe encore, faites `docker rm -f isomesh` avant.
 - **« port is already allocated »** : un autre programme utilise le port 8080, changez `-p 8080:8080` en `-p 8090:8080`.
+- **« Envoi du mot de passe bloqué »** à la création du compte : une extension du navigateur refuse l'envoi d'un mot de passe en HTTP. Ouvrez la page en navigation privée (sans extensions), ou désactivez l'extension pour ce site. Hors de la machine elle-même, préférez HTTPS.
 - **Mes schémas ont disparu** : le conteneur a été recréé avec un autre volume (`-v` oublié ou nom différent). `docker volume ls` liste les volumes : recréez le conteneur avec le bon nom après `-v`.
 - **Copie brute du volume**, en plus des sauvegardes chiffrées (l'image n'a pas de shell, on passe par une petite image `alpine`) :
   ```bash

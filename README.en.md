@@ -252,6 +252,7 @@ With Compose: `git pull`, then `docker compose up -d --build`.
 - **Empty editor after a build on Windows** (Windows line endings in the clone): fixed since 15/12/2026, run `git pull` and rebuild with `--no-cache`.
 - **"name is already in use"** on `docker run`: the old container still exists, run `docker rm -f isomesh` first.
 - **"port is already allocated"**: another program uses port 8080, change `-p 8080:8080` to `-p 8090:8080`.
+- **Password blocked by a browser extension** when creating the account: the extension refuses to send a password over HTTP. Open the page in a private window (without extensions), or turn the extension off for this site. Beyond the machine itself, prefer HTTPS.
 - **My diagrams are gone**: the container was recreated with another volume (`-v` forgotten or a different name). `docker volume ls` lists the volumes: recreate the container with the right name after `-v`.
 - **Raw copy of the volume**, on top of the encrypted backups (the image has no shell, so a small `alpine` image is used):
   ```bash
