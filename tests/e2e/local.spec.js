@@ -1,5 +1,6 @@
 // Mode local (fichier ouvert sans serveur) : édition, annulation, vues, exports, sauvegarde automatique, contrôles
 const { test, expect, tileXY, dragTiles } = require('./fixtures');
+const fs = require('fs');
 
 const items = (page, kind) => page.evaluate(k => page().items.filter(i => !k || i.kind === k).map(i => ({ ...i })), kind);
 async function blankPage(page) {
@@ -212,4 +213,23 @@ test('noms piégés : une page, une baie ou un calque contenant du HTML reste du
   await expect(page.locator('#props [data-field="layer"] option').nth(1)).toHaveText('Calque ' + P);
   await expect(page.locator('#props img')).toHaveCount(0);
   expect(await page.evaluate(() => window.__piege)).toBeUndefined();
+});
+
+test('exports draw.io, Mermaid et Markdown : un nom contenant « < » et « > » garde tout son texte', async ({ localPage: page }) => {
+  await page.evaluate(d => loadDoc(d), { v: 1, title: 'Lab', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items: [
+    { kind: 'zone', id: 'z1', x: 0, y: 0, w: 5, h: 5, label: 'Serveurs <prod> & R&D', cidr: '10.0.0.0/24' },
+    { kind: 'node', id: 'n1', icon: 'server', x: 1, y: 1, label: 'SRV <web>' }, { kind: 'node', id: 'n2', icon: 'switch', x: 7, y: 1, label: 'SW' },
+    { kind: 'conn', id: 'c1', from: { id: 'n1' }, to: { id: 'n2' }, label: 'Lien <principal>' }] }] });
+  const lire = async format => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(f => EXPORTX[f](), format)]);
+    return fs.readFileSync(await dl.path(), 'utf8');
+  };
+  // draw.io affiche ces libellés comme du HTML : le texte affiché doit être celui du schéma
+  const affiches = await page.evaluate(x => [...new DOMParser().parseFromString(x, 'application/xml').querySelectorAll('mxCell[value]')]
+    .map(c => new DOMParser().parseFromString(c.getAttribute('value'), 'text/html').body.textContent), await lire('drawio'));
+  expect(affiches).toEqual(expect.arrayContaining(['Serveurs <prod> & R&D  ·  10.0.0.0/24', 'SRV <web>', 'Lien <principal>']));
+  const mermaid = await lire('mermaid');
+  for (const t of ['Serveurs #lt;prod#gt; #amp; R#amp;D', 'SRV #lt;web#gt;', 'Lien #lt;principal#gt;']) expect(mermaid).toContain(t);
+  const md = await lire('md');
+  for (const t of ['Serveurs \\<prod> & R&D', 'SRV \\<web>', 'Lien \\<principal>']) expect(md).toContain(t);
 });
