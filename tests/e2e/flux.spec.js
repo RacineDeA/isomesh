@@ -103,6 +103,18 @@ test('matrice des flux : neuf zones aux noms longs se voient en entier, sans dé
   await expect(page.locator('#flDet')).toContainText('Siège · Serveurs');
 });
 
+test('matrice des flux : sur une petite matrice, le détail d\'une case s\'affiche à droite du tableau', async ({ localPage: page }) => {
+  const items = ['Utilisateurs', 'Serveurs', 'DMZ'].map((label, i) => ({ kind: 'zone', id: 'z' + i, x: i * 8, y: 0, w: 6, h: 6, label, cidr: `10.0.${i}.0/24` }));
+  await page.evaluate(d => loadDoc(d), { v: 1, title: 'Lab', customIcons: [], pages: [{ id: 'p1', name: 'Page 1', items }] });
+  await page.evaluate(() => openInventory('flux'));
+  await page.locator('td[data-flc="z0|z1"]').click();
+  await expect(page.locator('#flDet')).toContainText('Serveurs');
+  await expect(page.locator('.fl-wrap')).not.toHaveClass(/stack/);
+  const t = await page.locator('.fl-m').boundingBox(), d = await page.locator('#flDet').boundingBox();
+  expect(d.x).toBeGreaterThanOrEqual(t.x + t.width);
+  expect(Math.abs(d.y - t.y)).toBeLessThan(20);
+});
+
 test('matrice des flux : un « any → any » autorisé apparaît dans chaque case, la règle « Implicit Deny » d\'un CSV n\'est pas importée', async ({ localPage: page }) => {
   await page.evaluate(d => loadDoc(d), DOC);
   const fs = require('fs'), os = require('os'), path = require('path');

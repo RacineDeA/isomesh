@@ -200,3 +200,16 @@ test('masquer et réafficher la bibliothèque d\'icônes, sans décaler le sché
   await page.click('#tools .lib-show');
   await expect(page.locator('#lib .tile[data-icon="server"]')).toBeVisible();
 });
+
+test('noms piégés : une page, une baie ou un calque contenant du HTML reste du texte dans la fiche d\'un équipement', async ({ localPage: page }) => {
+  const P = '</option></select><img src=x onerror="window.__piege=1">';
+  await page.evaluate(d => loadDoc(d), { v: 1, title: 'Lab', customIcons: [], pages: [{ id: 'p1', name: 'Page ' + P,
+    layers: [{ id: 'base', name: 'Principal', visible: true }, { id: 'c2', name: 'Calque ' + P, visible: true }],
+    items: [{ kind: 'node', id: 'r1', icon: 'rack', x: 6, y: 1, label: 'Baie ' + P }, { kind: 'node', id: 'n1', icon: 'server', x: 1, y: 1, label: 'SRV' }] }] });
+  await page.evaluate(() => { S.sel = new Set(['n1']); render(); });
+  // les noms s'affichent tels quels dans les listes déroulantes
+  await expect(page.locator('#props [data-field="info.rack"] option').nth(1)).toHaveText(`Baie ${P} · Page ${P}`);
+  await expect(page.locator('#props [data-field="layer"] option').nth(1)).toHaveText('Calque ' + P);
+  await expect(page.locator('#props img')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__piege)).toBeUndefined();
+});
