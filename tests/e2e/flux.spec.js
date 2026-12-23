@@ -142,6 +142,20 @@ test('matrice des flux : export CSV de politique FortiGate, objets et services r
   expect(await page.evaluate(() => page().items.filter(i => i.kind === 'zone').map(z => [z.label, !!z.dashed]))).toEqual([['INVITES', true], ['DMZ', false], ['LAN', false]]);
 });
 
+test('matrice des flux : export CSV FortiGate dont les groupes se citent en boucle, repris sans figer la page', async ({ localPage: page }) => {
+  const N = 40, G = [...Array(N).keys()], L = c => c.map(x => `"${x}"`).join(',');
+  const csv = [L(['#', 'Name', 'From', 'To', 'Source', 'Destination', 'Service', 'Action']), L(['1', 'Boucle', 'lan', 'wan1', 'GRP-0', 'all', 'GSVC-0', 'Accept']), '',
+    L(['Address']), L(['', 'Name', 'Type', 'Details']), ...G.map(i => L(['', 'HOTE-' + i, 'Address', `IP/MASK:10.0.9.${i + 1}/255.255.255.255`])),
+    ...G.map(i => L(['', 'GRP-' + i, 'Address Group', ['HOTE-' + i, ...G.map(j => 'GRP-' + j)].join(', ')])), '',
+    L(['Service']), L(['', 'Name', 'Type', 'Details']), ...G.map(i => L(['', 'SVC-' + i, 'Service', 'TCP/' + (8000 + i)])),
+    ...G.map(i => L(['', 'GSVC-' + i, 'Firewall Group', ['SVC-' + i, ...G.map(j => 'GSVC-' + j)].join(', ')]))].join('\n');
+  const r = await page.evaluate(t => { S.doc.flows = []; const t0 = performance.now(); FLOWCSV.apply(parseCSV(t), 'boucle.csv');
+    return { ms: performance.now() - t0, src: S.doc.flows.map(f => FLOWS.eName(f.src)), ports: [...new Set(S.doc.flows.map(f => f.ports))] }; }, csv);
+  expect(r.src).toEqual(G.map(i => `10.0.9.${i + 1}/32`));
+  expect(r.ports).toEqual([G.map(i => 8000 + i).join(', ')]);
+  expect(r.ms).toBeLessThan(5000);
+});
+
 test('matrice des flux : un bouton supprime d\'un coup tous les flux de la liste (ou ceux de la case filtrée), annulable', async ({ localPage: page }) => {
   await page.evaluate(d => loadDoc(d), DOC);
   await page.evaluate(() => { S.doc.flows = []; commit(); openInventory('flux'); $('#toast').textContent = ''; });
