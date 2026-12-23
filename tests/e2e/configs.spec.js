@@ -188,6 +188,24 @@ test('règles de pare-feu ajoutées à la matrice d\'un schéma existant, sans d
   expect(await page.evaluate(() => S.doc.flows.length)).toBe(9);
 });
 
+// groupes d'adresses et de services qui se citent tous entre eux : sans garde, le nombre de chemins explose et la page reste figée
+test('FortiGate : des groupes qui se citent en boucle ne figent pas l\'import, chaque membre est repris une fois', async ({ localPage: page }) => {
+  const N = 40, G = [...Array(N).keys()], ed = (n, l) => `    edit "${n}"\n        set ${l}\n    next`, bloc = (n, l) => `config ${n}\n${l.join('\n')}\nend`;
+  const conf = ['#config-version=FGT60F-7.2.5-FW-build1517', 'config system global\n    set hostname "FW-BOUCLE"\nend',
+    bloc('system interface', [ed('internal1', 'ip 10.0.2.1 255.255.255.0'), ed('wan1', 'ip 203.0.113.2 255.255.255.0')]),
+    bloc('firewall address', G.map(i => ed('HOTE-' + i, `subnet 10.0.9.${i + 1} 255.255.255.255`))),
+    bloc('firewall addrgrp', G.map(i => ed('GRP-' + i, `member "HOTE-${i}" ${G.map(j => `"GRP-${j}"`).join(' ')}`))),
+    bloc('firewall service custom', G.map(i => ed('SVC-' + i, `tcp-portrange ${8000 + i}`))),
+    bloc('firewall service group', G.map(i => ed('GSVC-' + i, `member "SVC-${i}" ${G.map(j => `"GSVC-${j}"`).join(' ')}`))),
+    bloc('firewall policy', [ed('1', 'name "Boucle"\n        set srcintf "internal1"\n        set dstintf "wan1"\n        set action accept\n        set srcaddr "GRP-0"\n        set dstaddr "all"\n        set service "GSVC-0"')])].join('\n');
+  const r = await page.evaluate(t => { S.doc.flows = []; const t0 = performance.now(), d = CFGIMP.parse(t); CFGIMP.run([{ name: 'FW-BOUCLE.conf', text: t }]);
+    return { ms: performance.now() - t0, src: d.rules[0].src.map(x => x.cidr), ports: d.rules[0].svc.flatMap(x => x.ports), flux: S.doc.flows.length }; }, conf);
+  expect(r.src).toEqual(G.map(i => `10.0.9.${i + 1}/32`));
+  expect(r.ports).toEqual(G.map(i => String(8000 + i)));
+  expect(r.flux).toBe(N);
+  expect(r.ms).toBeLessThan(5000);
+});
+
 test('un fichier de configuration ouvert ou glissé seul est reconnu ; un texte quelconque ne l\'est pas', async ({ localPage: page }) => {
   await page.locator('#fAny').setInputFiles(CFG('SW-ETAGE1-ios.txt'));
   await page.waitForFunction(() => /configurations/.test($('#toast').textContent));

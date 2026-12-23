@@ -4302,10 +4302,16 @@ const CFGIMP={
     const P=(/^\d+$/.test(proto)?{6:'tcp',17:'udp',1:'icmp'}[proto]||'ip':proto).toUpperCase();
     if(objSvc)svc=objSvc;else if(P==='TCP'||P==='UDP')svc=[{p:P,ports:ports&&ports.length?ports:['*']}];else if(P==='ICMP')svc=[{p:'ICMP',ports:[]}];else svc=[{p:'IP',ports:[]}];
     return{src,dst,svc,act:act==='permit'?'allow':'deny',on:!inactive}},
-  expandAddr(d,name,depth=0){const l=d.addr[name];if(!l){if(d.grp[name])return d.grp[name].flatMap(n=>depth<8?this.expandAddr(d,n,depth+1):[]);return/^(all|any)$/i.test(name)?[{any:true}]:[{unknown:name}]}
-    return l.flatMap(e=>e.ref?(depth<8?this.expandAddr(d,e.ref,depth+1):[]):[e]).map(e=>({...e,name:l.length===1&&!e.any?name:e.name}))},
-  expandSvc(d,name,depth=0){const l=d.svc[name];if(l)return l.flatMap(e=>e.ref?(depth<8?this.expandSvc(d,e.ref,depth+1):[]):[e]);
-    if(d.sgrp[name])return d.sgrp[name].flatMap(n=>depth<8?this.expandSvc(d,n,depth+1):[]);const s=this.svcName(name);return s?[s]:[{unres:name}]},
+  /* Un groupe peut en citer d'autres, parfois en boucle. « seen » retient ceux déjà dépliés : chacun n'est lu qu'une fois, car en suivant
+     tous les chemins possibles leur nombre explose et la page se fige. GRPDEEP borne la pile sur un fichier piégé (groupes emboîtés à l'infini). */
+  GRPDEEP:200,
+  again(name,seen,depth){if(depth>this.GRPDEEP||seen.has(name))return true;seen.add(name);return false},
+  expandAddr(d,name,seen=new Set(),depth=0){const l=d.addr[name],g=!l&&d.grp[name];if(!l&&!g)return/^(all|any)$/i.test(name)?[{any:true}]:[{unknown:name}];
+    if((g||l.some(e=>e.ref))&&this.again(name,seen,depth))return[];if(g)return g.flatMap(n=>this.expandAddr(d,n,seen,depth+1));
+    return l.flatMap(e=>e.ref?this.expandAddr(d,e.ref,seen,depth+1):[e]).map(e=>({...e,name:l.length===1&&!e.any?name:e.name}))},
+  expandSvc(d,name,seen=new Set(),depth=0){const l=d.svc[name],g=!l&&d.sgrp[name];if(!l&&!g){const s=this.svcName(name);return s?[s]:[{unres:name}]}
+    if((g||l.some(e=>e.ref))&&this.again(name,seen,depth))return[];
+    return g?g.flatMap(n=>this.expandSvc(d,n,seen,depth+1)):l.flatMap(e=>e.ref?this.expandSvc(d,e.ref,seen,depth+1):[e])},
   /* ---- Fortinet FortiOS : arbre config / edit / set ---- */
   ftree(t){const all=[],root={set:{},sub:[]},st=[{node:root}];
     for(const raw of t.split('\n')){const l=raw.trim();if(!l||l[0]==='#')continue;const w=this.words(l),top=st[st.length-1];
@@ -5023,9 +5029,10 @@ const FLOWCSV={
         else if(/fqdn|wildcard|geograph|country|dynamic/i.test(det+' '+type))addr.set(name,{v:'internet'})}}
     return{addr,svc,ugrp,
       vipSvc(cell){const l=String(cell||'').split(',').map(x=>addr.get(k(x))).filter(a=>a&&a.port).map(a=>a.port);return l.length?l:null},
-      res(n,dp=0){const x=k(n);if(ugrp.has(x))return[];const a=addr.get(x);if(!a)return null;if(a.members)return dp>8?[]:a.members.flatMap(m=>this.res(m,dp+1)||[m]);return[a.v]},
+      /* groupes qui se citent en boucle : chacun n'est déplié qu'une fois (voir CFGIMP.expandAddr) */
+      res(n,seen=new Set(),dp=0){const x=k(n);if(ugrp.has(x))return[];const a=addr.get(x);if(!a)return null;if(a.members)return CFGIMP.again(x,seen,dp)?[]:a.members.flatMap(m=>this.res(m,seen,dp+1)||[m]);return[a.v]},
       /* « TCP/5070:5060, UDP/5070:5060 » (port destination:source), « ICMP / 8:ANY », « IP/0 », « TCP/1-65535 » */
-      svcOf(n,dp=0){const x=svc.get(k(n));if(!x)return null;if(x.members)return dp>8?[]:x.members.flatMap(m=>this.svcOf(m,dp+1)||[CFGIMP.svcName(m)||{unres:m}]);const l=[];
+      svcOf(n,seen=new Set(),dp=0){const x=svc.get(k(n));if(!x)return null;if(x.members)return CFGIMP.again(k(n),seen,dp)?[]:x.members.flatMap(m=>this.svcOf(m,seen,dp+1)||[CFGIMP.svcName(m)||{unres:m}]);const l=[];
         for(const m of x.det.matchAll(/\b(TCP|UDP|SCTP|ICMP6?|IP)\s*\/\s*([^A-Za-z]*)/gi)){const p=m[1].toUpperCase();
           if(p==='IP'){l.push(parseInt(m[2])===1?{p:'ICMP',ports:[]}:{p:'IP',ports:[]});continue}if(/ICMP/.test(p)){l.push({p:'ICMP',ports:[]});continue}if(p==='SCTP')continue;
           const ports=m[2].split(',').map(y=>y.trim().split(':')[0]).filter(y=>/^\d+(-\d+)?$/.test(y)).map(y=>/^[01]-65535$/.test(y)?'*':y);l.push({p,ports:ports.length?ports:['*']})}
