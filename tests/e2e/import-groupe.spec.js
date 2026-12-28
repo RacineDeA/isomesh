@@ -31,6 +31,8 @@ const pick = async (page, files) => {
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => BULK.pick())]);
   await fc.setFiles(files);
   await page.waitForSelector('[data-bgo]');
+  // présentation en une page ; celle en deux pages a ses propres tests (import-propre.spec.js)
+  if (await page.locator('[data-btidy]').count()) await page.locator('[data-btidy]').uncheck();
 };
 const recap = page => page.evaluate(() => [...document.querySelectorAll('.blk-l h5')].map(h => {
   const out = [h.textContent.split(' — ')[0]];
