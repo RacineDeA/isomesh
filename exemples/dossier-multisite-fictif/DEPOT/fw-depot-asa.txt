@@ -1,0 +1,35 @@
+: Saved
+ASA Version 9.16(4)
+hostname FW-DEPOT
+!
+interface GigabitEthernet1/1
+ description Fibre operateur
+ nameif outside
+ security-level 0
+ ip address 198.51.100.90 255.255.255.248
+!
+interface GigabitEthernet1/2
+ nameif inside
+ security-level 100
+ ip address 172.20.5.254 255.255.255.0
+!
+interface GigabitEthernet1/3
+ description Atelier
+ nameif atelier
+ security-level 50
+ ip address 192.168.1.1 255.255.255.0
+!
+object network LAN-DEPOT
+ subnet 172.20.5.0 255.255.255.0
+object network SRV-SIEGE
+ subnet 10.10.20.0 255.255.255.0
+access-list VPN-SIEGE extended permit ip object LAN-DEPOT object SRV-SIEGE
+access-list OUTSIDE-IN extended permit tcp any host 172.20.5.20 eq 3389
+access-group OUTSIDE-IN in interface outside
+route outside 0.0.0.0 0.0.0.0 198.51.100.89 1
+crypto map CARTE 10 match address VPN-SIEGE
+crypto map CARTE 10 set peer 198.51.100.10
+crypto map CARTE interface outside
+dhcpd address 172.20.5.100-172.20.5.150 inside
+dhcpd enable inside
+: end

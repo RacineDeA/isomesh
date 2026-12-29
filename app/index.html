@@ -2771,7 +2771,7 @@ function runChecks(){const out=[],byIp=new Map(),fed=new Set();
     zs.forEach((a,i)=>{const ca=parseCidr(a.cidr);if(!ca)return out.push({sev:'err',msg:`Zone « ${a.label} » : sous-réseau invalide « ${a.cidr} »`,id:a.id,p});
       const gp=gwProblem(a,ca);if(gp)out.push({sev:'err',msg:FE(`Zone « ${a.label} » : `,`Zone "${a.label}": `)+gp,id:a.id,p});
       for(const b of zs.slice(i+1)){const cb=parseCidr(b.cidr);if(cb&&(inCidr(ca.net,cb)||inCidr(cb.net,ca)))out.push({sev:'warn',msg:`Les sous-réseaux de « ${a.label} » (${a.cidr}) et « ${b.label} » (${b.cidr}) se chevauchent`,id:b.id,p})}});
-    const{ap}=articulation(p);for(const id of ap){const n=p.items.find(i=>i.id===id);if(n)out.push({sev:'info',msg:`Point de défaillance unique : ${nodeName(n)} (sa panne isole une partie du réseau)`,id,p})}}
+    const{ap}=articulation(p);for(const id of ap){const n=p.items.find(i=>i.id===id);/* même équipement sur plusieurs pages : signalé une fois */if(n&&!out.some(x=>x.spof===nodeName(n)))out.push({sev:'info',msg:`Point de défaillance unique : ${nodeName(n)} (sa panne isole une partie du réseau)`,id,p,spof:nodeName(n)})}}
   /* matrice des flux : contrôlée dès qu'elle est utilisée sur ce schéma */
   if(Array.isArray(S.doc.flows))out.push(...FLOWS.checks());
   const o={err:0,warn:1,info:2};return out.sort((a,b)=>o[a.sev]-o[b.sev])}
@@ -2802,7 +2802,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
      Arrive quand un même réseau est importé deux fois (pare-feu, puis switchs, sur une autre page). */
   canon(){const m=new Map(),by=new Map(),al=new Map();
     for(const{z}of this.zones()){const c=parseCidr(z.cidr||''),k=c?c.net+'/'+c.bits:null;
-      if(k&&by.has(k)){const c0=by.get(k);m.set(z.id,c0);al.get(c0).push(z)}else{if(k)by.set(k,z.id);m.set(z.id,z.id);al.set(z.id,[])}}
+      /* deux sites d'un même client peuvent avoir le même réseau local : ils ne sont pas regroupés */const c0=k&&(by.get(k)||[]).find(x=>!x.site||!z.site||x.site===z.site);if(c0){m.set(z.id,c0.id);al.get(c0.id).push(z)}else{if(k)(by.get(k)||by.set(k,[]).get(k)).push(z);m.set(z.id,z.id);al.set(z.id,[])}}
     this._al=al;return this._cz=m},
   cz(id){const m=this._cz||this.canon();return m.get(id)||id},
   /* autres zones regroupées sous la zone k (même réseau) */
@@ -2868,7 +2868,7 @@ const FLOWS={st:{view:'matrix',edit:null,cell:null},
       if(f.review&&f.review<today)add('warn',FE('date de revue dépassée ('+f.review+')','review date passed ('+f.review+')'),f);
       if(f.enc!=='oui'){const cl=this.ports(f.ports).flatMap(([a,b])=>Object.keys(this.CLEAR).filter(p=>p>=a&&p<=b).map(p=>this.CLEAR[p]));if(cl.length)add('warn',FE('protocole en clair ('+[...new Set(cl)].join(', ')+') : préférez sa version chiffrée','clear-text protocol ('+[...new Set(cl)].join(', ')+'): prefer its encrypted version'),f)}
       if(A==='internet'&&B&&B!=='internet'&&B!=='*'){const z=findItem(B);if(z&&!this.isDmz(z.it))add('warn',FE(`entrant depuis Internet vers « ${z.it.label} » : un service exposé doit être placé en DMZ`,`inbound from the Internet to "${z.it.label}": an exposed service belongs in a DMZ`),f)}
-      if(A&&B&&A!==B&&A!=='*'&&B!=='*'&&!joined.has([A,B].sort().join('|')))add('warn',FE(`aucun chemin dessiné entre « ${this.zName(A)} » et « ${this.zName(B)} »`,`no path drawn between "${this.zName(A)}" and "${this.zName(B)}"`),f)}
+      const sA=(findItem(A)||{it:{}}).it.site,sB=(findItem(B)||{it:{}}).it.site;/* deux sites : pages séparées, reliés par la vue d'ensemble */if(A&&B&&A!==B&&A!=='*'&&B!=='*'&&!(sA&&sB&&sA!==sB)&&!joined.has([A,B].sort().join('|')))add('warn',FE(`aucun chemin dessiné entre « ${this.zName(A)} » et « ${this.zName(B)} »`,`no path drawn between "${this.zName(A)}" and "${this.zName(B)}"`),f)}
     /* même réseau dessiné deux fois : regroupé dans la matrice, à fusionner sur le schéma */
     for(const[k,al]of this._al||[])if(al.length){const z=findItem(k);if(z)out.push({sev:'info',msg:FE(`Même réseau ${z.it.cidr} dans plusieurs zones : « ${[z.it,...al].map(x=>x.label||'Zone').join(' », « ')} » (regroupées dans la matrice ; importez les configurations en une seule fois pour n'avoir qu'une zone)`,`Same network ${z.it.cidr} in several zones: "${[z.it,...al].map(x=>x.label||'Zone').join('", "')}" (merged in the matrix; import the configurations in one go to get a single zone)`),p:pg})}
     /* zones reliées sur le schéma sans aucun flux documenté entre elles */
@@ -4173,7 +4173,7 @@ const CFGIMP={
     return null},
   /* ---- outils communs ---- */
   dev(fmt){return{fmt,vendor:{ios:'Cisco',nxos:'Cisco',asa:'Cisco',fortios:'Fortinet',pfsense:'Netgate',opnsense:'Deciso',junos:'Juniper',sonicos:'SonicWall',dlink:'D-Link',meraki:'Cisco Meraki'}[fmt]||'',
-    os:this.FMT[fmt]||'',model:'',host:'',kind:'',l3:false,ifs:[],vlans:{},gw:[],hosts:[],rules:[],zones:{},addr:{},grp:{},svc:{},sgrp:{},routes:[],nat:[],own:new Map()}},
+    os:this.FMT[fmt]||'',model:'',host:'',kind:'',l3:false,ifs:[],vlans:{},gw:[],hosts:[],rules:[],zones:{},addr:{},grp:{},svc:{},sgrp:{},routes:[],nat:[],own:new Map(),vpn:[],pools:[],ssl:null}},
   ifc(d,name){let i=d.ifs.find(x=>x.name===name);if(!i){i={name,desc:'',addrs:[],vlan:'',access:'',trunk:[],down:false,zone:'',wan:false,dhcp:false};d.ifs.push(i)}return i},
   len(m){if(/^\d+$/.test(m))return Math.min(32,+m);const n=ip2n(m);if(n==null)return null;let b=0;for(let k=31;k>=0;k--){if(n&(1<<k))b++;else break}return b},
   /* masque inverse des ACL Cisco (0.0.0.255) */
@@ -4190,6 +4190,11 @@ const CFGIMP={
   natTxt(x){const ep=(a,p)=>(a||'?')+(p&&p!=='*'?':'+p:''),on=x.ifn?FE(' (sur ',' (on ')+x.ifn+')':'';
     if(x.type==='snat')return FE('sources ','sources ')+(x.int||FE('toutes','any'))+' → '+(x.ext||FE('adresse de l\'interface','interface address'))+(x.ifn?FE(' (sortie ',' (out ')+x.ifn+')':'');
     return(x.proto?x.proto+' ':'')+ep(x.ext,x.eport)+' → '+ep(x.int,x.iport)+(x.type==='static'?' (1:1)':'')+on+(x.fromN?FE(' (depuis ',' (from ')+x.fromN+')':'')},
+  /* réseaux d'un objet, d'un groupe ou d'une adresse littérale : « 10.0.0.0/24 » ou plage « a-b » */
+  cidrs(d,n){n=String(n||'').trim();if(!n)return[];const l=parseCidr(n)?[{cidr:n}]:ip2n(n)!=null?[{cidr:n+'/32'}]:this.expandAddr(d,n);return[...new Set(l.map(x=>x.cidr?this.net(x.cidr.split('/')[0],+x.cidr.split('/')[1]):x.range?x.range.join('-'):'').filter(Boolean))].slice(0,60)},
+  /* tunnel IPsec de site à site : nom, adresses d'en face, réseaux annoncés ; ni clé ni identifiant */
+  vpnAdd(d,o){if(d.vpn.length>=200)return;d.vpn.push({name:String(o.name||'').slice(0,60),peers:[...new Set((o.peers||[]).map(x=>String(x||'').trim().slice(0,80)).filter(x=>x&&x!=='0.0.0.0'))],local:[...new Set(o.local||[])],remote:[...new Set(o.remote||[])],on:o.on!==false})},
+  poolAdd(d,a,b,o={}){if(ip2n(a)==null||ip2n(b)==null||d.pools.length>=300)return;d.pools.push({a,b,desc:String(o.desc||'').slice(0,60),on:o.on!==false})},
   /* adresse d'un nom d'objet (ou adresse littérale) : « 10.0.0.5 », « 10.0.0.0/24 » ou « » */
   firstAddr(d,n){n=String(n||'').trim();if(!n||/^(any|all|original|tout)$/i.test(n))return'';if(ip2n(n)!=null)return n;if(parseCidr(n)){const c=this.net(n.split('/')[0],+n.split('/')[1]);return/\/32$/.test(c)?c.slice(0,-3):c}
     const e=this.expandAddr(d,n).find(x=>x.cidr||x.range);if(!e)return'';if(e.range)return e.range[0]+(e.range[1]&&e.range[1]!==e.range[0]?'-'+e.range[1]:'');return/\/32$/.test(e.cidr)?e.cidr.slice(0,-3):e.cidr},
@@ -4296,6 +4301,12 @@ const CFGIMP={
     /* ACL appliquées aux interfaces → règles */
     for(const a of applied){const L=acl[a.acl];if(!L)continue;
       for(const e of L){const r=this.ace(e.s,e.std,d,fmt);if(!r)continue;r.from=a.dir==='in'&&a.ifn?[a.ifn]:[];r.to=a.dir==='out'&&a.ifn?[a.ifn]:[];r.name=a.acl;d.rules.push(r)}}
+    /* VPN : « crypto map » (IOS en bloc, ASA à plat) et interfaces Tunnel */
+    {const cm=new Map();for(const b of B){const m=b.h.match(/^crypto map (\S+) (\d+)\s*(.*)$/);if(m){const x=cm.get(m[1]+m[2])||cm.set(m[1]+m[2],{name:m[1]+' '+m[2],peers:[],acl:''}).get(m[1]+m[2]);for(const l of[m[3],...b.k]){let q;if((q=l.match(/^set peer (.+)$/)))x.peers.push(...q[1].split(/\s+/).map(v=>ipOf(v)||'').filter(Boolean));else if((q=l.match(/^match address (\S+)/)))x.acl=q[1];else if((q=l.match(/^description (.+)$/)))x.name=q[1]}}
+        const t=b.h.match(/^interface (Tunnel\S*)/i),k=t&&b.k.map(l=>l.match(/^tunnel destination (\S+)/)).find(Boolean);if(k){const i=d.ifs.find(x=>x.name.toLowerCase()===t[1].toLowerCase());this.vpnAdd(d,{name:i&&i.desc||t[1],peers:[k[1]],on:!(i&&i.down)})}}
+      for(const x of cm.values())if(x.peers.length){const L=(acl[x.acl]||[]).map(e=>this.ace(e.s,e.std,d,fmt)).filter(r=>r&&r.act==='allow'),c=k=>L.flatMap(r=>r[k]).map(y=>y.cidr||'').filter(Boolean);this.vpnAdd(d,{name:x.name,peers:x.peers,local:c('src'),remote:c('dst')})}
+      for(const b of B)if(/^ip dhcp pool /.test(b.h)){const q=b.k.map(k=>k.match(/^network (\d+\.\d+\.\d+\.\d+)[\s\/]+(\S+)/)).find(Boolean),c=q&&parseCidr(q[1]+'/'+this.len(q[2]));if(c&&c.bits<31)this.poolAdd(d,n2ip(c.net+1),n2ip(((c.net|~c.mask)>>>0)-1),{desc:b.h.replace(/^ip dhcp pool\s+/,'')})}
+      for(const m of t.matchAll(/^dhcpd address (\S+?)-(\S+) \S+/gm))this.poolAdd(d,m[1],m[2])}
     return d},
   isPhys(n){return/^(gi|gigabit|fa|fast|te|ten|tw|twe|two|fo|forty|hu|hundred|fi|five|eth|ethernet|port|x\d|wan\d|lan\d|internal\d|dmz$|ge-|xe-|et-|mge-|em\d|igb\d|ix\d|re\d|vtnet\d|bge\d|X\d+$|U\d+$)/i.test(n)&&!/\.\d+$|:V\d+$/i.test(n)},
   isFibre(n){return/^(te|ten|tw|twe|two|fo|forty|hu|hundred|fi|xe-|et-|ix\d|sfp)/i.test(n)||/^x\d/.test(n)},
@@ -4377,6 +4388,12 @@ const CFGIMP={
         svc:(s.service||['ALL']).flatMap(n=>this.expandSvc(d,n)),act:(s.action||['deny'])[0]==='accept'?'allow':'deny',on:!(s.status&&s.status[0]==='disable')});
       if(s.nat&&s.nat[0]==='enable'&&(s.action||[''])[0]==='accept'){const pn=s.ippool&&s.ippool[0]==='enable'?(s.poolname||[]).map(n=>pool[n]||n).join(', '):'';
         for(const o of(s.dstintf||['any']))this.natAdd(d,{type:'snat',int:(s.srcaddr||['all']).join(', '),ext:pn,ifn:o==='any'?'':o,on:!(s.status&&s.status[0]==='disable')})}}
+    /* VPN IPsec (phase 1 et réseaux des phases 2), plages DHCP, accès d'administration ouverts sur chaque interface */
+    for(const k of['-interface',''])for(const e of ent('vpn ipsec phase1'+k)){const sn=v=>{if(!v)return'';const[a,b]=v[0].includes('/')?v[0].split('/'):v,l=this.len(b||'');return ip2n(a)!=null&&l?this.net(a,l):''},p2=ent('vpn ipsec phase2'+k).filter(x=>(x.set.phase1name||[])[0]===e.id),
+        side=(x,w)=>x.set[w+'-subnet']?[sn(x.set[w+'-subnet'])]:x.set[w+'-name']?this.cidrs(d,x.set[w+'-name'][0]):[];const gw=(e.set['remote-gw']||e.set['remotegw-ddns']||[''])[0];if((e.set.type||[''])[0]==='dynamic'||!gw)continue;
+      this.vpnAdd(d,{name:e.id,peers:[gw],local:p2.flatMap(x=>side(x,'src')).filter(Boolean),remote:p2.flatMap(x=>side(x,'dst')).filter(Boolean),on:!d.ifs.some(i=>i.name===e.id&&i.down)})}
+    for(const e of ent('system dhcp server'))for(const c of e.sub.filter(c=>c.path==='ip-range'))for(const x of c.entries)this.poolAdd(d,(x.set['start-ip']||[''])[0],(x.set['end-ip']||[''])[0],{desc:'',on:(e.set.status||[''])[0]!=='disable'});
+    for(const e of ent('system interface')){const i=d.ifs.find(x=>x.name===e.id);if(i&&e.set.allowaccess)i.mgmt=e.set.allowaccess.filter(x=>/^(https?|ssh|telnet|snmp)$/.test(x))}
     return d},
   /* ---- pfSense / OPNsense : config.xml ---- */
   pfsense(t,fmt){let doc=null;try{doc=new DOMParser().parseFromString(t,'application/xml')}catch(e){}if(!doc||doc.querySelector('parsererror'))return null;
@@ -4416,6 +4433,10 @@ const CFGIMP={
       const from=ifs.map(k=>keyIf[k]).filter(Boolean).map(i=>i.name);
       d.rules.push({name:q(r,':scope > descr')||FE('Règle ','Rule ')+(ifs[0]||'').toUpperCase(),why:'',from,to:[],src:ep(r.querySelector(':scope > source')),dst:ep(r.querySelector(':scope > destination')),
         svc,act:ty==='pass'?'allow':'deny',on:!r.querySelector(':scope > disabled')})}
+    {const nt=e=>{if(!e)return'';const k=q(e,':scope > type'),a=q(e,':scope > address'),b=q(e,':scope > netbits');if(ip2n(a)!=null)return this.net(a,/^\d+$/.test(b)?+b:32);const i=keyIf[k];return i&&i.addrs[0]?this.net(i.addrs[0].ip,i.addrs[0].len):''},P2=[...root.querySelectorAll(':scope > ipsec > phase2')].filter(x=>!x.querySelector(':scope > disabled'));
+      for(const x of root.querySelectorAll(':scope > ipsec > phase1')){const id=q(x,':scope > ikeid'),l=P2.filter(y=>q(y,':scope > ikeid')===id),gw=q(x,':scope > remote-gateway');if(!gw||x.querySelector(':scope > mobile'))continue;
+        this.vpnAdd(d,{name:q(x,':scope > descr')||'IPsec '+(id||''),peers:[gw],local:l.map(y=>nt(y.querySelector(':scope > localid'))).filter(Boolean),remote:l.map(y=>nt(y.querySelector(':scope > remoteid'))).filter(Boolean),on:!x.querySelector(':scope > disabled')})}
+      for(const x of kids(root.querySelector(':scope > dhcpd')))for(const y of x.querySelectorAll(':scope > range'))this.poolAdd(d,q(y,':scope > from'),q(y,':scope > to'),{on:!!x.querySelector(':scope > enable')})}
     return d},
   /* ---- Juniper Junos : format « set » ou format à accolades (converti en lignes « set ») ---- */
   junosSet(t){if(/^set /m.test(t))return t.split('\n').map(l=>l.trim()).filter(l=>/^set /.test(l)).map(l=>this.words(l.slice(4)));
@@ -4471,6 +4492,10 @@ const CFGIMP={
         else if(rs.k==='static'&&r.st)this.natAdd(d,{type:'static',name:r.name,ext:ad(r.dst),int:ad(r.st),ifn:rs.from});
         else if(rs.k==='source'&&r.sn&&r.sn!=='off'){const p=pool['source:'+r.sn];this.natAdd(d,{type:'snat',name:r.name,int:r.src?ad(r.src):FE('zone ','zone ')+rs.from,ext:r.sn==='interface'?'':p&&p.ip?p.ip+(p.to?'-'+String(p.to).replace(/\/32$/,''):''):r.sn,ifn:rs.to})}}}
     for(const p of Object.values(pol))d.rules.push({name:p.name,why:p.why||'',from:zif(p.from),to:zif(p.to),src:(p.src.length?p.src:['any']).flatMap(n=>this.expandAddr(d,n)),dst:(p.dst.length?p.dst:['any']).flatMap(n=>this.expandAddr(d,n)),svc:(p.app.length?p.app:['any']).flatMap(appSvc),act:p.act||'deny',on:p.on});
+    {const gw={},vp={},dp={};for(const w of S){if(w[0]==='security'&&w[1]==='ike'&&w[2]==='gateway'&&w[4]==='address')(gw[w[3]]=gw[w[3]]||[]).push(w[5]);
+        else if(w[0]==='security'&&w[1]==='ipsec'&&w[2]==='vpn'){const x=vp[w[3]]=vp[w[3]]||{l:[],r:[]};if(w[4]==='ike'&&w[5]==='gateway')x.gw=w[6];else if(w[4]==='ike'&&w[5]==='proxy-identity'&&/\//.test(w[7]||''))(w[6]==='local'?x.l:w[6]==='remote'?x.r:[]).push(w[7]);else if(w[4]==='traffic-selector'&&/\//.test(w[7]||''))(w[6]==='local-ip'?x.l:x.r).push(w[7])}
+        else if(w[0]==='access'&&w[1]==='address-assignment'&&w[2]==='pool'&&w[6]==='range'){const x=dp[w[3]+w[7]]=dp[w[3]+w[7]]||{n:w[3]};x[w[8]]=w[9]}}
+      for(const[n,x]of Object.entries(vp))if(gw[x.gw])this.vpnAdd(d,{name:n,peers:gw[x.gw],local:x.l,remote:x.r});for(const x of Object.values(dp))this.poolAdd(d,x.low,x.high,{desc:x.n})}
     return d},
   /* ---- SonicWall SonicOS 6.5 / 7 (sortie « show current-config » de la console) ---- */
   sonicos(t){const d=this.dev('sonicos'),B=this.blocks(t.replace(/^\s*exit\s*$/gm,''));d.kind='firewall';d.l3=true;
@@ -4686,7 +4711,7 @@ const CFGIMP={
     for(const n of idx('so_atomToGrp')){const a=g('so_atomToGrp_'+n),gr=g('so_grpToGrp_'+n);if(a&&gr)(d.sgrp[gr]=d.sgrp[gr]||[]).push(a)}
     for(const n of idx('policySrcZone')){const zf=g('policySrcZone_'+n),zt=g('policyDstZone_'+n);if(!zf||!zt)continue;const sa=g('policySrcNet_'+n),da=g('policyDstNet_'+n),sv=g('policyDstSvc_'+n),act=g('policyAction_'+n);
       d.rules.push({name:g('policyName_'+n)||zf+' → '+zt,why:g('policyComment_'+n),zfrom:zf,zto:zt,src:sa&&!/^any$/i.test(sa)?this.expandAddr(d,sa):[{any:true}],dst:da&&!/^any$/i.test(da)?this.expandAddr(d,da):[{any:true}],
-        svc:sv&&!/^any$/i.test(sv)?this.expandSvc(d,sv):[{p:'IP',ports:[]}],act:act==='2'?'allow':'deny',on:g('policyEnabled_'+n)!=='0'})}
+        svc:sv&&!/^any$/i.test(sv)?this.expandSvc(d,sv):[{p:'IP',ports:[]}],act:act==='2'?'allow':'deny',on:g('policyEnabled_'+n)!=='0',auto:/^auto[- ]added/i.test(g('policyComment_'+n))||/^default access rule$/i.test(g('policyName_'+n))})}
     const zif=z=>d.ifs.filter(i=>i.zone&&i.zone.toLowerCase()===String(z).toLowerCase()).map(i=>i.name);
     for(const r of d.rules){r.from=zif(r.zfrom);r.to=zif(r.zto);if(wanZ.has(r.zfrom.toLowerCase()))r.fromWan=true;if(wanZ.has(r.zto.toLowerCase()))r.toWan=true}
     /* politiques NAT (natPolicy…_N) : objets d'origine et traduits ; interfaces données par leur numéro (-1 = toutes) */
@@ -4703,6 +4728,12 @@ const CFGIMP={
         if(/^(dst|dest|destination|dstnet)$/.test(f))r.dst=g(k);else if(/^(gw|gateway|nexthop)$/.test(f))r.gw=g(k);else if(/^(iface|interface|ifc|ifnum)$/.test(f))r.ifn=g(k);else if(/^(comment|name|descr)$/.test(f))r.desc=g(k);else if(/^(dstmask|mask)$/.test(f))r.mask=g(k)}
       for(const r of Object.values(RT)){if(!r.dst||/^any$/i.test(r.dst))continue;const gw=ip(r.gw)||this.firstAddr(d,r.gw),ifn=ifBy[r.ifn]||r.ifn||'';
         const cs=ip(r.dst)&&r.mask?[this.net(ip(r.dst),this.len(ip(r.mask)||r.mask))]:this.expandAddr(d,r.dst).filter(x=>x.cidr).map(x=>x.cidr);for(const c of cs)this.route(d,c,ip2n(gw)!=null?gw:'',ifn,/^auto/i.test(r.desc||'')?'':r.desc)}}
+    /* VPN de site à site (les politiques GroupVPN sont pour les postes nomades), plages et réservations DHCP, plage du VPN SSL */
+    for(const n of idx('ipsecName')){const nm=g('ipsecName_'+n),pe=[g('ipsecGwAddr_'+n),g('ipsecSecGwAddr_'+n)];if(!nm||g('ipsecClientPolicy_'+n)==='on')continue;this.vpnAdd(d,{name:nm,peers:pe,local:this.cidrs(d,g('ipsecLocalNetwork_'+n)),remote:this.cidrs(d,g('ipsecRemoteNetwork_'+n)),on:g('ipsecSaDisabled_'+n)!=='on'})}
+    for(const n of idx('prefs_dhdynstart'))this.poolAdd(d,ip(g('prefs_dhdynstart_'+n)),ip(g('prefs_dhdynend_'+n)),{desc:g('prefs_dhdynComment_'+n),on:g('prefs_dhdynscopeactive_'+n)!=='off'});
+    for(const n of idx('prefs_dhstaticip')){const a=ip(g('prefs_dhstaticip_'+n));if(a&&g('prefs_dhstaticscopeactive_'+n)!=='off')d.hosts.push({name:g('prefs_dhstaticname_'+n),ip:a,mac:DEVOUT.mac(g('prefs_dhstatichw_'+n))?DEVOUT.macFmt(DEVOUT.mac(g('prefs_dhstatichw_'+n))):''})}
+    {const a=ip(g('SslvpnsPPPStartIp')),b=ip(g('SslvpnsPPPEndIp'));if(a&&b)d.ssl={a,b}}
+    const hx=v=>String(v||'').toLowerCase().replace(/[^0-9a-f]/g,'');if(d.sn&&hx(g('haBackupMacAddr'))===d.sn&&hx(g('haPrimaryMacAddr'))&&hx(g('haPrimaryMacAddr'))!==d.sn)d.haBackup=true;
     return d},
   parse(text,name){const xm=this.expMap(text);let t,f;if(xm){t='';f='sonicos'}else{t=this.clean(text);f=this.detect(t);if(!f)return null}
     const d=xm?this.sonicExp(xm):f==='fortios'?this.fortios(t):f==='pfsense'||f==='opnsense'?this.pfsense(t,f):f==='junos'?this.junos(t):f==='sonicos'?this.sonicos(t):f==='dlink'?this.dlink(t):this.cisco(t,f);
@@ -4763,10 +4794,10 @@ const CFGIMP={
       return out.some(s=>!s.unres)?out:[...out,nat]};
     const limName=x=>{const a=x.range?(x.range[1]&&x.range[1]!==x.range[0]?x.range.join('-'):x.range[0]):x.cidr?x.cidr.replace(/\/32$/,''):'',n=x.unknown||x.name||'';return n&&a&&n!==a&&n!==x.cidr?n+' ('+a+')':n||a};
     for(const d of devs){const via=ctx.via(d)||'',dn=(d.nat||[]).filter(x=>x.type!=='snat'&&x.on&&ip2n(x.int)!=null);
-      const ifIp=n=>{const i=d.ifs.find(x=>x.name.toLowerCase()===String(n).toLowerCase());return i&&i.addrs[0]?i.addrs[0].ip:''};
-      const natDst=(spec,svc,src)=>{if(spec.nat)return[{...spec,natN:natTag(spec.nat)}];const ui=spec.unknown&&(String(spec.unknown).match(/^(\S+)\s+IP$/i)||[])[1],ip=ui?ifIp(ui):spec.cidr&&/\/32$/.test(spec.cidr)?spec.cidr.slice(0,-3):'';if(!dn.length||!ip)return[spec];
-        const ext=dn.filter(x=>x.ext===ip&&pHit(x.eport,svc)&&fromHit(x,src));if(ext.length)return ext.map(x=>({cidr:x.int+'/32',natN:natTag(x),svc:narrow(svc,x),only:x.fromN||''}));const int=dn.find(x=>x.int===ip);return[int?{...spec,natN:natTag(int)}:spec]};
-      for(const r of d.rules){const{unres}=svcGroups(r.svc);
+      let hitOk=false,outer=false;const ifIp=n=>{const i=d.ifs.find(x=>x.name.toLowerCase()===String(n).toLowerCase());return i&&i.addrs[0]?i.addrs[0].ip:''};
+      const hits=l=>{if(hitOk)for(const x of l)x.hit=true},natDst=(spec,svc,src)=>{if(spec.nat){hits(dn.filter(x=>x===spec.nat||(x.ext===spec.nat.ext&&x.int===spec.nat.int&&x.eport===spec.nat.eport)));return[{...spec,natN:natTag(spec.nat)}]}const ui=spec.unknown&&(String(spec.unknown).match(/^(\S+)\s+IP$/i)||[])[1],ip=ui?ifIp(ui):spec.cidr&&/\/32$/.test(spec.cidr)?spec.cidr.slice(0,-3):'';if(!dn.length||!ip)return[spec];
+        const ext=dn.filter(x=>x.ext===ip&&pHit(x.eport,svc)&&fromHit(x,src));hits(dn.filter(x=>ext.includes(x)||(x.int===ip&&outer)));if(ext.length)return ext.map(x=>({cidr:x.int+'/32',natN:natTag(x),svc:narrow(svc,x),only:x.fromN||''}));const int=dn.find(x=>x.int===ip);return[int?{...spec,natN:natTag(int)}:spec]};
+      for(const r of d.rules){if(ctx.skip&&ctx.skip(d,r))continue;const{unres}=svcGroups(r.svc);hitOk=r.act==='allow'&&r.on!==false;outer=r.fromWan||!(r.from||[]).length||r.from.some(n=>d.wanIf&&d.wanIf.has(n));
       /* la matrice ne connaît que des zones, des équipements et Internet : quand la règle vise plus étroit (nom de domaine, adresse MAC, plage,
          adresse publique précise), la justification dit à quoi elle se limite vraiment */
       const lim=new Set(),ends=(x,l)=>{if(!x.any&&x.cidr!=='0.0.0.0/0'&&!x.natN&&(x.unknown||x.fqdn||x.mac||x.range||l.some(e=>e.t==='internet'))&&!/^\S+ IP$/i.test(x.unknown||''))lim.add(limName(x));if(x.only)natFrom.add(x.only);return l},natFrom=new Set();
@@ -4786,7 +4817,8 @@ const CFGIMP={
           why:(natTag(x)+FE(' — aucune règle de filtrage lue sur cet équipement : à vérifier',' — no filtering rule read on this device: to check')).slice(0,500),owner:'',review:rv,on:true})}}
     return{flows,cut,dup,idle:[...idle]}},
   /* ---------- construction du schéma ---------- */
-  build(devs){const items=[],flows=[],notes=[];const sh=s=>norm(String(s||'').split('.')[0]).trim();
+  factory(d,i,a){return d.vendor==='SonicWall'&&a.ip==='192.168.168.168'&&!Object.entries(d.addr).some(([n,l])=>l[0]&&l[0].cidr&&/\/32$/.test(l[0].cidr)&&l[0].cidr.startsWith('192.168.168.')&&!/ IP$/.test(n))&&d.ifs.some(x=>x!==i&&!x.down&&!x.wan&&x.addrs.length)},
+  build(devs,opt={}){const items=[],flows=[],notes=[];const sh=s=>norm(String(s||'').split('.')[0]).trim();
     /* noms en double (deux fichiers du même équipement) : suffixe */
     const seenN={};for(const d of devs){const k=sh(d.host);seenN[k]=(seenN[k]||0)+1;if(seenN[k]>1)d.host+=' ('+seenN[k]+')'}
     const ownerIp=new Map();for(const d of devs)for(const i of d.ifs)for(const a of i.addrs)ownerIp.set(a.ip,{d,i});
@@ -4796,7 +4828,7 @@ const CFGIMP={
     this.wanCalc(devs,ownerIp);
     for(const d of devs){
       for(const i of d.ifs){if(i.down)continue;
-        for(const a of i.addrs){if(a.len>30&&!(a.len===31))continue;if(/^(lo|loopback|tunnel|tun|gre|ipsec|null)/i.test(i.name))continue;
+        for(const a of i.addrs){if(a.len>30&&!(a.len===31))continue;/* X0 d'un SonicWall resté à son adresse d'usine : pas un réseau du client */if(opt.lean&&this.factory(d,i,a)){d.factory=i.name;continue}if(/^(lo|loopback|tunnel|tun|gre|ipsec|null)/i.test(i.name))continue;
           const n=addNet(this.net(a.ip,a.len));n.mem.push({d,i,ip:a.ip});if(i.vlan&&!n.vlan)n.vlan=i.vlan;const vn=i.vlan&&d.vlans[i.vlan];if(vn)n.names.push(vn);if(i.desc)n.names.push(i.desc);if(i.zone&&!/^(inside|lan\d*|opt\d+)$/i.test(i.zone))n.names.push(i.zone);
           if(d.wanIf.has(i.name))n.wan=true}}}
     /* réseaux atteints par une route statique et absents des équipements importés : zone « réseau distant » ; une route résumée
@@ -4814,8 +4846,8 @@ const CFGIMP={
         if(hostsN>=this.MAXHOSTS){hostsSkipped++;continue}hostIps.add(h.ip);hostsN++;net.hosts.push(h)}}
     /* nœuds des équipements */
     const KIND_ROLE={firewall:FE('Pare-feu','Firewall'),router:FE('Routeur','Router'),switch:FE('Switch','Switch')};
-    for(const d of devs){const ips=[...new Set(d.ifs.filter(i=>!i.down).flatMap(i=>i.addrs.map(a=>a.ip)))];
-      const mg=(d.ifs.find(i=>/^(mgmt|management|vlan ?99|system|me0|fxp0|em0\.?0?)$/i.test(i.name)&&i.addrs.length)||d.ifs.find(i=>/^lo(opback)?0$/i.test(i.name)&&i.addrs.length)||d.ifs.find(i=>i.addrs.length&&!d.wanIf.has(i.name)&&!i.down)||{addrs:[]}).addrs[0];
+    for(const d of devs){const ips=[...new Set(d.ifs.filter(i=>!i.down&&d.factory!==i.name).flatMap(i=>i.addrs.map(a=>a.ip)))];
+      const mg=(d.ifs.find(i=>/^(mgmt|management|vlan ?99|system|me0|fxp0|em0\.?0?)$/i.test(i.name)&&i.addrs.length)||d.ifs.find(i=>/^lo(opback)?0$/i.test(i.name)&&i.addrs.length)||d.ifs.find(i=>i.addrs.length&&!d.wanIf.has(i.name)&&!i.down&&!/^192\.168\.168\.168$/.test(i.addrs[0].ip))||d.ifs.find(i=>i.addrs.length&&!d.wanIf.has(i.name)&&!i.down)||{addrs:[]}).addrs[0];
       const phys=d.ifs.filter(i=>i.phys);d.cu=phys.filter(i=>!i.fibre);d.sf=phys.filter(i=>i.fibre);
       const vl=Object.keys(d.vlans).filter(v=>v!=='1').sort((a,b)=>a-b);
       const lines=d.ifs.filter(i=>i.addrs.length||i.desc||i.access||(Array.isArray(i.trunk)&&i.trunk.length)||i.trunk==='all').slice(0,40).map(i=>[i.name,i.addrs.map(a=>a.ip+'/'+a.len).join(' '),i.access?'VLAN '+i.access:'',Array.isArray(i.trunk)&&i.trunk.length?'trunk '+this.vfmt(i.trunk):i.trunk==='all'?'trunk':'',i.zone&&i.zone!==i.desc?FE('zone ','zone ')+i.zone:'',i.desc?'« '+i.desc+' »':'',i.down?FE('désactivée','disabled'):''].filter(Boolean).join(' · '));
@@ -4837,7 +4869,7 @@ const CFGIMP={
     const media=(ia,ib)=>(ia&&ia.fibre)||(ib&&ib.fibre)?'fibre':'ethernet';
     const speed=i=>!i?'':/^(hu|hundred|et-)/i.test(i.name)?'100 Gb/s':/^(fo|forty)/i.test(i.name)?'40 Gb/s':/^(twe|twentyfive)/i.test(i.name)?'25 Gb/s':/^(te|ten|xe-|x\d|ix)/i.test(i.name)?'10 Gb/s':/^(gi|gigabit|ge-|em|igb)/i.test(i.name)?'1 Gb/s':/^(fa|fast)/i.test(i.name)?'100 Mb/s':'';
     /* 1. descriptions d'interfaces qui nomment un autre équipement (« Uplink SW-CORE Gi1/0/49 ») : la preuve la plus sûre */
-    const byName=new Map();for(const d of devs)byName.set(sh(d.host),d);
+    const byName=new Map();for(const d of devs){byName.set(sh(d.host),d);for(const a of d.alias||[])if(!byName.has(sh(a)))byName.set(sh(a),d)}
     const hostNodes=new Map();
     const mention=(desc,self)=>{for(const tok of String(desc||'').split(/[\s,;:()\[\]«»"'>]+|->|→/)){const k=sh(tok);if(k.length>=3&&byName.has(k)&&byName.get(k)!==self)return byName.get(k)}return null};
     for(const d of devs)for(const i of d.ifs){if(i.down)continue;const o=mention(i.desc,d);if(!o)continue;
@@ -4933,11 +4965,16 @@ const CFGIMP={
     for(const l of links){const m=l.media||'ethernet',o={media:m,color:MEDIA[m].color,width:m==='fibre'?3:2,style:l.guess?'dashed':MEDIA[m].style,arrow:'none',route:'xy',label:l.lbl||'',...(l.bw?{bw:l.bw}:{}),...(l.guess?{guess:true}:{})};
       if(l.pa)o.pa=l.pa;if(l.pb)o.pb=l.pb;if(l.ifa||l.ifb)o.desc=[l.ifa?nodeName(l.a)+' '+l.ifa:'',l.ifb?nodeName(l.b)+' '+l.ifb:''].filter(Boolean).join(' ↔ ');items.push(mkConn({id:l.a.id},{id:l.b.id},o))}
     /* ---- règles de filtrage → matrice des flux ---- */
-    const fr=this.flowsFor(devs,{zones:zItems.map(z=>({id:z.id,cidr:z.cidr})),nodeOf:ip=>{const hn=hostNodes.get(ip);if(hn)return hn.id;const ow=ownerIp.get(ip);if(ow)return ow.d.node.id;const tw=twin(ip);return tw?tw.node.id:null},via:d=>d.node.id});
-    flows.push(...fr.flows);const cut=fr.cut;
-    if(fr.idle.length)notes.push(FE(`règles des zones sans interface non reprises (${fr.idle.join(', ')})`,`rules of zones without interface skipped (${fr.idle.join(', ')})`));
-    if(cut)notes.push(FE(`${cut} flux au-delà de ${this.MAXFLOWS} non repris`,`${cut} flows beyond ${this.MAXFLOWS} not imported`));
-    return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,links,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length,routes:devs.reduce((k,d)=>k+d.routes.length,0),nat:devs.reduce((k,d)=>k+d.nat.length,0)}}},
+    const zl=zItems.map(z=>({id:z.id,cidr:z.cidr})),own=ip=>{const hn=hostNodes.get(ip);if(hn)return hn.id;const ow=ownerIp.get(ip);if(ow)return ow.d.node.id;const tw=twin(ip);return tw?tw.node.id:null};
+    /* présentation propre : règles posées par le constructeur (automatiques, par défaut) et règles désactivées laissées de côté, sauf s'il n'y a rien d'autre */
+    const skip=opt.lean&&((d,r)=>{const k=r.auto?'auto':r.on===false?'off':'';if(!k||!d.rules.some(x=>!x.auto&&x.on!==false))return false;d.left=d.left||{auto:0,off:0};d.left[k]++;return true});
+    /* plusieurs sites : les flux sont faits quand toutes les pages existent ; un réseau d'un autre site y mène, sauf s'il existe aussi ici */
+    const doFlows=(others=[],prior=[])=>{const mine=zl.map(z=>parseCidr(z.cidr)).filter(Boolean),here=ip=>mine.some(c=>inCidr(ip2n(ip),c)),far=others.flatMap(o=>o.zl).filter(z=>{const c=parseCidr(z.cidr);return c&&!mine.some(m=>inCidr(c.net,m)||inCidr(m.net,c))});
+      const fr=this.flowsFor(devs,{zones:[...zl,...far],nodeOf:ip=>own(ip)||(here(ip)?null:others.map(o=>o.own(ip)).find(Boolean)||null),via:d=>d.node.id,skip},prior),nt=[];
+      if(fr.idle.length)nt.push(FE(`règles des zones sans interface non reprises (${fr.idle.join(', ')})`,`rules of zones without interface skipped (${fr.idle.join(', ')})`));
+      if(fr.cut)nt.push(FE(`${fr.cut} flux au-delà de ${this.MAXFLOWS} non repris`,`${fr.cut} flows beyond ${this.MAXFLOWS} not imported`));return{flows:fr.flows,notes:nt}};
+    if(!opt.defer){const f=doFlows();flows.push(...f.flows);notes.push(...f.notes)}
+    return{page:{id:uid(),name:FE('Infrastructure (configurations)','Infrastructure (configurations)'),items},flows,notes,links,zl,own,doFlows,stats:{dev:devs.length,zones:zItems.length,hosts:hostNodes.size,links:links.length,flows:flows.length,routes:devs.reduce((k,d)=>k+d.routes.length,0),nat:devs.reduce((k,d)=>k+d.nat.length,0)}}},
   vfmt(l){const n=[...new Set(l.map(Number))].filter(x=>!isNaN(x)).sort((a,b)=>a-b),out=[];for(let i=0;i<n.length;i++){let j=i;while(j+1<n.length&&n[j+1]===n[j]+1)j++;out.push(j>i+1?n[i]+'-'+n[j]:j===i+1?n[i]+', '+n[j]:String(n[i]));i=j}return out.join(', ')},
   /* fichiers lus → schéma */
   run(files){const devs=[],bad=[];for(const f of files){if(String(f.text||'').length>this.MAXB){bad.push(f.name+FE(' (trop volumineux)',' (too large)'));continue}let d=null;try{d=this.parse(f.text,f.name)}catch(e){d=null}if(d)devs.push(d);else bad.push((f.name?f.name+FE(' : ',': '):'')+(f.err||this.why(f.text)))}
@@ -5144,11 +5181,11 @@ CMDX.import=()=>{const c=fmodal(`<h3>Importer</h3><div class="tgrid">${[
 const TIDY={
   PX:1.76,GREY:'#64748b',
   CATS:{poste:['desktop',6,n=>FE(`${n} postes`,`${n} workstations`)],tel:['voip',6,n=>FE(`${n} téléphones`,`${n} phones`)],copieur:['printer',10,n=>FE(`${n} copieurs et imprimantes`,`${n} printers`)],
-    cam:['camera',10,n=>FE(`${n} caméras`,`${n} cameras`)],inconnu:['iot',6,n=>FE(`${n} non identifiés`,`${n} unidentified`)]},
+    cam:['camera',10,n=>FE(`${n} caméras`,`${n} cameras`)],borne:['wifi',4,n=>FE(`${n} bornes Wi-Fi`,`${n} access points`)],inconnu:['iot',6,n=>FE(`${n} non identifiés`,`${n} unidentified`)]},
   ICAT:{desktop:'poste',laptop:'poste',mobile:'poste',tablet:'poste',user:'poste',users:'poste',sbc:'poste',voip:'tel',printer:'copieur',camera:'cam'},
   /* équipement d'après une description de port ou un nom : du plus précis au plus général */
-  DRX:[['firewall',/\b(fw|firewall|pare-?feu|sonicwall|fortigate|stormshield)\b|\bfw[-_]?\d/],['switch',/\bsw[a-z]{0,2}[-_ ]?\d|\bsw[-_]|[-_]sw[a-z]{0,2}[-_]?\d|switch|commutateur/],['wifi',/\b(w?ap|borne|wi-?fi|access point)\b|\bw?ap[-_]?\d|[-_]w?ap[-_]?\d/],
-    ['ups',/onduleur|\bups\b|\bapc\b/],['hypervisor',/esxi?\b|esxi?\d|hyper-?v|\bhv[-_]?\d*\b|proxmox|\bpve\d*\b|hyperviseur/],['storage',/\bnas\b|\bnas[-_]?\d|[-_]nas[-_]?\d|qnap|synology|\bsan\b|stockage/],['backup',/sauvegarde|backup|veeam/],
+  DRX:[['shield',/\bsma[-_ ]?\d|anti-?spam|\bbastion\b/],['firewall',/\b(fw|firewall|pare-?feu|sonicwall|fortigate|stormshield)\b|\bfw[-_]?\d/],['switch',/\bsw[a-z]{0,2}[-_ ]?\d|\bsw[-_]|[-_]sw[a-z]{0,2}[-_]?\d|switch|commutateur/],['wifi',/\b(w?ap|borne|wi-?fi|access point)\b|\bw?ap[-_]?\d|[-_]w?ap[-_]?\d/],
+    ['ups',/onduleur|\bups\b|\bapc\b/],['hypervisor',/esxi?\b|esxi?\d|hyper-?v|\bhv[-_]?\d*\b|proxmox|\bpve\d*\b|hyperviseur/],['storage',/\bnas\b|\bnas[-_]|\bnas\d|[-_]nas[-_]?\d|qnap|synology|\bsan\b|stockage/],['backup',/sauvegarde|backup|veeam|exagrid/],
     ['printer',/copieur|imprim|printer|\bmfp\b|traceur/],['voip',/\box[oe]\b|pabx|ipbx|autocom|standard tel/],['camera',/camera|\bnvr\b|\bdvr\b|videosurv/],['iot',/alarme|\bgtc\b|\bgtb\b|automate|pointeuse|badgeuse/],
     ['router',/livebox|freebox|\bbox\b|modem|routeur|router|operateur/],['ad',/[-_ ]ad\d*\b|\bad\d+\b|controleur de domaine/],['server',/\bv?srv|\bsvr|[-_]srv|serveur|server|\bilo\b|idrac|\bipmi\b/]],
   icon(s){s=norm(s);if(!s.trim())return null;if(vmName(s.trim()))return'vm';for(const[ic,rx]of this.DRX)if(rx.test(s))return ic;return null},
@@ -5166,17 +5203,22 @@ const TIDY={
   pk(s){return DEVOUT.ifs(s).toLowerCase().replace(/\s+/g,'').replace(/^(eth|port)(?=\d)/,'')},
   ps(s){return DEVOUT.ifs(s).replace(/^(eth|port)\s*(?=\d)/i,'')},
   list(l,k=4){const u=[...new Set(l.filter(Boolean))];return u.slice(0,k).join(', ')+(u.length>k?'…':'')},
+  vdesc(vs){return vs.map(v=>v.name+(v.on?'':FE(' (désactivé)',' (disabled)'))+'\n'+FE('Adresse d\'en face : ','Peer address: ')+(v.peers.join(', ')||'?')+(v.local.length?'\n'+FE('Réseaux annoncés ici : ','Networks announced here: ')+this.list(v.local,20):'')+(v.remote.length?'\n'+FE('Réseaux en face : ','Remote networks: ')+this.list(v.remote,20):'')).join('\n')},
+  /* rôle d'une machine d'après un mot de son nom */
+  ROLE:[['monitoring',/supervis|monitor|centreon|zabbix|nagios|prtg|servicenav|analytics|\bvcsa|vcenter|grafana/],['shield',/anti-?spam|mailinblack|proofpoint|\bsma[-_ ]?\d*\b|bastion|\bnac\b/],['backup',/backup|sauvegarde|veeam|exagrid|datto/],['storage',/\bnas\b|\bnas[-_]|[-_]nas[-_\d]|qnap|synology/],['iot',/incendie|intrusion|alarme|automate|\bgtc\b|\bgtb\b|badge|pointeuse|robot/],['printer',/\bscan(ner)?\b|imprim|copieur|printer/],['mail',/exchange|\bexc\d|srvexc|\bmail\b|messagerie/],['database',/\bsql\b|[-_]sql|oracle|mariadb|mysql|postgres/],['camera',/video|camera|\bnvr\b/],['voip',/\bipbx\b|\bpabx\b|\boxe\b|\b3cx\b|telephonie/]],
+  role(s){s=norm(s||'');for(const[ic,rx]of this.ROLE)if(rx.test(s))return ic;return null},
+  dhcpIcon(l){l=norm(l);return/wi-?fi|wlan|invit|guest|hotspot|visiteur/.test(l)?'mobile':/voip|voix|voice|teleph/.test(l)?'voip':/imprim|print|copieur/.test(l)?'printer':/video|camera|cctv/.test(l)?'camera':/robot|automat|indus|production|\biot\b|machine|usine/.test(l)?'iot':'desktop'},
   conn(a,b,via,o={}){return mkConn(a,b,{color:this.GREY,width:2,style:'solid',arrow:'none',route:'xy',label:'',...o,...(via&&via.length?{via:via.map(q=>[r2(q[0]),r2(q[1])])}:{})})},
   text(s,x,y,size,o={}){return{kind:'text',id:uid(),x:r2(x+measure(s,(o.bold?'800 ':'600 ')+size+'px')/208),y:r2(y),text:s,size,color:'#64748b',orient:'a',bold:false,...o}},
 
   /* ---------- 1. qui est branché où ---------- */
   wiring(pg,devs,outs,links){const notes=[],nodes=pg.items.filter(i=>i.kind==='node'),short=new Map(),byMac=new Map();
-    for(const n of nodes){for(const h of[shortHost((n.info||{}).hostname),shortHost(n.label)])if(h&&h.length>=3&&!short.has(h)&&!this.noName({label:h}))short.set(h,n);const m=macOf(n);if(m&&!byMac.has(m))byMac.set(m,n)}
+    for(const n of nodes){for(const h of[shortHost((n.info||{}).hostname),shortHost(n.label)])if(h&&h.length>=3&&!short.has(h)&&!this.noName({label:h}))short.set(h,n);const m=macOf(n);if(m&&!byMac.has(m))byMac.set(m,n)}for(const d of devs)for(const a of d.alias||[])if(shortHost(a)&&!short.has(shortHost(a)))short.set(shortHost(a),d.node);
     const SW=devs.filter(d=>d.kind==='switch').map(d=>({d,n:d.node}));
     /* switch connu seulement par sa table MAC : dessiné aussi, sans descriptions de ports */
     for(const o of outs)if(o.n&&o.r.mac.length&&!SW.some(s=>s.n===o.n)&&!devs.some(d=>d.node===o.n))SW.push({d:{host:nodeName(o.n),kind:'switch',ifs:[],vlans:{},wanIf:new Set()},n:o.n});
     const devOf=new Map(devs.map(d=>[d.node.id,d]));
-    for(const s of SW){s.ports=new Map();s.up=new Map();s.busy=new Set();s.ents=[];s.groups={};const o=outs.filter(x=>x.n===s.n);s.self=o.flatMap(x=>x.r.selfMac||[]);if(macOf(s.n))s.self.push(macOf(s.n));s.neigh=o.flatMap(x=>x.r.neigh);s.tab=new Map();
+    for(const s of SW){s.ports=new Map();s.up=new Map();s.busy=new Set();s.ents=[];s.groups={};const o=outs.filter(x=>x.n===s.n);s.self=[...o.flatMap(x=>x.r.selfMac||[]),...(s.d.macs||[]).filter(Boolean)];if(macOf(s.n))s.self.push(macOf(s.n));s.neigh=o.flatMap(x=>x.r.neigh);/* table MAC complète, et pas seulement des voisins LLDP sans nom */s.tb=o.some(x=>x.r.mac.length&&x.r.fmt.some(f=>/MAC/.test(f)));s.tab=new Map();
       const po=new Map();for(const i of s.d.ifs)if(i.po)po.set(this.pk(i.name),i.po);
       const port=(name)=>{let k=this.pk(name);const g=po.get(k);if(g)k='po'+g;if(!s.ports.has(k))s.ports.set(k,{k,name:g?'Po'+g:this.ps(name),desc:'',ifc:null,mem:[],macs:[]});return s.ports.get(k)};s.port=port;
       for(const i of s.d.ifs){if(/^(vlan|vl|mgmt|lo|null|system)/i.test(i.name)&&!i.phys)continue;const p=port(i.name);if(i.po){p.mem.push(this.ps(i.name));if(!p.ifc)p.ifc=i}else p.ifc=i;if(i.desc&&(!p.desc||!i.po))p.desc=i.desc;if(i.down&&!i.po)p.down=true}
@@ -5213,8 +5255,8 @@ const TIDY={
       if(t.d.vendor==='SonicWall')for(const s of SW){if(hit.has(s))continue;const l=[];for(const p of s.ports.values()){const q=String(p.desc||'').match(/\bX(\d+)\b/i);if(!q||s.busy.has(p.k)||this.icon(p.desc)!=='firewall'||/\bsma/i.test(p.desc)||!t.d.ifs.some(i=>i.name.split(':')[0]==='X'+q[1]))continue;l.push({p,x:'X'+q[1]+(/second|backup|secours|spare/i.test(p.desc)?FE(' (2e boîtier)',' (2nd unit)'):'')})}
         if(!l.length)continue;const ofs=TOP.filter(y=>y.d.vendor==='SonicWall');if(ofs.length>1){const ip=ipsOf(s.n)[0],n=ip&&ip2n(ip),near=ofs.filter(y=>y.d.ifs.some(i=>!i.wan&&i.addrs.some(a=>{const c=parseCidr(CFGIMP.net(a.ip,a.len));return c&&n!=null&&inCidr(n,c)})));/* à défaut (second passage), le seul pare-feu déjà relié au même groupe de switchs */
           const g=near.length===1?near:late?(rt=>ofs.filter(y=>L.some(l=>l.a===y&&!l.guess&&swOf(l.b.n)&&rt(l.b)===rt(s))))(comp(true)):[];if(g.length!==1||g[0]!==t)continue}
-        for(const y of l)s.busy.add(y.p.k);const tx=l.sort((a,b)=>a.p.name.localeCompare(b.p.name,undefined,{numeric:true})).map(y=>y.x+' ↔ '+pname(y.p));hit.set(s,1);
-        L.push({a:t,b:s,pa:'',pb:'',la:'',lb:'',lbl:this.list(tx,3).replace(/, /g,' · '),desc:FE('D\'après les descriptions de ports :\n','From the port descriptions:\n')+tx.join('\n')})}
+        for(const y of l)s.busy.add(y.p.k);const live=y=>t.d.ifs.some(i=>i.name.split(':')[0]===y.x.split(' ')[0]&&!i.down&&(i.addrs.length||i.dhcp)&&t.d.factory!==i.name),show=(q=>{const v=q.length?q:l;return v.filter(y=>!/ \(/.test(y.x)||!v.some(z=>z.x===y.x.split(' ')[0]))})(l.filter(live)).sort((a,b)=>a.x.localeCompare(b.x,undefined,{numeric:true})).map(y=>y.x+' ↔ '+pname(y.p));const tx=l.sort((a,b)=>a.p.name.localeCompare(b.p.name,undefined,{numeric:true})).map(y=>y.x+' ↔ '+pname(y.p));hit.set(s,1);
+        L.push({a:t,b:s,pa:'',pb:'',la:'',lb:'',lbl:show.slice(0,4).join(' · ')+(show.length>4?'…':''),desc:FE('D\'après les descriptions de ports :\n','From the port descriptions:\n')+tx.join('\n')})}
       if(late)continue;const cf=links.filter(l=>l.a===t.n||l.b===t.n).map(l=>({o:l.a===t.n?l.b:l.a,mine:l.a===t.n?l.ifa:l.ifb,its:l.a===t.n?l.ifb:l.ifa,guess:!!l.guess})).filter(x=>swOf(x.o)||TOP.some(y=>y.n===x.o)).sort((x,y)=>x.guess-y.guess);
       for(const x of cf){const s=swOf(x.o);if(s){if(L.some(l=>l.a===t&&(l.b===s||x.guess)))continue;/* une liaison par VLAN n'est pas un câble : seulement les descriptions, ou à défaut la supposition */const k=x.guess?'':use(s,x.its);L.push({a:t,b:s,pa:'',pb:'',la:x.guess?'':String(x.mine||'').replace(/:V\d+$/,''),lb:k?pname(s.ports.get(k)):'',guess:x.guess})}
         else{const o=TOP.find(y=>y.n===x.o);if(!L.some(l=>(l.a===t&&l.b===o)||(l.a===o&&l.b===t)))L.push({a:t,b:o,pa:'',pb:'',la:x.mine||'',lb:x.its||'',guess:x.guess})}}}
@@ -5223,12 +5265,15 @@ const TIDY={
     const at=new Map();for(const s of SW)for(const[m,k]of s.tab){if(own.has(m)||s.busy.has(k))continue;const c=s.ports.get(k).macs.length,o=at.get(m);if(!o||c<o.c)at.set(m,{s,k,c})}
     const ents=new Map(),wifiV=(s,v)=>{const x=(s.d.vlans||{})[v]||devs.map(d=>(d.vlans||{})[v]).find(Boolean)||'';return/wi-?fi|wlan|ssid|invit|guest|hotspot/i.test(x)};
     const tokNode=d=>{for(const t of String(d||'').split(/[\s,;:()\[\]«»"'>]+|->|→/)){const h=shortHost(t);if(h.length>=4&&short.has(h))return short.get(h)}return null};
-    const strip=d=>String(d||'').replace(/\b(ilo\d?|idrac\d?|irmc|ipmi|bmc|uplink|vers|to|(?:vm)?nic ?\d+|eth ?\d|lag|trunk|port ?\d+)\b/gi,' ').replace(/[-_ ](lom|nic|eth|lan|port)[-_ ]?\d*\s*$/i,'').replace(/^[\s:_-]+|[\s:_-]+$/g,'').replace(/\s+/g,' ').trim();
+    const strip=d=>String(d||'').replace(/\b(ilo\d?|idrac\d?|irmc|ipmi|bmc|uplink|vers|to|(?:vm)?nic ?\d+|eth ?\d|lag|trunk|port ?\d+(?:[\/.]\d+)*)\b/gi,' ').replace(/[-_ ](lom|nic|eth|lan|port)[-_ ]?\d*\s*$/i,'').replace(/^[\s:_-]+|[\s:_-]+$/g,'').replace(/\s+/g,' ').trim();
+    /* même machine décrite sur plusieurs ports (« NAS 1Gb », « NAS 10 Gb - 4 », « ESX1 (secours) ») : une seule icône */
+    const mk=d=>{const c=norm(d).replace(/\([^)]*\)/g,' ').replace(/\b\d+\s?(gb?ps|gb|g|mbps|kva)\b/g,' ').replace(/\b(x\d+|aggreg\w*|lacp|agr|ports? [\d ,-]+|management|mgmt|vm network|network|reseau|data|secours|principal|primary|secondary|carte|link|lien|liaison)\b/g,' ').replace(/[-–\s]+\d?\s*$/,'').trim(),k=c.replace(/[^a-z0-9]/g,''),b=k.replace(/(.{6,})backup$/,'$1');return b.length>=3?b:norm(d)};
+    const neat=l=>l.replace(/\s*\([^)]*\)/g,'').replace(/\b\d+\s?(gb?ps|gb)\b/ig,'').replace(/\s+x\d+\s*$/i,'').replace(/[-–\s]+\d?\s*$/,'').trim()||l;
     const info=e=>{const n=byMac.get(e.mac),ou={...(OUI.get(e.mac)||{}),...(e.icon?{icon:e.icon}:{})};return{mac:e.mac,vlan:e.vlan,n,ou,icon:n&&!this.bare(n)?n.icon:ou.icon||'',c:n&&!this.bare(n)?this.cat(n):this.ICAT[ou.icon]||(ou.icon?null:'inconnu')}};
     const line=x=>[x.n&&!this.bare(x.n)?this.who(x.n):DEVOUT.macFmt(x.mac)+(x.ou.vendor?' · '+x.ou.vendor:''),x.vlan?'VLAN '+x.vlan:''].filter(Boolean).join(' · ');
     const cab=(xs)=>{const g=new Map();for(const x of xs){const c=x.c||(x.icon==='vm'?'vm':'inconnu');(g.get(c)||g.set(c,[]).get(c)).push(x)}return[...g].map(([c,l])=>this.group(c,l,line))};
     const ent=(s,p,key,o,xs)=>{for(const x of xs)if(x.n)shown.add(x.n.id);if(o.n)shown.add(o.n.id);let e=ents.get(key);
-      if(e){if(e.s===s)e.ports.push(p);else e.also.push([s,p]);e.xs.push(...xs);if(o.vm){e.vm=true;e.icon='hypervisor'}if(xs.length)e.note='';if(o.kids)e.kids.push(...o.kids);return e}
+      if(e){if(!e.n&&!o.n){const a=neat(e.label),b=neat(o.label||'');e.label=b&&b.length<a.length?b:a}if(e.s===s)e.ports.push(p);else e.also.push([s,p]);e.xs.push(...xs);if(o.vm){e.vm=true;e.icon='hypervisor'}if(xs.length)e.note='';if(o.kids)e.kids.push(...o.kids);return e}
       e={s,ports:[p],also:[],xs:[...xs],kids:[],note:'',...o};ents.set(key,e);s.ents.push(e);return e};
     let anon=0;const dedN=[];
     for(const s of SW){const lldp=new Map();for(const x of s.neigh)if(x.lport)lldp.set(s.port(x.lport).k,x);
@@ -5245,16 +5290,18 @@ const TIDY={
         if(known.length===1&&xs.length===1&&(dic||dn)&&this.noName(known[0].n)){const n=known[0].n;n.label=p.desc.slice(0,60);if(n.icon==='server'&&dic&&!/^(hypervisor|firewall|switch)$/.test(dic))n.icon=dic;known[0].c=null;known[0].icon=n.icon}
         /* carte de gestion (iLO, iDRAC…) d'un serveur déjà connu : un port de plus pour ce serveur */
         if(dn&&/\b(ilo\d?|idrac\d?|ipmi|bmc)\b/i.test(p.desc)){ent(s,p,'k:'+dn.id,{icon:dn.icon,label:nodeName(dn),n:dn},xs);continue}
-        if(swN||dic==='switch'){const n=swN?swN.n:dn;ent(s,p,'k:'+norm(n?n.id:named),{icon:'switch',label:n?nodeName(n):named,n,kids:kids(swN),note:xs.length||!s.tab.size?'':FE('aucune adresse vue','no address seen')},swN?[swN]:[]);continue}
+        if(swN||dic==='switch'){const n=swN?swN.n:dn;ent(s,p,'k:'+(n?n.id:mk(named)),{icon:'switch',label:n?nodeName(n):named,n,kids:kids(swN),note:xs.length||!s.tb?'':FE('aucune adresse vue','no address seen')},swN?[swN]:[]);continue}
         if(apN||dic==='wifi'||(tg.length&&tg.every(v=>wifiV(s,v)))||(nat&&tg.length&&wifiV(s,nat))){const me=apN||(!dn&&xs.find(x=>x.vlan&&String(x.vlan)===String(nat)&&!x.ou.rnd&&(!x.n||this.noName(x.n)))),n=apN?apN.n:dn;
           if(!n&&dic!=='wifi')dedN.push(FE(`${nodeName(s.n)} ${p.name} : borne Wi-Fi (VLAN Wi-Fi sur le port)`,`${nodeName(s.n)} ${p.name}: access point (Wi-Fi VLANs on the port)`));
           const an=me&&me.n;if(an&&this.noName(an)&&!this.bare(an)){an.label=(dic?named:FE('Borne Wi-Fi ','Access point ')+p.name).slice(0,60);an.icon='wifi'}
-          ent(s,p,'k:'+(n?n.id:dic?norm(named):'ap'+(++anon)),{icon:'wifi',label:n?nodeName(n):dic?named:FE('Borne Wi-Fi','Access point'),n,kids:kids(me),ded:!n&&dic!=='wifi',note:xs.length||!s.tab.size?'':FE('aucune adresse vue','no address seen'),wifi:true},me?[me]:[]);continue}
+          ent(s,p,'k:'+(n?n.id:dic?mk(named):'ap'+(++anon)),{icon:'wifi',label:n?nodeName(n):dic?named:FE('Borne Wi-Fi','Access point'),n,kids:kids(me),ded:!n&&dic!=='wifi',note:xs.length||!(s.tb||s.neigh.length)?'':s.tb?FE('aucune adresse vue','no address seen'):FE('aucune borne vue par LLDP sur ce port','no access point seen by LLDP on this port'),wifi:true},me?[me]:[]);continue}
         if(vms.length||dic==='hypervisor'){const h=ot.find(x=>x.n&&/^(server|hypervisor)$/.test(x.n.icon)&&!x.c),n=h?h.n:dn&&dn.icon!=='vm'?dn:null;if(n&&n.icon==='server')n.icon='hypervisor';
-          ent(s,p,'k:'+(n?n.id:named&&dic?norm(named):'hv'+(++anon)),{icon:'hypervisor',label:n?nodeName(n):named&&dic?named:FE('Hyperviseur','Hypervisor'),n,anon:!n&&!(named&&dic),vm:vms.length>0},xs);continue}
-        if(dn){ent(s,p,'k:'+dn.id,{icon:dn.icon,label:nodeName(dn),n:dn,note:xs.length||!s.tab.size?'':FE('aucune adresse vue, nom lu dans la description du port','no address seen, name read from the port description')},xs);continue}
+          ent(s,p,'k:'+(n?n.id:named&&dic?mk(named):'hv'+(++anon)),{icon:'hypervisor',label:n?nodeName(n):named&&dic?named:FE('Hyperviseur','Hypervisor'),n,anon:!n&&!(named&&dic),vm:vms.length>0},xs);continue}
+        if(dn){ent(s,p,'k:'+dn.id,{icon:dn.icon,label:nodeName(dn),n:dn,note:xs.length||!s.tb?'':FE('aucune adresse vue, nom lu dans la description du port','no address seen, name read from the port description')},xs);continue}
         const one=known.length===1&&!known[0].c?known[0].n:null;
-        if(dic&&(xs.length||tk.length>1||/^(server|storage|backup|firewall|router|ups)$/.test(dic))){ent(s,p,'k:'+(one?one.id:norm(named||dic)),{icon:dic,label:one?nodeName(one):named||iconOf(dic).name,n:one,note:xs.length||!s.tab.size?'':FE('aucune adresse vue','no address seen')},xs);continue}
+        if(dic&&(xs.length||tk.length>1||/^(server|storage|backup|firewall|router|ups|shield)$/.test(dic))){ent(s,p,'k:'+(one?one.id:mk(named||dic)),{icon:dic,label:one?nodeName(one):named||iconOf(dic).name,n:one,note:xs.length||!s.tb?'':FE('aucune adresse vue','no address seen')},xs);continue}
+        /* aucune table MAC pour trancher : une description parlante suffit à dessiner ce qu'elle nomme */
+        if(!xs.length&&!s.tb&&p.desc&&named.length>2&&!p.down&&!/^(uplink|trunk|vers|to|libre|free|spare|reserve|test|vlan)\b|uplink|cascade/i.test(p.desc)){ent(s,p,'k:'+mk(named),{icon:this.role(p.desc)||(/\bwan\b|ftt[hob]|[asv]dsl|\b[45]g\b/i.test(p.desc)?'ont':/^(pc|postes?|bureau|prise|workstation|desk)\b|\bpc\b/i.test(p.desc)?'desktop':'server'),label:named,n:null,note:''},[]);continue}
         if(!xs.length)continue;
         if(xs.length>=5){dedN.push(FE(`${nodeName(s.n)} ${p.name} : ${xs.length} adresses, sans doute un switch non importé`,`${nodeName(s.n)} ${p.name}: ${xs.length} addresses, probably a switch that was not imported`));ent(s,p,'sw'+(++anon),{icon:'switch',label:FE('Switch non importé ?','Switch not imported?'),ded:true,kids:kids(null)},[]);continue}
         for(const x of xs){if(!x.c){const nm=x.n&&!this.bare(x.n);ent(s,p,nm?'k:'+x.n.id:'m:'+nodeName(s.n)+p.k+(x.ou.vendor||x.mac),{icon:x.icon||'server',label:nm?nodeName(x.n):x.ou.vendor||DEVOUT.macFmt(x.mac),n:nm?x.n:null},[x]);continue}
@@ -5264,12 +5311,31 @@ const TIDY={
       const hv=s.ents.filter(e=>e.anon&&e.vm),nov=s.ents.filter(e=>!e.vm&&!e.anon),hs=nov.filter(e=>e.icon==='hypervisor'),cand=hs.length?hs:nov.filter(e=>e.icon==='server'&&e.ports.every(p=>/\b(ilo|idrac|ipmi|bmc)/i.test(p.desc)));
       if(hv.length&&cand.length===1){const c=cand[0],h={ports:hv.flatMap(e=>e.ports)};c.ports.push(...h.ports);c.xs.push(...hv.flatMap(e=>e.xs));c.vm=true;c.icon='hypervisor';c.note='';c.ded=true;if(c.n&&c.n.icon==='server')c.n.icon='hypervisor';s.ents=s.ents.filter(e=>!hv.includes(e));dedN.push(FE(`${c.label} : port de données ${this.list(h.ports.map(pname))} déduit (seul hyperviseur nommé sur ${nodeName(s.n)})`,`${c.label}: data port ${this.list(h.ports.map(pname))} inferred (only named hypervisor on ${nodeName(s.n)})`))}
       for(const[c,l]of Object.entries(s.groups))s.ents.push({s,grp:true,ports:[],also:[],xs:[],kids:[],...this.group(c,l,x=>x.p.name+' : '+line(x))});
-      for(const e of s.ents)if(!e.grp){e.sub=[this.list(e.ports.map(pname),3),...e.also.map(([o,p])=>nodeName(o.n)+' '+pname(p))].filter(Boolean).join(' + ');
+      /* bornes nommées et sans rien derrière, à partir de quatre : une seule icône */
+      const ap=s.ents.filter(e=>e.icon==='wifi'&&!e.kids.length&&!e.note&&!e.also.length&&!e.grp);
+      if(ap.length>3){const md=[...new Set(ap.map(e=>String(e.model||'').replace(/^Meraki\s+/,'')).filter(Boolean))];s.ents=s.ents.filter(e=>!ap.includes(e));
+        s.ents.push({s,grp:true,ded:ap.every(e=>e.ded),ports:[],also:[],xs:[],kids:[],icon:'wifi',count:ap.length,label:FE(`${ap.length} bornes `,`${ap.length} access points `)+(md.length===1&&md[0].length<12?md[0]:'Wi-Fi'),sub:this.plist(ap.flatMap(e=>e.ports.map(pname))),desc:ap.map(e=>e.ports.map(pname).join(', ')+' : '+e.label+(e.model?' · '+e.model:'')).join('\n')})}
+      /* sans table MAC, un port d'accès en service et sans description ne dit pas ce qui y est branché : comptés, par VLAN */
+      if(!s.tb&&s.d.ifs.length){const use=new Set([...s.busy,...s.ents.flatMap(e=>e.ports.map(p=>p.k)),...Object.values(s.groups).flat().map(x=>x.p.k)]),fr=[...s.ports.values()].filter(p=>!use.has(p.k)&&p.ifc&&p.ifc.phys&&!p.down&&!p.ifc.down&&p.ifc.access&&!lldp.has(p.k)&&!p.ifc.fibre),v=new Map();
+        for(const p of fr)(v.get(p.ifc.access)||v.set(p.ifc.access,[]).get(p.ifc.access)).push(p);const l=[...v].sort((a,b)=>b[1].length-a[1].length);
+        if(fr.length)s.ents.push({s,grp:true,free:true,ports:[],also:[],xs:[],kids:[],icon:'desktop',label:FE(`${fr.length} port${fr.length>1?'s':''} d'accès`,`${fr.length} access port${fr.length>1?'s':''}`),sub:'VLAN '+l.slice(0,3).map(x=>x[0]).join(', ')+(l.length>3?'…':''),
+          desc:FE('Ports en service sans équipement identifié (postes, téléphones, imprimantes… ou rien) : la table MAC du switch le dirait.\n','Enabled ports with no identified device (workstations, phones, printers… or nothing): the MAC table of the switch would tell.\n')+l.map(([k,q])=>'VLAN '+k+' : '+this.plist(q.map(pname))+(q[0].ifc.voice?FE(' (voix VLAN ',' (voice VLAN ')+q[0].ifc.voice+')':'')).join('\n')})}}
+    /* équipement vu sur plusieurs switchs : dessiné sous celui qui porte le plus de ses ports */
+    for(const s of SW)for(const e of s.ents.slice()){if(e.grp||!e.also.length)continue;const g=new Map([[s,e.ports]]);for(const[o,p]of e.also)(g.get(o)||g.set(o,[]).get(o)).push(p);const t=[...g].sort((a,b)=>b[1].length-a[1].length)[0][0];
+      if(t!==s&&g.get(t).length>e.ports.length){s.ents=s.ents.filter(x=>x!==e);t.ents.push(e);e.s=t;e.ports=g.get(t);g.delete(t);e.also=[...g].flatMap(([o,l])=>l.map(p=>[o,p]))}}
+    const pl=l=>l.length>2&&!l.some(p=>p.mem.length)?this.plist(l.map(pname),3):this.list(l.map(pname),3);
+    for(const s of SW){for(const e of s.ents)if(!e.grp){{const al=new Map();for(const[o,p]of e.also)(al.get(o)||al.set(o,[]).get(o)).push(p);e.sub=[pl(e.ports),...[...al].map(([o,l])=>nodeName(o.n)+' '+pl(l))].filter(Boolean).join(' + ')}
         const vl=[...new Set(e.ports.map(p=>p.ifc&&p.ifc.access).filter(Boolean))],vm=e.xs.filter(x=>x.icon==='vm');if(e.vm&&vm.length)e.sub+=FE(` · ${vm.length} VM`,` · ${vm.length} VM`);
         e.desc=[e.ded?FE('Déduit, à confirmer.','Inferred, to be confirmed.'):'',e.note?e.note[0].toUpperCase()+e.note.slice(1)+'.':'',FE('Branché sur ','Plugged into ')+nodeName(s.n)+' : '+e.ports.map(p=>pname(p)+(p.desc?' « '+p.desc+' »':'')).join(', ')+(vl.length?' · VLAN '+vl.join(', '):''),e.model||'',
           e.xs.length?(e.vm?FE('Machines vues derrière ce port :\n','Machines seen behind this port:\n'):FE('Adresses vues :\n','Addresses seen:\n'))+e.xs.slice(0,60).map(line).join('\n'):''].filter(Boolean).join('\n')}}
     if(dedN.length)notes.push(FE('Déduit, à confirmer : ','Inferred, to be confirmed: ')+dedN.slice(0,12).join(' ; ')+(dedN.length>12?'…':''));
     return{SW,TOP,L,shown,notes}},
+  /* « 1, 2, 3, 5 » → « 1 à 3, 5 » ; « 1/3, 1/4, 1/5 » → « 1/3 à 1/5 » */
+  plist(l,k=5){const u=[...new Set(l.filter(Boolean))].map(x=>{const m=x.match(/^(.*?)(\d+)$/);return{x,p:m?m[1]:x,n:m?+m[2]:NaN}}).sort((a,b)=>a.p.localeCompare(b.p,undefined,{numeric:true})||a.n-b.n),o=[];for(let i=0;i<u.length;i++){let j=i;while(j+1<u.length&&u[j+1].p===u[i].p&&u[j+1].n===u[j].n+1)j++;if(j>i+1){o.push(u[i].x+FE(' à ',' to ')+u[j].x);i=j}else o.push(u[i].x)}return o.slice(0,k).join(', ')+(o.length>k?'…':'')},
+  /* « 10.1.2.11 … 10.1.2.69 » → « .11 à .69 » */
+  span(a,b){const x=a.split('.'),y=b.split('.');return a===b?a:(x[0]===y[0]&&x[1]===y[1]&&x[2]===y[2])?'.'+x[3]+FE(' à .',' to .')+y[3]:a+FE(' à ',' to ')+b},
+  /* accès Internet : l'icône suit le nom donné à la ligne */
+  wicon:l=>/\b[45]g\b|\blte\b|cellul/i.test(l)?'antenna':/fibre|fiber|ftt[hobe]|[axsv]dsl|\bont\b|\bbox\b/i.test(l)?'ont':'globe',
   group(c,l,line){if(c==='vm')return{icon:'vm',label:l.length===1?(l[0].n?nodeName(l[0].n):'VM'):l.length+' VM',sub:'',desc:l.map(line).join('\n')};const[ic,,f]=this.CATS[c],one=l.length===1&&l[0];
     return{icon:ic,label:one?(one.n&&!this.bare(one.n)?nodeName(one.n):one.ou&&one.ou.vendor&&!one.ou.rnd?one.ou.vendor:FE('Non identifié','Unidentified')):f(l.length),sub:one&&one.p?one.p.name:'',desc:l.slice(0,120).map(line).join('\n')}},
 
@@ -5285,10 +5351,10 @@ const TIDY={
       const R=Math.max(...rows.map(r=>r.reduce((k,s)=>k+B.get(s).w+.8,-.8)));let y=3.9;const ry=rows.map(r=>{const q=y;y+=Math.max(...r.map(s=>B.get(s).h))+1.7;return q});return{B,rows,ry,R,H:y+2.2,score:Math.max((R+2)/1.45,y+2.2)}};
     let best=null;for(const mw of[7,9,11,14,18,24])for(const rw of[16,22,28,36,46,60]){const p=plan(mw,rw);if(!best||p.score<best.score-.01)best=p}
     const{B,rows,ry,R}=best,lane={n:0};
-    rows.forEach((r,ri)=>{let x=(R-(r.reduce((k,s)=>k+B.get(s).w+.8,-.8)))/2;for(const s of r){const b=B.get(s),d=s.d,col=ZONE_COLORS[ord.indexOf(s)%ZONE_COLORS.length],units=new Set(d.ifs.map(i=>(i.name.match(/(\d+)\/0\/\d+$/)||[])[1]).filter(Boolean)).size;
+    rows.forEach((r,ri)=>{let x=(R-(r.reduce((k,s)=>k+B.get(s).w+.8,-.8)))/2;for(const s of r){const b=B.get(s),d=s.d,col=ZONE_COLORS[ord.indexOf(s)%ZONE_COLORS.length],units=d.units>1?d.units:new Set(d.ifs.map(i=>(i.name.match(/(\d+)\/0\/\d+$/)||[])[1]).filter(Boolean)).size,mip=ipsOf(s.n)[0]||'';
         const h=Math.max(...r.map(q=>B.get(q).h));items.push(mkZone(r2(x),ry[ri],r2(b.w),r2(h),{label:d.loc?d.loc+' · '+nodeName(s.n):nodeName(s.n),color:col,opacity:.1,place:true}));
         s.zr=x+b.w-.5;s.x=r2(x+b.w/2-.5);s.y=ry[ri]+1.3;s.row=ri;const x0=r2(x-.12),i0=s.n.info||{};
-        s.c=mkNode('switch',s.x,s.y,{label:nodeName(s.n),sub:[d.model||i0.model||'',units>1?FE(`pile de ${units}`,`stack of ${units}`):''].filter(Boolean).join(' · '),scale:1.15,desc:FE('Adresses : voir la page « Réseaux et VLAN ».','Addresses: see the "Networks and VLANs" page.'),info:{...(d.model?{model:d.model}:{}),role:i0.role||'Switch'}});items.push(s.c);
+        s.c=mkNode('switch',s.x,s.y,{label:nodeName(s.n),sub:[mip||d.model||i0.model||'',units>1?FE(`pile de ${units}`,`stack of ${units}`):''].filter(Boolean).join(' · '),scale:1.15,desc:[d.model||i0.model||'',d.units>1?FE('Membres : ','Members: ')+d.alias.map((a,i)=>i+1+' = '+a).join(', '):''].filter(Boolean).map(x=>x+'\n').join('')+FE('Adresses : voir la page « Réseaux et VLAN ».','Addresses: see the "Networks and VLANs" page.'),info:{...(d.model?{model:d.model}:{}),role:i0.role||'Switch'}});items.push(s.c);
         let y=s.y+2.6;b.ln.forEach((ln,li)=>{let ex=x+(b.w-ln.w)/2+(b.ln.length>1?.1:0)-.5;const bus=y-1.15;for(const e of ln.l){const cx=r2(ex+e.w/2);ex+=e.w;const n=mkNode(e.icon,cx,r2(y),{label:e.label.slice(0,40),sub:e.sub||'',desc:(e.desc||'').slice(0,6000),info:{...(e.ded?{role:FE('Déduit, à confirmer','Inferred, to be confirmed')}:{})}});items.push(n);
               items.push(this.conn({id:s.c.id},{id:n.id},li?[[x0,s.y],[x0,bus],[cx,bus]]:Math.abs(cx-s.x)<.05?[[cx,bus]]:[[s.x,bus],[cx,bus]],{...(e.ded||e.note?{style:'dashed'}:{}),...(e.ports.length?{desc:nodeName(s.n)+' '+e.sub}:{})}));
               e.kids.forEach((k,ki)=>{const kx=r2(cx+(ki-(e.kids.length-1)/2)*P),ky=r2(y+2.35),kn=mkNode(k.icon,kx,ky,{label:k.label.slice(0,40),sub:k.sub||'',desc:k.desc.slice(0,6000)});items.push(kn);items.push(this.conn({id:n.id},{id:kn.id},Math.abs(kx-cx)<.05?[[cx,r2(y+1.3)]]:[[cx,r2(y+1.3)],[kx,r2(y+1.3)]],e.wifi?{style:'dashed',color:MEDIA.wifi.color}:{}))})}
@@ -5303,21 +5369,22 @@ const TIDY={
     const tops=TOP.filter(t=>L.some(l=>l.a===t||l.b===t)||[...t.d.wanIf].length),wans=[];
     /* chaque pare-feu prend la largeur de ses accès Internet : ils ne se recouvrent pas d'un pare-feu à l'autre */
     const tw=tops.map(t=>Math.max(4.2,this.wans(t.d).length*2+.4)),tl=tw.reduce((a,b)=>a+b,0);let tx=Math.max(0,root.x-tl/2+(tops.length?tw[0]/2:0))-(tops.length?tw[0]/2:0);tops.forEach((t,i)=>{t.x=r2(tx+tw[i]/2);tx+=tw[i];t.y=2.5;const i0=t.n.info||{};
-      t.c=mkNode(t.n.icon,t.x,t.y,{label:nodeName(t.n),sub:t.d.model&&t.d.model!==nodeName(t.n)?t.d.model:'',scale:1.2,desc:FE('Adresses : voir la page « Réseaux et VLAN ».','Addresses: see the "Networks and VLANs" page.'),info:{...(t.d.model?{model:t.d.model}:{}),...(i0.role?{role:i0.role}:{})}});items.push(t.c);
-      const ws=this.wans(t.d);ws.forEach((w,k)=>{const x=r2(t.x+(k-(ws.length-1)/2)*2),n=mkNode('globe',x,.1,{label:w.label,sub:w.ip});wans.push(n);items.push(n);items.push(this.conn({id:t.c.id},{id:n.id},Math.abs(x-t.x)<.05?[[x,1.4]]:[[t.x,1.4],[x,1.4]],{color:'#f59e0b',width:3,label:w.ifn}))})});
+      t.c=mkNode(t.n.icon,t.x,t.y,{label:nodeName(t.n),sub:[t.d.model&&t.d.model!==nodeName(t.n)?t.d.model:'',this.ha(t.d)?FE('2 boîtiers','2 units'):''].filter(Boolean).join(' · '),scale:1.2,desc:FE('Adresses : voir la page « Réseaux et VLAN ».','Addresses: see the "Networks and VLANs" page.'),info:{...(t.d.model?{model:t.d.model}:{}),...(i0.role?{role:i0.role}:{})}});items.push(t.c);
+      const ws=this.wans(t.d);ws.forEach((w,k)=>{const x=r2(t.x+(k-(ws.length-1)/2)*2),n=mkNode(this.wicon(w.label),x,.1,{label:w.label,sub:w.ip});wans.push(n);items.push(n);items.push(this.conn({id:t.c.id},{id:n.id},Math.abs(x-t.x)<.05?[[x,1.4]]:[[t.x,1.4],[x,1.4]],{color:'#f59e0b',width:3,label:w.ifn}))})});
     let k=0;for(const l of L){if(!l.a.top||!l.a.c||(l.b.top&&!l.b.c))continue;const a=l.a,b=l.b,lbl=l.lbl?l.lbl:l.la||l.lb?(l.la||'?')+' ↔ '+(l.lb||'?'):'',o={width:3,color:'#6366f1',label:lbl,...(l.desc?{desc:l.desc}:{}),...(l.guess?{style:'dashed',desc:FE('Liaison supposée','Assumed link')}:{})},off=(k++%4)*.16;let via=[];
       if(b.top)via=[];else if(b.row===0)via=Math.abs(a.x-b.x)<.05?[[a.x,3.6]]:[[a.x,3.32-off/3],[b.x,3.32-off/3]];else{const rx=R+1+off;via=[[a.x+.2,a.y],[a.x+.2,3.4-off],[rx,3.4-off],[rx,ry[b.row]-.62],[b.x+.2,ry[b.row]-.62],[b.x+.2,b.y]]}
       items.push(this.conn({id:a.c.id},{id:b.c.id},via,o))}
     items.push(this.text(title+' · '+FE('Câblage physique','Physical wiring'),-.5,-1.75,26,{color:'#1e293b',bold:true}),this.text(this.date(),-.5,-1.25,13));
     return{id:uid(),name:FE('Câblage physique','Physical wiring'),flat:true,items:[...items.filter(i=>i.kind==='zone'),...items.filter(i=>i.kind!=='zone')]}},
+  ha:d=>(d.sns||[]).length>1||[...d.own.values()].some(v=>v==='backup'),
   date(){return FE('D\'après les fichiers importés le ','From the files imported on ')+new Date().toLocaleDateString(I18N.loc)},
   /* accès Internet d'un équipement : interface, nom lisible et adresse (celle de la configuration, sinon l'objet « X1 IP » du SonicWall) */
-  wans(d){return d.ifs.filter(i=>d.wanIf.has(i.name)&&(i.addrs.length||i.dhcp||i.desc)&&!/^default w?wan$/i.test(i.desc||'')).slice(0,6).map(i=>{const o=(d.addr||{})[i.name+' IP'],ip=i.addrs[0]?i.addrs[0].ip:o&&o[0]&&o[0].cidr&&/\/32$/.test(o[0].cidr)&&!/^0\./.test(o[0].cidr)?o[0].cidr.slice(0,-3):i.dhcp?'DHCP':'',q=String(i.desc||'').match(/^(.*?)[\s:(–-]*(\d+\.\d+\.\d+\.\d+)\)?\s*$/);
+  wans(d){return d.ifs.filter(i=>d.wanIf.has(i.name)&&(i.addrs.length||i.dhcp||i.desc)&&!/^default w?wan$/i.test(i.desc||'')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).slice(0,6).map(i=>{const o=(d.addr||{})[i.name+' IP'],ip=i.addrs[0]?i.addrs[0].ip:o&&o[0]&&o[0].cidr&&/\/32$/.test(o[0].cidr)&&!/^0\./.test(o[0].cidr)?o[0].cidr.slice(0,-3):i.dhcp?'DHCP':'',q=String(i.desc||'').match(/^(.*?)[\s:(–-]*(\d+\.\d+\.\d+\.\d+)\)?\s*$/);
       /* « Fibre pro - 203.0.113.5 » : l'adresse publique notée dans le commentaire passe sous le nom */
       return{ifn:i.name,label:((q?q[1].trim():i.desc)||'Internet').slice(0,40),ip:q&&(!ip||ip==='DHCP'||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip))?q[2]:ip}})},
 
   /* ---------- 3. page « Réseaux et VLAN » ---------- */
-  networks(pg,devs,W,title,flows){const notes=[],nodes=pg.items.filter(i=>i.kind==='node'),zones=pg.items.filter(i=>i.kind==='zone'),conns=pg.items.filter(i=>i.kind==='conn');
+  networks(pg,devs,W,title,flows,o={}){const notes=[],nodes=pg.items.filter(i=>i.kind==='node'),zones=pg.items.filter(i=>i.kind==='zone'),conns=pg.items.filter(i=>i.kind==='conn');
     const ref=new Set(flows.flatMap(f=>[f.src&&f.src.id,f.dst&&f.dst.id,f.via]).filter(Boolean)),zc=new Map(zones.map(z=>[z,parseCidr(z.cidr)]));
     const zip=ip=>{const v=ip2n(ip);return v==null?null:zones.filter(z=>zc.get(z)&&inCidr(v,zc.get(z))).sort((a,b)=>zc.get(b).bits-zc.get(a).bits)[0]||null};
     const home=new Map(nodes.map(n=>[n,ipsOf(n).map(zip).find(Boolean)||zoneOfNode(n,pg)||zones.find(z=>z.vlan&&(n.info||{}).vlan&&String(z.vlan)===String(n.info.vlan))||null]));
@@ -5335,11 +5402,19 @@ const TIDY={
     if(lost.length){const z=mkZone(0,0,4,3,{label:FE('Réseau inconnu','Unknown network'),color:'#94a3b8',place:true});zones.push(z);mem.set(z,lost)}
     /* VLAN sans adresse ni machine : rien à y montrer, cités dans les notes */
     const empty=zones.filter(z=>!z.cidr&&!mem.get(z).length&&!ref.has(z.id)),nmd=empty.filter(z=>!/^VLAN \d+$/.test(z.label));if(nmd.length)notes.push(FE('VLAN sans adresse ni machine, non dessinés : ','VLANs with no address and no host, not drawn: ')+nmd.map(z=>z.label).join(', '));
-    const Z=zones.filter(z=>!empty.includes(z));
+    const Z=zones.filter(z=>!empty.includes(z));if(o.site)for(const z of Z){z.site=o.site;z.label=(o.site+' · '+z.label).slice(0,80)}
     /* type absent de l'export (« serveur » par défaut) : l'icône suit le constructeur de la carte réseau ou le nom */
     for(const n of nodes)if(n.icon==='server'){const c=this.cat(n),o=(OUI.get(macOf(n))||{}).icon;const w=this.icon(n.label);if(c&&c!=='inconnu')n.icon=c==='poste'&&!/^(desktop|laptop|pc|poste|po|ws|wks|port)[-_ ]/i.test(n.label)?'mobile':this.CATS[c][0];else if(o)n.icon=o;else if(w&&w!=='server')n.icon=w}
-    for(const z of Z){let l=mem.get(z);const g=new Map();for(const n of l){const c=!ref.has(n.id)&&!devBy.has(n)&&this.cat(n);if(c)(g.get(c)||g.set(c,[]).get(c)).push(n)}
-      for(const[c,xs]of g)if(xs.length>=this.CATS[c][1]){const s=new Set(xs);l=l.filter(n=>!s.has(n));folded+=xs.length;xs.sort((a,b)=>(ip2n(ipsOf(a)[0])||0)-(ip2n(ipsOf(b)[0])||0));for(let i=0;i<xs.length;i+=120){const q=xs.slice(i,i+120);l.push(mkNode(this.CATS[c][0],0,0,{label:this.CATS[c][2](q.length),sub:FE('liste dans la fiche','list in the details'),desc:q.map(n=>this.who(n)).join('\n'),...(z.vlan?{info:{vlan:String(z.vlan)}}:{})}))}}
+    for(const n of nodes)if(/^(server|vm|block|firewall)$/.test(n.icon)&&!devBy.has(n)){const w=this.role(n.label);if(w&&!(n.icon==='vm'&&w==='iot'))n.icon=w}
+    /* décompte par type, pour la vue d'ensemble */
+    if(o.st){o.st.nodes=[...mem.values()].flat().filter(n=>!devBy.has(n)).map(n=>({icon:n.icon,cat:n.icon==='wifi'?'borne':this.cat(n),name:nodeName(n),ip:ipsOf(n)[0]||'',vlan:(n.info||{}).vlan||'',id:n.id}));o.st.nets=Z.length}
+    const pools=devs.flatMap(d=>d.pools.filter(p=>p.on)),ssl=devs.map(d=>d.ssl).filter(Boolean);
+    for(const z of Z){let l=mem.get(z);const g=new Map();for(const n of l){const c=!ref.has(n.id)&&!devBy.has(n)&&(n.icon==='wifi'?'borne':this.cat(n));if(c)(g.get(c)||g.set(c,[]).get(c)).push(n)}
+      for(const[c,xs]of g)if(xs.length>=this.CATS[c][1]){const s=new Set(xs);l=l.filter(n=>!s.has(n));folded+=xs.length;xs.sort((a,b)=>(ip2n(ipsOf(a)[0])||0)-(ip2n(ipsOf(b)[0])||0));for(let i=0;i<xs.length;i+=120){const q=xs.slice(i,i+120);l.push(mkNode(this.CATS[c][0],0,0,{label:this.CATS[c][2](q.length),sub:c==='borne'&&ipsOf(q[0]).length&&ipsOf(q[q.length-1]).length?this.span(ipsOf(q[0])[0],ipsOf(q[q.length-1])[0]):FE('liste dans la fiche','list in the details'),desc:q.map(n=>this.who(n)).join('\n'),...(z.vlan?{info:{vlan:String(z.vlan)}}:{})}))}}
+      /* postes et appareils à adresse automatique : la plage DHCP du réseau, et celle du VPN SSL */
+      {const c=parseCidr(z.cidr);if(c){const P=pools.filter(p=>inCidr(ip2n(p.a),c)).sort((a,b)=>ip2n(a.a)-ip2n(b.a)),V=ssl.filter(p=>inCidr(ip2n(p.a),c));
+          if(P.length&&!l.some(n=>/^\d+ (postes|workstations|bornes|access points)/.test(n.label)))l.push(mkNode(this.dhcpIcon(z.label),0,0,{label:FE('Clients DHCP','DHCP clients'),sub:P.length>2?FE(`${P.length} plages`,`${P.length} ranges`):P.map(p=>this.span(p.a,p.b)).join(', '),desc:FE('Plages distribuées par le pare-feu ou le routeur :\n','Ranges handed out by the firewall or router:\n')+P.map(p=>p.a+FE(' à ',' to ')+p.b+(p.desc?' · '+p.desc:'')).join('\n'),...(z.vlan?{info:{vlan:String(z.vlan)}}:{})}));
+          for(const p of V)l.push(mkNode('laptop',0,0,{label:FE('Nomades (VPN SSL)','Remote users (SSL VPN)'),sub:this.span(p.a,p.b)}))}}
       const rk=n=>/^(ad|dns)$/.test(n.icon)?0:/^(hypervisor|server|storage|backup|database|mail|vm)$/.test(n.icon)?1:/^(switch|wifi)$/.test(n.icon)?2:this.cat(n)||/ /.test(n.sub)?4:3;l.sort((a,b)=>rk(a)-rk(b)||nodeName(a).localeCompare(nodeName(b),undefined,{numeric:true}));mem.set(z,l);
       const m=l.length;z.cols=Math.max(1,Math.min(12,Math.ceil(Math.sqrt(m*1.9))));z.rows=Math.ceil(m/z.cols);z.w=Math.max(4,z.cols*2,Math.min(9,measure(z.label+(z.cidr?'  '+z.cidr:''),'800 15px')/104+1));z.h=1.5+Math.max(z.rows*2,.6)}
     /* rangées : grands réseaux au-dessus du pare-feu, petits en dessous ; largeur choisie pour remplir une feuille paysage */
@@ -5351,10 +5426,17 @@ const TIDY={
     /* rangée centrale : pour chaque équipement ses accès Internet, puis les réseaux distants */
     const globe=mid.find(n=>n.icon==='globe'),core=mid.filter(n=>n.icon!=='globe'&&n.icon!=='cloud').sort((a,b)=>(a.icon==='firewall'?0:1)-(b.icon==='firewall'?0:1)),seq=[],gl=[];let g1=globe;
     for(const n of core){const d=devBy.get(n),ws=d?this.wans(d):[];ws.forEach((w,k)=>{const o=g1||mkNode('globe',0,0,{});g1=null;o.label=w.label;o.sub=w.ip;gl.push([n,o,w.ifn]);seq.push(o)});const own=ws.length>1?seq.pop():null;seq.push(n);if(own)seq.push(own)}
+    /* sites distants reliés en VPN IPsec : un bâtiment par site, relié au pare-feu en pointillés. Déjà dessiné comme réseau distant (route statique) : rien de plus */
+    const cl=mid.filter(n=>n.icon==='cloud').map(n=>parseCidr(ipsOf(n)[0]||(n.info||{}).ip||'')).filter(Boolean),tun=[];
+    for(const n of core){const d=devBy.get(n);if(!d)continue;const g=new Map();for(const v of d.vpn){if(!v.on)continue;if(v.remote.some(x=>{const c=parseCidr(x);return c&&cl.some(q=>inCidr(c.net,q)||inCidr(q.net,c))}))continue;if(v.to&&devs.includes(v.to)){const o2=v.to.node;if(seq.includes(o2)||core.includes(o2))tun.push([n,o2,v]);continue}const k=v.to||v;(g.get(k)||g.set(k,[]).get(k)).push(v)}
+      const es=[...g],one=(k,vs)=>{const st=k.node&&(o.sites||[]).find(t=>t.devs.includes(k));return mkNode('building',0,0,{label:st?FE('Site ','Site ')+st.name:vs[0].name,sub:st?'VPN IPsec':vs[0].remote.length?this.list(vs[0].remote,1):'VPN IPsec',desc:this.vdesc(vs)})},
+        bs=es.length>4?[...es.filter(([k])=>k.node).slice(0,3).map(([k,v])=>one(k,v)),(r=>mkNode('building',0,0,{label:FE(`${r.length} sites distants`,`${r.length} remote sites`),sub:'VPN IPsec',desc:r.map(([k,v])=>this.vdesc(v)).join('\n\n')}))(es.filter(([k])=>!k.node||es.filter(([q])=>q.node).findIndex(([q])=>q===k)>2))]:es.map(([k,v])=>one(k,v));
+      const at=seq.indexOf(n);bs.forEach((b,i)=>{if(b.desc.length>4000)b.desc=b.desc.slice(0,4000);seq.splice(at+1+i,0,b);tun.push([n,b,{name:'IPsec'}])})}
     if(g1&&conns.some(c=>c.from.id===g1.id||c.to.id===g1.id))seq.unshift(g1);seq.push(...mid.filter(n=>n.icon==='cloud'));
     const st=Math.min(4,Math.max(2.2,rw/Math.max(1,seq.length)));seq.forEach((n,i)=>{n.x=r2(rw/2-.5+(i-(seq.length-1)/2)*st);n.y=cy;if(core.includes(n))n.scale=1.25;items.push(n)});
     const ix=new Map(seq.map((n,i)=>[n.id,i])),done=new Set();let k=0;const tie=(a,b,o)=>{const key=[a.id,b.id].sort().join('|');if(done.has(key))return;done.add(key);const adj=Math.abs(ix.get(a.id)-ix.get(b.id))===1,ly=cy-.95-(k%3)*.15;if(!adj)k++;items.push(this.conn({id:a.id},{id:b.id},adj?[[(a.x+b.x)/2,cy]]:[[r2(a.x+(b.x<a.x?-.15:.15)),cy],[r2(a.x+(b.x<a.x?-.15:.15)),ly],[b.x,ly]],o))};
     for(const[a,b,l]of gl)tie(a,b,{color:'#f59e0b',width:3,label:l});
+    for(const[a,b,v]of tun)tie(a,b,{media:'vpn',color:MEDIA.vpn.color,width:3,style:'dashed',label:v.name||'IPsec'});
     for(const c of conns){const a=seq.find(n=>n.id===c.from.id),b=seq.find(n=>n.id===c.to.id);if(a&&b)tie(a,b,{color:c.color,width:3,style:c.style,label:c.label||'',...(c.media?{media:c.media}:{}),...(c.guess?{guess:true}:{}),...(c.desc?{desc:c.desc}:{})})}
     /* un câble de chaque équipement central vers le bord de chacun de ses réseaux, et la passerelle écrite dans la zone */
     const cnt=new Map(),gwT=new Map();core.forEach((n,ci)=>{const dv=devBy.get(n),off=ci*.14;for(const[rs,sg]of[[u,-1],[dn,1]])rs.forEach((r,ri)=>{for(const z of r.l){const ad=dv?dv.ifs.filter(i=>!i.down&&!dv.wanIf.has(i.name)).flatMap(i=>i.addrs.map(a=>({ip:a.ip,ifn:i.name}))).find(a=>zip(a.ip)===z):ipsOf(n).filter(ip=>zip(ip)===z).map(ip=>({ip,ifn:''}))[0];if(!ad)continue;
@@ -5368,10 +5450,41 @@ const TIDY={
     if(folded)notes.push(FE(`${folded} postes, téléphones ou machines non identifiées regroupés : la liste est dans la fiche de chaque groupe`,`${folded} workstations, phones or unidentified hosts grouped: the list is in each group's details`));
     pg.items=[...items.filter(i=>i.kind==='zone'),...items.filter(i=>i.kind!=='zone')];pg.name=FE('Réseaux et VLAN','Networks and VLANs');pg.flat=true;return notes},
 
+  /* ---------- 4. page « Vue d'ensemble » : un cadre par site, son pare-feu, ses accès Internet, ce qu'il contient en résumé, et les VPN entre sites ---------- */
+  brief(t){const out=[],add=(icon,label,sub,l)=>out.push({icon,label:label.slice(0,40),sub:(sub||'').slice(0,40),desc:l.slice(0,120).join('\n')}),sw=t.devs.filter(d=>d.kind==='switch'),V=new Map();
+    for(const d of sw){const k=d.vendor||'';(V.get(k)||V.set(k,[]).get(k)).push(d)}
+    for(const[v,l]of V){const n=l.reduce((k,d)=>k+(d.units||1),0),pl=l.filter(d=>d.units>1).length;add('switch',n===1?nodeName(l[0].node):`${n} switchs ${v}`,pl?FE(`dont ${pl} pile${pl>1?'s':''}`,`${pl} stack${pl>1?'s':''} included`):n===1?l[0].model||v:'',l.map(d=>nodeName(d.node)+(ipsOf(d.node)[0]?' · '+ipsOf(d.node)[0]:'')+(d.model?' · '+d.model:'')))}
+    const ns=[...(t.st.nodes||[])],seen=new Set(ns.map(n=>n.id));const hasAp=ns.some(n=>n.cat==='borne'),same=n=>ns.some(x=>shortHost(x.name)===shortHost(n));if(t.W)for(const s of t.W.SW)for(const e of s.ents)if(!e.grp&&!(e.icon==='wifi'&&hasAp&&!e.n)&&!same(e.label)&&!(e.n&&seen.has(e.n.id)))ns.push({icon:e.icon,cat:null,name:e.label,ip:'',vlan:''});else if(e.icon==='wifi'&&e.count&&!hasAp)for(let i=0;i<e.count;i++)ns.push({icon:'wifi',cat:'borne',name:e.desc.split('\n')[i]||'',ip:'',vlan:''});
+    const C=[['switch',n=>n.icon==='switch',n=>FE(`${n} switchs non importés`,`${n} switches not imported`)],['wifi',n=>n.icon==='wifi',this.CATS.borne[2]],['hypervisor',n=>n.icon==='hypervisor',n=>FE(`${n} hyperviseurs`,`${n} hypervisors`)],['server',n=>/^(server|vm|ad|dns|database|mail|monitoring|web|app|block)$/.test(n.icon)&&!n.cat,n=>FE(`${n} serveurs et VM`,`${n} servers and VMs`)],
+      ['storage',n=>n.icon==='storage',n=>FE(`${n} NAS et baies`,`${n} NAS and arrays`)],['backup',n=>n.icon==='backup',n=>FE(`${n} sauvegardes`,`${n} backup servers`)],['shield',n=>n.icon==='shield',n=>FE(`${n} équipements de sécurité`,`${n} security appliances`)],['voip',n=>n.icon==='voip'||n.cat==='tel',n=>FE(`${n} postes de téléphonie`,`${n} phone devices`)],
+      ['printer',n=>n.icon==='printer'||n.cat==='copieur',this.CATS.copieur[2]],['camera',n=>n.icon==='camera',this.CATS.cam[2]],['iot',n=>n.icon==='iot',n=>FE(`${n} automates et alarmes`,`${n} controllers and alarms`)],['ups',n=>n.icon==='ups',n=>FE(`${n} onduleurs`,`${n} UPS units`)],['desktop',n=>n.cat==='poste',this.CATS.poste[2]]];
+    for(const[ic,f,lb]of C){const l=[],nm=new Set();for(const n of ns)if(f(n)&&!nm.has(norm(n.name)+n.ip)){nm.add(norm(n.name)+n.ip);l.push(n)}if(!l.length)continue;const vl=[...new Set(l.map(n=>n.vlan).filter(v=>/^\d+$/.test(v)))];add(l.length===1?l[0].icon:ic,l.length===1?l[0].name||lb(1):lb(l.length),l.length===1&&l[0].ip?l[0].ip:vl.length&&vl.length<3?'VLAN '+vl.join(', '):'',l.map(n=>n.name+(n.ip&&n.ip!==n.name?' · '+n.ip:'')))}
+    const far=t.devs.flatMap(d=>d.vpn.filter(v=>v.on&&!v.to));if(far.length)add('building',far.length===1?far[0].name:FE(`${far.length} sites distants`,`${far.length} remote sites`),'VPN IPsec',[this.vdesc(far)]);
+    return out.slice(0,12)},
+  overview(sites,vpn,title){const items=[],E=[],G=1.6,T=new Map();
+    for(const t of sites){t.top=t.devs.filter(d=>d.kind!=='switch').sort((a,b)=>(a.kind==='firewall'?0:1)-(b.kind==='firewall'?0:1)).slice(0,4);t.br=this.brief(t);t.ws=t.top.map(d=>this.wans(d));t.nc=Math.max(1,Math.min(4,t.br.length));
+      t.w=r2(Math.max(5,t.nc*2.15+.8,t.top.reduce((k,d,i)=>k+Math.max(3,t.ws[i].length*2.1),0)+.8,measure(t.name,'800 15px')/104+1));t.h=4.2+Math.ceil(t.br.length/4)*2.2;for(const d of t.top)T.set(d,t)}
+    /* le site le plus relié au milieu ; au-delà de quatre sites, plusieurs rangées */
+    const ord=[];sites.forEach((t,i)=>i%2?ord.unshift(t):ord.push(t));const per=sites.length<=4?sites.length:Math.ceil(Math.sqrt(sites.length*1.5)),rows=[];for(let i=0;i<ord.length;i+=per)rows.push(ord.slice(i,i+per));
+    const RW=Math.max(...rows.map(q=>q.reduce((k,t)=>k+t.w+G,-G)));let y=0;
+    rows.forEach((q,ri)=>{let x=(RW-q.reduce((k,t)=>k+t.w+G,-G))/2;const zy=y+3,h=Math.max(...q.map(t=>t.h));for(const t of q){t.x=r2(x);t.row=ri;t.zy=zy;t.ry=y;const col=ZONE_COLORS[sites.indexOf(t)%ZONE_COLORS.length];items.push(mkZone(t.x,r2(zy),t.w,r2(h),{label:t.name.toUpperCase(),color:col,opacity:.1,place:true}));
+        const tw=t.top.map((d,i)=>Math.max(3,t.ws[i].length*2.1)),sum=tw.reduce((a,b)=>a+b,0);let fx=x+(t.w-sum)/2-.5;const fy=r2(zy+1.9);
+        t.top.forEach((d,i)=>{const cx=r2(fx+tw[i]/2);fx+=tw[i];const n=mkNode(d.node.icon,cx,fy,{label:nodeName(d.node),sub:[d.model&&d.model!==nodeName(d.node)?d.model:'',this.ha(d)?FE('2 boîtiers','2 units'):''].filter(Boolean).join(' · '),scale:1.2,desc:FE('Adresses et règles : voir les pages du site.','Addresses and rules: see the pages of the site.')});items.push(n);E.push([d,n]);
+          t.ws[i].forEach((w,k)=>{const wx=r2(cx+(k-(t.ws[i].length-1)/2)*2.1),g=mkNode(this.wicon(w.label),wx,r2(y+1),{label:w.label,sub:w.ip});items.push(g);items.push(this.conn({id:n.id},{id:g.id},Math.abs(wx-cx)<.05?[]:[[cx,r2(y+2.45)],[wx,r2(y+2.45)]],{color:'#f59e0b',width:2.5}))})});
+        const c0=t.top[0]&&E.find(e=>e[0]===t.top[0])[1],bx=r2(x+t.w/2-.5);
+        t.br.forEach((b,i)=>{const rw=Math.floor(i/4),m=Math.min(4,t.br.length-rw*4),nx=r2(bx+(i%4-(m-1)/2)*2.15),ny=r2(fy+2.7+rw*2.2),bus=r2(ny-1.05),n=mkNode(b.icon,nx,ny,{label:b.label,sub:b.sub,desc:b.desc.slice(0,4000)});items.push(n);
+          if(c0)items.push(this.conn({id:c0.id},{id:n.id},Math.abs(nx-c0.x)<.05?[[nx,bus]]:[[c0.x,bus],[nx,bus]]))});
+        x+=t.w+G}y=zy+h+1.4});
+    const nd=new Map(E);let k=0;for(const v of vpn){const a=nd.get(v.a),b=nd.get(v.b),ta=T.get(v.a),tb=T.get(v.b);if(!a||!b||ta===tb)continue;const nb=ta.row===tb.row&&Math.abs(rows[ta.row].indexOf(ta)-rows[tb.row].indexOf(tb))===1&&ta.top.length<2&&tb.top.length<2,off=.2*(k++%5),la=r2(a.y-.95-off),lb=r2(b.y-.95-off),gx=r2(ta.x+ta.w+.3-.5+off);
+      const via=nb?[]:ta.row===tb.row?[[r2(a.x+.2),la],[r2(b.x-.2),la]]:[[r2(a.x+.2),la],[gx,la],[gx,lb],[r2(b.x-.2),lb]];
+      items.push(this.conn({id:a.id},{id:b.id},via,{media:'vpn',color:MEDIA.vpn.color,width:3,style:'dashed',label:FE('VPN IPsec','IPsec VPN')+(v.on?'':FE(' (désactivé)',' (disabled)')),desc:[...v.va.map(x=>nodeName(v.a.node)+' : '+x.name),...v.vb.map(x=>nodeName(v.b.node)+' : '+x.name)].join('\n')}))}
+    items.push(this.text(title+' · '+FE('Vue d\'ensemble','Overview'),-.5,-1.2,26,{color:'#1e293b',bold:true}),this.text(this.date(),-.5,-.7,13));
+    return{id:uid(),name:FE('Vue d\'ensemble','Overview'),flat:true,items:[...items.filter(i=>i.kind==='zone'),...items.filter(i=>i.kind!=='zone')]}},
+
   /* pg : page dessinée par l'import ; renvoie les notes. La page de câblage est ajoutée juste avant */
-  run(pg,devs,outs,links,title){let W=null;const notes=[];if(devs.some(d=>d.kind==='switch')||outs.some(o=>o.r.mac.length)){W=this.wiring(pg,devs,outs,links);if(!W.SW.length||!(W.L.length||W.SW.some(s=>s.ents.length)))W=null}
-    const phys=W&&this.physical(W,title);if(W)notes.push(...W.notes);notes.push(...this.networks(pg,devs,W,title,FLOWS.list()));
-    if(phys){const i=S.doc.pages.indexOf(pg);S.doc.pages.splice(i,0,phys);S.cur=i}
+  run(pg,devs,outs,links,title,o={}){let W=null;const notes=[];if(devs.some(d=>d.kind==='switch')||outs.some(o=>o.r.mac.length)){W=this.wiring(pg,devs,outs,links);if(!W.SW.length||!(W.L.length||W.SW.some(s=>s.ents.length)))W=null}
+    const phys=W&&this.physical(W,title);o.W=W;o.phys=phys;if(W)notes.push(...W.notes);notes.push(...this.networks(pg,devs,W,title,FLOWS.list(),o));
+    if(phys){const i=S.doc.pages.indexOf(pg);S.doc.pages.splice(i,0,phys);S.cur=i}if(o.site)for(const p of[phys,pg])if(p)p.name=o.site+' · '+p.name;
     return notes}};
 /* ---------- import groupé : exports Meraki ----------
    Fichiers JSON de l'API Meraki (ou les mêmes en CSV) : inventaire du réseau, ports, voisins LLDP / CDP, piles et agrégations de chaque switch.
@@ -5389,7 +5502,7 @@ const MERAKI={
     if(x.serial&&(x.model||x.productType))return{t:'inv',rows:l};
     if(x.sourceMac&&obj(x.ports))return{empty:true};return null},
   csv(rows){const h=(rows[0]||[]).map(c=>norm(String(c||'').replace(/^\uFEFF/,'')).trim()),at=k=>h.indexOf(k),cell=(r,k)=>{const v=at(k)<0?'':String(r[at(k)]??'').trim();return/^'[=+@-]/.test(v)?v.slice(1):v},body=rows.slice(1).filter(r=>r&&r.some(c=>String(c||'').trim()));
-    if(at('serial')>=0&&at('producttype')>=0&&at('model')>=0)return{t:'inv',csv:true,rows:body.map(r=>({name:cell(r,'name'),serial:cell(r,'serial'),model:cell(r,'model'),mac:cell(r,'mac'),lanIp:cell(r,'lanip'),firmware:cell(r,'firmware'),productType:cell(r,'producttype')}))};
+    if(at('serial')>=0&&at('producttype')>=0&&at('model')>=0)return{t:'inv',csv:true,rows:body.map(r=>({name:cell(r,'name'),serial:cell(r,'serial'),model:cell(r,'model'),mac:cell(r,'mac'),lanIp:cell(r,'lanip'),firmware:cell(r,'firmware'),productType:cell(r,'producttype'),networkId:cell(r,'networkid')}))};
     if(at('serie')>=0&&at('port')>=0&&at('vlanautorises')>=0)return{t:'ports',csv:true,rows:body.map(r=>({_ser:cell(r,'serie'),_name:cell(r,'switch'),portId:cell(r,'port'),name:cell(r,'description'),enabled:!/^(false|faux|0|non)$/i.test(cell(r,'actif')),type:cell(r,'type'),vlan:cell(r,'vlan'),voiceVlan:cell(r,'voix'),allowedVlans:cell(r,'vlanautorises')}))};
     return null},
   det(m){const n=m.rows.length,q=Object.keys(m.rows[0]&&m.rows[0].ports||{}).length;return'Meraki · '+{inv:FE(`inventaire · ${n} équipement(s)`,`inventory · ${n} device(s)`),ports:FE(`${n} port(s)`,`${n} port(s)`),near:FE(`voisins LLDP / CDP · ${q} port(s)`,`LLDP / CDP neighbours · ${q} port(s)`),
@@ -5397,12 +5510,12 @@ const MERAKI={
   /* « 12 », « Port 12 », « Gi1/0/12 » → 12 ; « 1::MA-MOD-8X10G::8 », « 1_MA-MOD-8X10G_8 », « Te2/1/8 » (module réseau) → M8 */
   port(p){p=String(p??'').trim().replace(/^port\s*/i,'');let m=p.match(/MOD\w*[-\w]*?(?:::|_)(\d+)$/i)||p.match(/^[A-Za-z]+\d+\/1\/(\d+)$/);if(m)return'M'+m[1];m=p.match(/^[A-Za-z]+\d+\/0\/(\d+)$/);return m?m[1]:p},
   /* fichiers Meraki lus + pare-feu et switchs déjà importés → équipements et voisins */
-  devs(files,others){const notes=[],inv=new Map(),ports=new Map(),near=[],stacks=[],aggr=[],bad=new Set(),noSer=[];
+  devs(files,others,opt={}){const dirs=new Map(),notes=[],inv=new Map(),ports=new Map(),near=[],stacks=[],aggr=[],bad=new Set(),noSer=[];
     const ok=x=>{if(this.SER.test(x))return true;if(x)bad.add(x);return false};
     /* du plus ancien au plus récent : deux collectes du même équipement, la dernière l'emporte ; le CSV ne sert qu'à défaut du JSON */
     for(const f of files.slice().sort((a,b)=>(b.mk.csv?1:0)-(a.mk.csv?1:0)||(a.time||0)-(b.time||0))){const m=f.mk;
-      if(m.t==='inv'){for(const d of m.rows){const k=String(d.serial||'').toUpperCase();if(ok(k))inv.set(k,d)}}
-      else if(m.t==='ports'){const g=new Map();for(const p of m.rows){const k=String(p._ser||m.ser||'').toUpperCase();if(!k){noSer.push(f.name);break}if(ok(k))(g.get(k)||g.set(k,[]).get(k)).push(p)}for(const[k,l]of g)ports.set(k,l)}
+      if(m.t==='inv'){for(const d of m.rows){const k=String(d.serial||'').toUpperCase();if(ok(k)){inv.set(k,d);if(f.dir)dirs.set(k,f.dir)}}}
+      else if(m.t==='ports'){const g=new Map();for(const p of m.rows){const k=String(p._ser||m.ser||'').toUpperCase();if(!k){noSer.push(f.name);break}if(ok(k))(g.get(k)||g.set(k,[]).get(k)).push(p)}for(const[k,l]of g){ports.set(k,l);if(f.dir)dirs.set(k,f.dir)}}
       else if(m.t==='near')near.push({ser:m.ser,name:f.name,d:m.rows[0]});else if(m.t==='stacks')stacks.push(...m.rows);else aggr.push(...m.rows)}
     if(bad.size)notes.push(FE(`numéro(s) de série non Meraki ignoré(s) (données de simulation ?) : ${[...bad].slice(0,6).join(', ')}`,`non-Meraki serial number(s) ignored (simulation data?): ${[...bad].slice(0,6).join(', ')}`));
     const isSw=d=>/^switch$/i.test(d.productType||'')||(!d.productType&&/^(MS|C9)/i.test(d.model||'')),macSer=new Map([...inv].map(([k,d])=>[DEVOUT.mac(d.mac),k]).filter(x=>x[0])),nameSer=new Map([...inv].map(([k,d])=>[norm(d.name||'').replace(/[^a-z0-9]/g,''),k]).filter(x=>x[0]));
@@ -5413,33 +5526,159 @@ const MERAKI={
     const mgV=new Map();for(const d of nb.values())for(const p of Object.values(d.ports||{})){const l=p&&p.lldp;if(l&&l.managementVlan&&DEVOUT.mac(l.chassisId))mgV.set(DEVOUT.mac(l.chassisId),String(l.managementVlan))}
     const known=others.flatMap(d=>d.ifs.filter(i=>!i.down&&!i.wan).flatMap(i=>i.addrs.map(a=>({c:parseCidr(CFGIMP.net(a.ip,a.len)),len:a.len,vlan:i.vlan||''})))).filter(x=>x.c&&x.len<31);
     const stk=new Map();for(const x of stacks)(x.serials||[]).forEach(q=>stk.set(String(q).toUpperCase(),{id:String(x.id),name:String(x.name||'').slice(0,60),act:(Array.isArray(x.members)?x.members:[]).find(m=>m&&m.role==='active')}));
-    const out=[],by=new Map(),ips=new Set();let guess=0;
+    const out=[],by=new Map(),ips=new Set(),piles=new Map(),unit=new Map();let guess=0;
+    /* pile dessinée comme un seul équipement : ses ports sont numérotés « membre/port » */
+    if(opt.merge){const g=new Map();for(const x of stacks){const l=(x.serials||[]).map(q=>String(q).toUpperCase()).filter(q=>inv.has(q));if(l.length>1)l.forEach((q,i)=>unit.set(q,(i+1)+'/'))}}
+    const pn=(k,raw)=>{const n=this.port(raw);return n&&unit.has(k)?unit.get(k)+n:n};
     const sw=[...inv].filter(([k,d])=>isSw(d)||ports.has(k)).sort((a,b)=>String(a[1].name||'').localeCompare(String(b[1].name||''),undefined,{numeric:true}));
     /* une pile partage une seule adresse : portée par le membre actif */
     sw.sort((a,b)=>{const act=k=>{const s=stk.get(k);return s&&s.act&&String(s.act.serial).toUpperCase()===k?0:1};return stk.has(a[0])&&stk.has(b[0])&&stk.get(a[0]).id===stk.get(b[0]).id?act(a[0])-act(b[0]):0});
-    for(const[k,x]of sw){const d=CFGIMP.dev('meraki');d.kind='switch';d.host=String(x.name||k).slice(0,60);d.model=String(x.model||'').slice(0,40);d.ser=k;d.mac=DEVOUT.mac(x.mac);d.file='';
-      if(x.firmware)d.os+=' '+String(x.firmware).slice(0,40);const s=stk.get(k);if(s){d.stack=s.id;d.stackN=s.name}
-      const cu=+((d.model.match(/^\w+?-(\d+)/)||[])[1]||0),po=new Map();let g=0;
-      for(const a of aggr){const l=(a.switchPorts||[]).filter(p=>p&&String(p.serial).toUpperCase()===k).map(p=>this.port(p.portId));if(l.length>1){g++;for(const p of l)po.set(p,String(g))}}
-      for(const p of ports.get(k)||[]){const n=this.port(p.portId),i=CFGIMP.ifc(d,/^\d+$/.test(n)?'Port '+n:n);i.phys=true;i.l2=true;i.fibre=/^M/.test(n)||!!(cu&&+n>cu);i.desc=String(p.name||'').slice(0,120);i.down=p.enabled===false;if(po.has(n))i.po=po.get(n);
+    for(const[k,x]of sw){const pile=unit.has(k)&&stk.get(k),old=pile&&piles.get(pile.id),d=old||CFGIMP.dev('meraki');
+      if(old){d.units++;d.macs.push(DEVOUT.mac(x.mac));d.alias.push(String(x.name||k));if(!d.model.split(' + ').includes(String(x.model||'')))d.model+=' + '+x.model}
+      else{d.kind='switch';d.host=String(pile&&pile.name||x.name||k).slice(0,60);d.model=String(x.model||'').slice(0,40);d.ser=k;d.mac=DEVOUT.mac(x.mac);d.macs=[d.mac];d.alias=[String(x.name||k)];d.units=1;d.file='';if(pile)piles.set(pile.id,d)}
+      if(x.firmware&&!old)d.os+=' '+String(x.firmware).slice(0,40);const s=stk.get(k);if(s&&!pile){d.stack=s.id;d.stackN=s.name}d.dir=d.dir||dirs.get(k)||'';d.net=String(x.networkId||'')||d.dir;
+      const cu=+((String(x.model||'').match(/^\w+?-(\d+)/)||[])[1]||0),po=new Map();let g=0;
+      for(const a of aggr){const l=(a.switchPorts||[]).filter(p=>p&&String(p.serial).toUpperCase()===k).map(p=>this.port(p.portId));if(pile?l.length&&a.switchPorts.length>1:l.length>1){g++;for(const p of l)po.set(p,pile?'A'+(aggr.indexOf(a)+1):String(g))}}
+      for(const p of ports.get(k)||[]){const n=this.port(p.portId),i=CFGIMP.ifc(d,pile?'Port '+unit.get(k)+n:/^\d+$/.test(n)?'Port '+n:n);i.phys=true;i.l2=true;i.fibre=/^M/.test(n)||!!(cu&&+n>cu);i.desc=/^((ten|twentyfive|forty|hundred|five|twopointfive)?gig(abit)?(ethernet)?\s?\d[\d\/]*|port\s?\d+)$/i.test(String(p.name||'').trim())?'':String(p.name||'').slice(0,120);i.down=p.enabled===false;if(po.has(n))i.po=po.get(n);
         const v=/^\d+$/.test(String(p.vlan??''))?String(p.vlan):'';if(p.type==='trunk'){i.native=v;const al=String(p.allowedVlans||'all');i.trunk=/^all$/i.test(al)?'all':CFGIMP.vlist(al)}else i.access=v;if(p.voiceVlan)i.voice=String(p.voiceVlan)}
       const ip=String(x.lanIp||'').trim();if(ip2n(ip)!=null&&!ips.has(ip)){ips.add(ip);const kn=known.filter(z=>inCidr(ip2n(ip),z.c)).sort((a,b)=>b.len-a.len)[0],i=CFGIMP.ifc(d,'Mgmt');i.phys=false;if(!kn)guess++;i.addrs.push({ip,len:kn?kn.len:24});i.vlan=kn&&kn.vlan||mgV.get(d.mac)||''}
-      out.push(d);by.set(k,d)}
+      if(!old)out.push(d);by.set(k,d)}
     if(guess)notes.push(FE(`masque /24 supposé pour l'adresse de ${guess} switch(s) : Meraki ne le donne pas et aucun pare-feu importé ne porte ce réseau`,`/24 mask assumed for the address of ${guess} switch(es): Meraki does not give it and no imported firewall holds that network`));
     /* bornes et autres équipements de l'inventaire : des machines de leur réseau */
     const rest=[...inv].filter(([k])=>!by.has(k)),IC={wireless:'wifi',appliance:'firewall',camera:'camera',sensor:'iot',cellulargateway:'router'};
-    if(out.length)for(const[,x]of rest)if(ip2n(x.lanIp||'')!=null)out[0].hosts.push({name:String(x.name||x.serial).slice(0,60),ip:x.lanIp,mac:DEVOUT.mac(x.mac)?DEVOUT.macFmt(DEVOUT.mac(x.mac)):'',desc:'Meraki '+(x.model||''),icon:IC[String(x.productType||'').toLowerCase()]||(/^(MR|CW)/i.test(x.model||'')?'wifi':'server')});
+    const sees=new Map();for(const[k,d]of nb)for(const p of Object.values(d.ports||{})){const a=macSer.get(DEVOUT.mac(p&&p.lldp&&p.lldp.chassisId));if(a&&by.has(k))sees.set(a,by.get(k))}
+    if(out.length)for(const[k,x]of rest)if(ip2n(x.lanIp||'')!=null)(out.find(d=>x.networkId&&d.net===String(x.networkId))||sees.get(k)||out.find(d=>d.dir&&d.dir===dirs.get(k))||out[0]).hosts.push({name:String(x.name||x.serial).slice(0,60),ip:x.lanIp,mac:DEVOUT.mac(x.mac)?DEVOUT.macFmt(DEVOUT.mac(x.mac)):'',desc:'Meraki '+(x.model||''),icon:IC[String(x.productType||'').toLowerCase()]||(/^(MR|CW)/i.test(x.model||'')?'wifi':'server')});
     /* voisins : le nom de l'inventaire quand l'adresse MAC annoncée y figure (« Meraki MS125-48 - SW-01 » → SW-01) ; un voisin sans nom compte comme une adresse MAC vue sur le port */
     const outs=[],seen=new Set();
-    for(const[k,d]of nb){const dev=by.get(k);if(!dev)continue;const r={host:'',neigh:[],arp:[],mac:[],fmt:['LLDP'],self:[],selfMac:dev.mac?[dev.mac]:[]};
-      for(const[pid,p]of Object.entries(d.ports||{})){const l=p&&p.lldp||{},c=p&&p.cdp||{},lport=this.port(pid),mac=DEVOUT.mac(l.chassisId)||(l.chassisId?'':DEVOUT.mac(c.deviceId)||DEVOUT.mac(p&&p.deviceMac)),txt=x=>String(x??'').replace(/[\x00-\x1f]/g,' ').trim();
+    for(const[k,d]of nb){const dev=by.get(k);if(!dev)continue;const r={host:'',neigh:[],arp:[],mac:[],fmt:['LLDP'],self:[],selfMac:dev.macs.filter(Boolean)};
+      for(const[pid,p]of Object.entries(d.ports||{})){const l=p&&p.lldp||{},c=p&&p.cdp||{},lport=pn(k,pid),mac=DEVOUT.mac(l.chassisId)||(l.chassisId?'':DEVOUT.mac(c.deviceId)||DEVOUT.mac(p&&p.deviceMac)),txt=x=>String(x??'').replace(/[\x00-\x1f]/g,' ').trim();
         const raw=txt(l.systemName||(l.chassisId?'':c.deviceId)).replace(/^Meraki\s+\S+\s+-\s+/,''),kn=macSer.get(mac)||nameSer.get(norm(raw).replace(/[^a-z0-9]/g,'')),it=kn&&inv.get(kn),caps=txt(l.systemCapabilities||c.capabilities);if(kn)seen.add(kn);
-        const chas=!mac&&l.chassisId&&!/^[\d.:]+$/.test(txt(l.chassisId))?txt(l.chassisId):'',nm=it?String(it.name||kn):raw&&DEVOUT.mac(raw)===''?raw:chas,ip=it&&ip2n(it.lanIp||'')!=null?it.lanIp:[l.managementAddress,c.address].map(txt).find(a=>ip2n(a)!=null)||'';
-        if(nm)r.neigh.push({via:'LLDP',name:nm.slice(0,60),ip,plat:it&&it.model?'Meraki '+it.model:txt(l.systemDescription||c.platform).slice(0,80),caps:caps||(chas?'Workstation':''),lport,rport:l.portId===undefined&&!c.portId||DEVOUT.mac(l.portId)||(it&&!isSw(it))?'':this.port(txt(l.portId??c.portId))});
+        if(kn&&by.get(kn)===dev)continue;const chas=!mac&&l.chassisId&&!/^[\d.:]+$/.test(txt(l.chassisId))?txt(l.chassisId):'',nm=it?String(it.name||kn):raw&&DEVOUT.mac(raw)===''?raw:chas,ip=it&&ip2n(it.lanIp||'')!=null?it.lanIp:[l.managementAddress,c.address].map(txt).find(a=>ip2n(a)!=null)||'';
+        if(nm)r.neigh.push({via:'LLDP',name:(it&&by.has(kn)?by.get(kn).host:nm).slice(0,60),ip,plat:it&&it.model?'Meraki '+it.model:txt(l.systemDescription||c.platform).slice(0,80),caps:caps||(chas?'Workstation':''),lport,rport:l.portId===undefined&&!c.portId||DEVOUT.mac(l.portId)||(it&&!isSw(it))?'':pn(kn,txt(l.portId??c.portId))});
         else if(mac&&!r.mac.some(e=>e.mac===mac)){const i=dev.ifs.find(i=>i.name==='Port '+lport||i.name===lport);r.mac.push({mac,port:lport,vlan:i&&(/phone|telephone/i.test(caps)&&i.voice||i.access||i.native)||'',...(/phone|telephone/i.test(caps)?{icon:'voip'}:{})})}}
       outs.push({dev,r})}
-    if(nb.size){const no=rest.filter(([k,x])=>/^wireless$/i.test(x.productType||'')&&!seen.has(k)).map(([k,x])=>x.name||k).sort();if(no.length)notes.push(FE(`borne(s) Wi-Fi de l'inventaire qu'aucun switch ne voit : ${no.slice(0,12).join(', ')}`,`access point(s) in the inventory that no switch sees: ${no.slice(0,12).join(', ')}`)+(no.length>12?'…':''))}
-    return{devs:out,outs,notes,aps:rest.length}}};
+    let unseen=[];if(nb.size){const no=unseen=rest.filter(([k,x])=>/^wireless$/i.test(x.productType||'')&&!seen.has(k)).map(([k,x])=>x.name||k).sort();unseen=rest.filter(([k,x])=>/^wireless$/i.test(x.productType||'')&&!seen.has(k)).map(([k,x])=>({name:x.name||k,net:String(x.networkId||'')||dirs.get(k)||''}));if(no.length)notes.push(FE(`borne(s) Wi-Fi de l'inventaire qu'aucun switch ne voit : ${no.slice(0,12).join(', ')}`,`access point(s) in the inventory that no switch sees: ${no.slice(0,12).join(', ')}`)+(no.length>12?'…':''))}
+    return{devs:out,outs,notes,aps:rest.length,unseen,lldp:nb.size}}};
+/* ---------- import groupé : découpage par site ----------
+   Un dossier client contient souvent plusieurs sites. Ce qui réunit deux équipements : même réseau Meraki, voisins LLDP / CDP, descriptions de ports,
+   passerelle par défaut, adresse dans un réseau local commun, puis le dossier du fichier et le nom. Ce qui les sépare : un VPN entre eux, deux réseaux Meraki
+   différents, la même adresse portée des deux côtés. Rien n'est découpé tant qu'il n'y a pas au moins deux sites sûrs (un pare-feu, un routeur relié à Internet ou un réseau Meraki chacun). */
+const SITES={
+  GEN:/^(meraki|exports?|conf\w*|sauvegardes?|backups?|sw|switch\w*|commutateurs?|fw|firewalls?|pare-?feu\w*|routeurs?|routers?|sonicwall|forti\w*|cisco|d-?link|juniper|srx|pf-?sense|opn-?sense|aruba|hpe?|reseaux?|network\w*|collectes?|voisins|ports?|lldp|cdp|mac|tables?|tests?|simulation|divers|clients?|sites?|\d[\d_-]*)\b/i,
+  lan(d){return d.ifs.filter(i=>!i.down&&!(d.wanIf&&d.wanIf.has(i.name))&&!/^(lo|loopback|null|tunnel|tun|ipsec|gre)/i.test(i.name)).flatMap(i=>i.addrs.filter(a=>a.len<31&&!CFGIMP.factory(d,i,a)).map(a=>({ip:a.ip,net:CFGIMP.net(a.ip,a.len),c:parseCidr(CFGIMP.net(a.ip,a.len))}))).filter(x=>x.c)},
+  /* adresses par lesquelles un pare-feu est vu de l'extérieur */
+  pub(d){const o=new Set();for(const i of d.ifs)if(d.wanIf&&d.wanIf.has(i.name)){i.addrs.forEach(a=>o.add(a.ip));const l=(d.addr||{})[i.name+' IP'];if(l&&l[0]&&l[0].cidr)o.add(l[0].cidr.split('/')[0])}
+    for(const w of TIDY.wans(d))if(ip2n(w.ip)!=null)o.add(w.ip);const p=(d.addr||{})['WAN Primary IP'];if(p&&p[0]&&p[0].cidr)o.add(p[0].cidr.split('/')[0]);o.delete('0.0.0.0');return o},
+  /* tunnels entre équipements importés : l'adresse d'en face est celle d'un WAN connu, sinon les réseaux annoncés se répondent */
+  vpns(devs){const L=[],hit=(l,d)=>l.some(x=>this.lan(d).some(y=>{const c=parseCidr(x);return c&&(inCidr(c.net,y.c)||inCidr(y.c.net,c))})),P=new Map(devs.map(d=>[d,this.pub(d)]));
+    for(const a of devs)for(const v of a.vpn||[]){const o=devs.filter(b=>b!==a);let b=o.find(b=>v.peers.some(p=>P.get(b).has(p)));
+      if(!b){const l=o.filter(b=>(b.vpn||[]).some(w=>hit(w.remote,a)&&hit(v.remote,b)));if(l.length===1)b=l[0]}
+      v.to=b||null;if(!b)continue;const e=L.find(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a));if(!e)L.push({a,b,va:[v],vb:[],on:v.on});else{(e.a===a?e.va:e.vb).push(v);e.on=e.on||v.on}}
+    /* coupé d'un seul côté : le tunnel ne monte pas */for(const e of L)if(e.va.length&&e.vb.length)e.on=e.va.some(v=>v.on)&&e.vb.some(v=>v.on);
+    return L},
+  split(cf,mk,outs){const devs=cf.map(x=>x.dev),own=new Map(),sh=s=>norm(String(s||'').split('.')[0]).trim();for(const d of devs)for(const i of d.ifs)for(const a of i.addrs)own.set(a.ip,{d,i});CFGIMP.wanCalc(devs,own);
+    const V=this.vpns(devs),dirOf=new Map(cf.map(x=>[x.dev,x.dev.dir||x.dir||''])),LAN=new Map(devs.map(d=>[d,this.lan(d)])),par=new Map(devs.map(d=>[d,d])),root=x=>{while(par.get(x)!==x)x=par.get(x);return x},mem=q=>devs.filter(d=>root(d)===root(q)),gn=q=>new Set(mem(q).map(d=>d.net).filter(Boolean));
+    const clash=(a,b)=>{const A=mem(a),B=mem(b),na=gn(a),nb=gn(b);if(na.size&&nb.size&&![...na].some(x=>nb.has(x)))return true;if(V.some(v=>(A.includes(v.a)&&B.includes(v.b))||(A.includes(v.b)&&B.includes(v.a))))return true;
+      const ip=new Set(A.flatMap(d=>LAN.get(d).map(x=>x.ip)));return B.some(d=>LAN.get(d).some(x=>ip.has(x.ip)))};
+    const join=(a,b,sure)=>{if(root(a)===root(b))return true;if(!sure&&clash(a,b))return false;par.set(root(b),root(a));return true};
+    for(const a of devs)for(const b of devs){if(a===b)continue;if(a.net&&a.net===b.net)join(a,b,true);if(a.stack&&a.stack===b.stack)join(a,b,true);if(sh(a.host)===sh(b.host)&&LAN.get(a).length&&LAN.get(a).every(x=>LAN.get(b).some(y=>y.ip===x.ip)))join(a,b,true)}
+    const byName=new Map();for(const d of devs)for(const h of[d.host,...(d.alias||[])]){const k=sh(h);if(k.length>=3)(byName.get(k)||byName.set(k,[]).get(k)).push(d)}
+    const named=(k,me)=>{const l=(byName.get(sh(k))||[]).filter(d=>d!==me);return l.length===1?l[0]:l.find(d=>root(d)===root(me)||(dirOf.get(d)&&dirOf.get(d)===dirOf.get(me)))||null};
+    for(const o of mk?mk.outs:[])for(const n of o.r.neigh){const t=named(n.name,o.dev);if(t)join(o.dev,t,true)}
+    /* sorties en texte : l'équipement d'où elles viennent est donné par l'invite ou le nom du fichier */
+    for(const x of outs){const q=DEVOUT.parse(x.text),f=norm(x.name).replace(/[^a-z0-9]/g,''),me=(q.host&&named(q.host,null))||devs.filter(d=>{const k=norm(d.host).replace(/[^a-z0-9]/g,'');return k.length>=3&&f.includes(k)}).sort((a,b)=>b.host.length-a.host.length)[0];if(me)for(const n of q.neigh){const t=named(n.name,me);if(t)join(me,t,true)}}
+    for(const d of devs)for(const i of d.ifs){if(i.down||d.wanIf.has(i.name)||/^(tun|tunnel|ipsec|gre)/i.test(i.name))continue;for(const tk of String(i.desc||'').split(/[\s,;:()\[\]«»"'>]+|->|→/)){const t=sh(tk).length>=3&&named(tk,d);if(t)join(d,t)}}
+    /* adresses : la passerelle d'abord, puis un réseau local commun ; plusieurs candidats : celui du même dossier, sinon aucun */
+    const pickOne=(d,l)=>{const g=[...new Map(l.map(x=>[root(x),x])).values()].filter(x=>root(x)!==root(d)&&!clash(d,x));if(g.length>1){const s=g.filter(x=>mem(x).some(y=>dirOf.get(y)===dirOf.get(d)));return s.length===1?s[0]:null}return g[0]||null};
+    for(const kind of['switch','router','firewall'])for(const d of devs.filter(d=>d.kind===kind)){const t=pickOne(d,devs.filter(o=>o!==d&&LAN.get(o).some(x=>d.gw.includes(x.ip))));if(t){join(d,t);if(d.kind==='switch')continue}
+      const pubW=x=>[...this.pub(x)].some(ip=>!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.)/.test(ip)),/* chacun son accès Internet et son dossier : deux sites, même s'ils ont le même réseau local */
+        apart=o=>mem(d).some(x=>x.kind!=='switch'&&pubW(x)&&mem(o).some(y=>y.kind!=='switch'&&pubW(y)&&dirOf.get(x)!==dirOf.get(y)));
+      const u=pickOne(d,devs.filter(o=>o!==d&&!apart(o)&&LAN.get(d).some(x=>LAN.get(o).some(y=>x.net===y.net))));if(u)join(d,u)}
+    const groups=()=>[...new Set(devs.map(root))].map(q=>mem(q)),anch=g=>g.some(d=>d.kind==='firewall'||d.net||(d.kind==='router'&&d.wanIf.size)),notes=[];
+    let G=groups(),A=G.filter(anch);if(A.length<2)return null;
+    /* équipements isolés : dossier du fichier, puis mot du nom propre à un seul site */
+    const tok=h=>norm(h).split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!/\d/.test(t)&&!this.GEN.test(t)),rest=[];
+    for(const g of G.filter(g=>!anch(g))){const d=g[0],dd=dirOf.get(d);let c=dd?A.filter(a=>a.some(x=>dirOf.get(x)===dd)):[],why=FE('dossier','folder');
+      if(c.length!==1){const T=new Set(g.flatMap(x=>tok(x.host)));c=A.filter(a=>a.some(x=>[...tok(x.host),...tok((dirOf.get(x)||'').split('/').pop()||'')].some(t=>T.has(t))));why=FE('nom','name')}
+      if(c.length===1){join(c[0][0],d,true);notes.push(FE(`${g.map(x=>x.host).join(', ')} : site déduit du ${why}`,`${g.map(x=>x.host).join(', ')}: site inferred from the ${why}`))}else rest.push(...g)}
+    if(rest.length)for(const d of rest)join(rest[0],d,true);
+    G=groups();const used=new Set(),dirs=G.map(g=>new Set(g.map(d=>dirOf.get(d)).filter(Boolean).flatMap(p=>p.split('/').map((x,i,a)=>a.slice(0,i+1).join('/')))));
+    const sites=G.map((g,gi)=>{const fw=g.filter(d=>d.kind==='firewall'),src=[...g.filter(d=>d.net),...fw,...g.filter(d=>d.kind==='router')];let nm='';
+      if(rest.length&&g.includes(rest[0]))nm=FE('Autres équipements','Other devices');
+      for(const d of nm?[]:src){const p=dirOf.get(d).split('/').filter(Boolean);for(let i=p.length;i>0&&!nm;i--){const k=p.slice(0,i).join('/');if(!this.GEN.test(p[i-1])&&!dirs.some((s,j)=>j!==gi&&s.has(k)))nm=p[i-1].replace(/_/g,' ').trim()}if(nm)break}
+      nm=(nm||(fw[0]||src[0]||g[0]).host).slice(0,40);let q=nm,k=2;while(used.has(q))q=nm+' '+k++;used.add(q);return{name:q,devs:g,dirs:dirs[gi],other:rest.length>0&&g.includes(rest[0])}});
+    const deg=x=>V.filter(v=>x.devs.includes(v.a)!==x.devs.includes(v.b)).length;sites.sort((a,b)=>a.other-b.other||deg(b)-deg(a)||a.name.localeCompare(b.name));
+    if(rest.length)notes.push(FE(`site non déterminé pour ${rest.map(d=>d.host).join(', ')} : mettez les fichiers de chaque site dans un sous-dossier à son nom`,`site not determined for ${rest.map(d=>d.host).join(', ')}: put the files of each site in a sub-folder with its name`));
+    return{sites,notes}}};
+/* ---------- import groupé : ce que les fichiers permettent de vérifier ----------
+   Écrit la documentation du schéma : accès trop ouverts, incohérences entre configurations, suppositions à confirmer, ce qui n'est pas dessiné et ce qu'il
+   manque. Chaque constat vient des fichiers importés ; aucun mot de passe ni clé n'est lu. */
+const AUDIT={
+  ADM:[[22,'SSH'],[23,'Telnet'],[80,'HTTP'],[443,'HTTPS'],[8443,'HTTPS'],[161,'SNMP'],[3389,'RDP']],
+  priv:ip=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip||''),
+  set:l=>[...new Set(l)].sort().join(','),
+  cut:(l,k=12)=>l.slice(0,k).join(', ')+(l.length>k?FE(` et ${l.length-k} autre(s)`,` and ${l.length-k} more`):''),
+  write(c,title){const{sites,vpn,mk,list,bad,rep,siteNotes,multi}=c,P=[],A=[],Q=[],N=[],M=[],all=sites.flatMap(t=>t.devs),pre=t=>multi?t.name+FE(' : ',': '):'',by=new Map(S.doc.pages.flatMap(p=>p.items).map(i=>[i.id,i])),devBy=new Map(all.map(d=>[d.node.id,d])),B=(h,x)=>'**'+h+FE('** : ','**: ')+x,nm=e=>FLOWS.eName(e);
+    /* 1. ce qui est joignable depuis tout Internet : règle active, source non limitée */
+    const mine=S.doc.flows.filter(f=>f.via&&devBy.has(f.via)&&f.act==='allow'&&f.on!==false&&f.src&&f.src.t==='internet'&&!/(?:^| — )(?:limité à|limited to) /.test(f.why||'')&&f.dst&&/^(node|zone|net|any)$/.test(f.dst.t));
+    for(const t of sites){const g=new Map(),adm=new Map();for(const f of mine){const d=devBy.get(f.via);if(!t.devs.includes(d))continue;const to=devBy.get(f.dst.id),pt=f.proto+(f.ports?' '+f.ports:f.proto==='IP'?FE(' (tous les ports)',' (all ports)'):'');
+        if(to&&to.kind!=='switch'){const l=this.ADM.filter(([p])=>/TCP|IP/.test(f.proto)&&f.ports&&FLOWS.ports(f.ports).some(([a,b])=>p>=a&&p<=b)).map(x=>x[1]);if(l.length||f.proto==='IP')(adm.get(to)||adm.set(to,new Set()).get(to)).add(l.length?[...new Set(l)].join(', '):pt);continue}
+        const k=nm(f.dst);(g.get(k)||g.set(k,new Set()).get(k)).add(pt)}
+      for(const d of t.devs)for(const i of d.ifs)if(i.mgmt&&i.mgmt.length&&d.wanIf.has(i.name)&&!i.down)(adm.get(d)||adm.set(d,new Set()).get(d)).add(i.mgmt.map(x=>x.toUpperCase()).join(', ')+FE(` sur ${i.name}`,` on ${i.name}`));
+      /* règles posées par le pare-feu lui-même pour son administration (absentes de la matrice) */
+      for(const d of t.devs)for(const x of d.rules){if(!x.auto||x.on===false||x.act!=='allow'||!x.fromWan||!x.src.some(q=>q.any||q.cidr==='0.0.0.0/0'))continue;const me=x.dst.filter(q=>/ IP$/i.test(q.unknown||'')||(q.cidr&&d.ifs.some(i=>i.addrs.some(a=>a.ip+'/32'===q.cidr)))||(/ IP$/.test(q.name||'')&&q.cidr));if(!me.length)continue;
+        const l=this.ADM.filter(([p])=>x.svc.some(v=>/TCP/.test(v.p||'')&&FLOWS.ports((v.ports||[]).join(',')).some(([a,b])=>p>=a&&p<=b))).map(q=>q[1]);if(l.length)(adm.get(d)||adm.set(d,new Set()).get(d)).add([...new Set(l)].join(', ')+FE(' sur ',' on ')+me.map(q=>q.name||q.unknown).join(', '))}
+      for(const[d,l]of adm)P.push(B(pre(t)+FE(`administration de ${nodeName(d.node)} joignable depuis tout Internet`,`management of ${nodeName(d.node)} reachable from the whole Internet`),[...l].join(' ; ')+'.'));
+      const e=[...g];if(e.length)P.push(B(pre(t)+FE('ouvert à tout Internet','open to the whole Internet'),FE('sans filtre sur l\'adresse source, ','with no filter on the source address, ')+e.slice(0,12).map(([k,l])=>k+' ('+[...l].slice(0,5).join(', ')+(l.size>5?'…':'')+')').join(' ; ')+(e.length>12?FE(` ; et ${e.length-12} autre(s)`,`; and ${e.length-12} more`):'')+'.'))}
+    for(const t of sites){
+      for(const d of t.devs)if(d.haBackup)P.push(B(nodeName(d.node)+FE(' : boîtier de secours actif',': backup unit active'),FE('la sauvegarde importée porte le numéro de série du boîtier secondaire. Vérifiez l\'état du boîtier principal.','the imported backup carries the serial number of the secondary unit. Check the state of the primary one.')));
+      const ap=(mk&&mk.unseen||[]).filter(x=>!multi||t.devs.some(d=>d.net===x.net));if(ap.length&&mk.lldp)P.push(B(pre(t)+FE(`${ap.length} borne(s) Wi-Fi vue(s) par aucun switch`,`${ap.length} access point(s) seen by no switch`),this.cut(ap.map(x=>x.name))+'.'));
+      const W=t.W,sonic=t.devs.filter(d=>d.vendor==='SonicWall'),ifv=i=>i?i.trunk==='all'?'all':[...(Array.isArray(i.trunk)?i.trunk.map(String):[]),i.access||i.native||''].filter(Boolean):null;
+      if(W){/* 2. VLAN utilisé sur un switch dont l'unique liaison ne le transporte pas */
+        const sw=W.L.filter(l=>!l.a.top&&!l.b.top&&!l.guess&&l.pa&&l.pb);for(const s of W.SW){const up=W.L.filter(l=>l.a===s||l.b===s);if(up.length!==1||!sw.includes(up[0]))continue;const l=up[0],me=l.a===s?l.pa:l.pb,o=l.a===s?l.b:l.a,op=l.a===s?l.pb:l.pa,x=ifv(s.ports.get(me).ifc),y=ifv(o.ports.get(op)&&o.ports.get(op).ifc);if(!x||!y||!x.length||!y.length)continue;const V=new Map();
+          for(const p of s.ports.values())if(p.k!==me&&p.ifc&&!p.down&&!p.ifc.down&&!(Array.isArray(p.ifc.trunk)&&p.ifc.trunk.length>64))for(const v of p.ifc.trunk==='all'?[]:ifv(p.ifc))if(v!=='1'&&!(V.get(v)||[]).includes(p.name))(V.get(v)||V.set(v,[]).get(v)).push(p.name);
+          const ko=[...V].filter(([v])=>(x!=='all'&&!x.includes(v))||(y!=='all'&&!y.includes(v)));if(ko.length)A.push(B(nodeName(s.n),ko.slice(0,4).map(([v,p])=>FE(`VLAN ${v} sur le port ${TIDY.plist(p)}`,`VLAN ${v} on port ${TIDY.plist(p)}`)).join(', ')+FE(`, mais la liaison vers ${nodeName(o.n)} (${s.ports.get(me).name} ↔ ${o.ports.get(op).name}) ne le transporte pas.`,`, but the link to ${nodeName(o.n)} (${s.ports.get(me).name} ↔ ${o.ports.get(op).name}) does not carry it.`)))}
+        /* 3. ports décrits « Primary X4 » et « Secondary X4 » : mêmes VLAN attendus */
+        const X=new Map();for(const s of W.SW)for(const p of s.ports.values()){const m=String(p.desc||'').match(/\bX(\d+)\b/i);if(!m||p.down||!p.ifc||TIDY.icon(p.desc)!=='firewall'&&!/primary|secondary|primaire|secondaire/i.test(p.desc))continue;const u=/second|backup|secours|spare/i.test(p.desc)?1:/prim|princ/i.test(p.desc)?0:-1;if(u<0)continue;(X.get(m[1])||X.set(m[1],[[],[]]).get(m[1]))[u].push({s,p})}
+        const sig=q=>{const v=ifv(q.p.ifc);return v==='all'?'all':this.set(v||[])},say=q=>nodeName(q.s.n)+' '+q.p.name+' ('+(sig(q)==='all'?FE('tous les VLAN','all VLANs'):'VLAN '+(sig(q)||'?').replace(/,/g,', '))+')';
+        for(const[x,[a,b]]of X)if(a.length===1&&b.length===1&&sig(a[0])!==sig(b[0]))(sonic.some(d=>d.wanIf.has('X'+x))?P:A).push(B(pre(t)+FE(`X${x} des deux boîtiers du pare-feu`,`X${x} of the two firewall units`),FE(`les ports de switch n'ont pas les mêmes VLAN : principal ${say(a[0])}, secours ${say(b[0])}. Après une bascule, ce réseau risque de ne plus passer.`,`the switch ports do not have the same VLANs: primary ${say(a[0])}, backup ${say(b[0])}. After a failover, this network may stop working.`)));
+        /* 4. descriptions de ports qui ne correspondent plus à rien */
+        const old=[];for(const s of W.SW)for(const p of s.ports.values()){if(p.down)continue;const m=String(p.desc||'').match(/\bX(\d+)\b/),ip=(String(p.desc||'').match(/\b\d+\.\d+\.\d+\.\d+\b/)||[])[0];
+            if(m&&sonic.length===1&&TIDY.icon(p.desc)==='firewall'){const l=sonic[0].ifs.filter(i=>i.name.split(':')[0]==='X'+m[1]&&!i.down&&(i.addrs.length||i.dhcp)&&sonic[0].factory!==i.name);if(!l.length&&sonic[0].ifs.length)old.push(nodeName(s.n)+' '+p.name+' « '+p.desc+' » '+FE(`(X${m[1]} n'est pas configurée sur le pare-feu)`,`(X${m[1]} is not configured on the firewall)`))}
+            const ln=ip&&W.L.find(l=>(l.a===s&&l.pa===p.k)||(l.b===s&&l.pb===p.k)),lo=ln&&(ln.a===s?ln.b:ln.a),li=lo?ipsOf(lo.n):[];if(li.length&&!li.includes(ip)){old.push(nodeName(s.n)+' '+p.name+FE(` (${ip} écrit, ${li[0]} pour ${nodeName(lo.n)})`,` (${ip} written, ${li[0]} for ${nodeName(lo.n)})`));continue}
+            const nb=ip&&s.neigh.find(n=>n.lport&&s.port(n.lport)===p&&n.ip);if(nb&&nb.ip!==ip)old.push(nodeName(s.n)+' '+p.name+FE(` (${ip} écrit, ${nb.ip} vu : ${nb.name})`,` (${ip} written, ${nb.ip} seen: ${nb.name})`))}
+        if(old.length)A.push(B(pre(t)+FE('descriptions de ports à revoir','port descriptions to review'),old.slice(0,8).join(' ; ')+(old.length>8?'…':'')+'.'));
+        const lone=W.SW.filter(s=>!W.L.some(l=>l.a===s||l.b===s));if(lone.length&&W.SW.length+W.TOP.length>1)Q.push(B(pre(t)+FE('switchs dont la liaison n\'est pas connue','switches whose uplink is not known'),this.cut(lone.map(s=>nodeName(s.n)))+'.'));
+        const gs=W.L.filter(l=>l.guess);if(gs.length)Q.push(B(pre(t)+FE('liaisons supposées (en pointillés)','assumed links (dashed)'),this.cut(gs.map(l=>nodeName(l.a.n)+' – '+nodeName(l.b.n)))+'.'));
+        const un=[...new Map(W.SW.flatMap(s=>s.neigh.filter(n=>DEVOUT.icon(n.caps,n.plat,n.name)==='switch'&&n.name&&!all.some(d=>[d.host,...(d.alias||[])].some(h=>shortHost(h)===shortHost(n.name)))).map(n=>[shortHost(n.name),n.name+' ('+nodeName(s.n)+' '+n.lport+')']))).values()];if(un.length)M.push(B(pre(t)+FE('switchs voisins dont la configuration manque','neighbouring switches whose configuration is missing'),this.cut(un)+'.'));
+        const no=W.SW.filter(s=>!s.tb&&!s.neigh.length);if(no.length)M.push(B(pre(t)+FE('ni table MAC ni voisins LLDP','no MAC table nor LLDP neighbours'),this.cut(no.map(s=>nodeName(s.n)))+FE('. Sans eux, le câblage ne vient que des descriptions de ports.','. Without them, the wiring only comes from the port descriptions.')));
+        const nt=W.SW.filter(s=>!s.tb&&s.neigh.length);if(nt.length)M.push(B(pre(t)+FE('table MAC des switchs','switch MAC tables'),FE('elle dirait quels postes sont sur les ports d\'accès : ','it would tell which hosts are on the access ports: ')+this.cut(nt.map(s=>nodeName(s.n)))+'.'))}
+      else M.push(B(pre(t)+FE('câblage','wiring'),FE('aucune configuration de switch, aucune table MAC : la page de câblage n\'a pas pu être dessinée.','no switch configuration, no MAC table: the wiring page could not be drawn.')));
+      /* 5. pare-feu : redirections sans règle, objets hors réseau, réseaux non dessinés */
+      for(const d of t.devs){if(d.rules.length){const x=[...new Set(d.nat.filter(x=>x.type!=='snat'&&x.on&&!x.hit&&ip2n(x.int)!=null&&ip2n(x.ext)!=null&&x.ext!==x.int&&!this.priv(x.ext)).map(x=>(x.name?x.name+' : ':'')+CFGIMP.natTxt(x)))];if(x.length)A.push(B(nodeName(d.node)+FE(', NAT sans règle d\'accès active trouvée',', NAT with no active access rule found'),x.slice(0,8).join(' ; ')+(x.length>8?'…':'')+'.'))}
+        const L=all.flatMap(o=>[...SITES.lan(o).map(x=>x.c),...o.routes.map(q=>parseCidr(q.cidr)).filter(q=>q&&q.bits),...o.vpn.flatMap(v=>v.remote).map(parseCidr).filter(q=>q&&q.bits)]),ob=Object.entries(d.addr).filter(([k,l])=>l.length===1&&l[0].cidr&&/\/32$/.test(l[0].cidr)&&!/ IP$/i.test(k)&&this.priv(l[0].cidr)&&!d.own.has(l[0].cidr.slice(0,-3))&&!/^(wan|vpn)$/i.test(l[0].zone||'')&&!L.some(q=>inCidr(ip2n(l[0].cidr.slice(0,-3)),q))&&!d.ifs.some(i=>i.addrs.some(a=>inCidr(ip2n(l[0].cidr.slice(0,-3)),parseCidr(CFGIMP.net(a.ip,a.len)))))).map(([k,l])=>k+' ('+l[0].cidr.slice(0,-3)+')');
+        if(ob.length)A.push(B(nodeName(d.node)+FE(', objets hors de tous les réseaux connus',', objects outside every known network'),this.cut(ob,10)+FE('. Ancien réseau ou faute de frappe ; non dessinés.','. Old network or typo; not drawn.')));
+        if(d.ssl){const a=ip2n(d.ssl.a),b=ip2n(d.ssl.b),hit=all.flatMap(o=>SITES.lan(o).filter(x=>o!==d&&!SITES.lan(d).some(y=>y.net===x.net)&&(inCidr(a,x.c)||inCidr(b,x.c))).map(x=>x.net+' ('+nodeName(o.node)+')'));if(hit.length)A.push(B(nodeName(d.node)+FE(', adresses du VPN SSL',', SSL VPN addresses'),FE(`${d.ssl.a} à ${d.ssl.b}, plage comprise dans un réseau d'un autre site : `,`${d.ssl.a} to ${d.ssl.b}, a range inside a network of another site: `)+this.cut([...new Set(hit)])+'.'))}
+        if(d.factory)N.push(B(nodeName(d.node)+' '+d.factory,FE('réseau d\'usine 192.168.168.0/24.','factory network 192.168.168.0/24.')));
+        const f=d.left;if(f&&(f.auto||f.off))N.push(B(nodeName(d.node)+FE(', règles',', rules'),[f.auto?FE(`${f.auto} automatique(s) ou par défaut`,`${f.auto} automatic or default`):'',f.off?FE(`${f.off} désactivée(s)`,`${f.off} disabled`):''].filter(Boolean).join(', ')+FE('. Seules les règles personnalisées actives sont dans la matrice des flux.','. Only the active custom rules are in the flow matrix.')));
+        const off=d.vpn.filter(v=>!v.on);if(off.length)N.push(B(nodeName(d.node)+FE(', VPN désactivés',', disabled VPNs'),this.cut(off.map(v=>v.name))+'.'))}
+      for(const x of t.notes||[]){const m=x.match(/^(.*?) ?: (.+)$/),k=m&&m[1].length<90?B(pre(t)+(/^[A-ZÀ-Ý][a-zà-ÿ]/.test(m[1])&&multi?m[1][0].toLowerCase():m[1][0])+m[1].slice(1),m[2]):pre(t)+x;(/^(Déduit|Inferred|Connus|Known)/.test(x)?Q:N).push(k.replace(/\.?$/,'.'))}}
+    /* 6. VPN : ce qu'un côté annonce doit être ce que l'autre attend */
+    for(const v of vpn){if(!v.va.length||!v.vb.length){const[a,b]=v.va.length?[v.a,v.b]:[v.b,v.a];A.push(B('VPN '+nodeName(a.node)+' – '+nodeName(b.node),FE(`aucun tunnel vers ${nodeName(a.node)} trouvé dans la configuration de ${nodeName(b.node)}.`,`no tunnel to ${nodeName(a.node)} found in the configuration of ${nodeName(b.node)}.`)));continue}
+      if(!v.on)A.push(B('VPN '+nodeName(v.a.node)+' – '+nodeName(v.b.node),FE('désactivé d\'un côté au moins.','disabled on at least one side.')));
+      const u=(l,k)=>[...new Set(l.filter(x=>x.on).flatMap(x=>x[k]))].sort();for(const[a,b,x,y]of[[v.a,v.b,v.va,v.vb],[v.b,v.a,v.vb,v.va]]){const loc=u(x,'local'),rem=u(y,'remote');if(loc.length&&rem.length&&loc.join()!==rem.join())A.push(B('VPN '+nodeName(a.node)+' – '+nodeName(b.node),FE(`${nodeName(a.node)} annonce ${this.cut(loc)}, ${nodeName(b.node)} attend ${this.cut(rem)}.`,`${nodeName(a.node)} announces ${this.cut(loc)}, ${nodeName(b.node)} expects ${this.cut(rem)}.`)))}
+      const lost=[[v.va,v.b],[v.vb,v.a]].flatMap(([l,o])=>{const w=SITES.pub(o);return l.flatMap(x=>x.peers.filter(p=>ip2n(p)!=null&&!w.has(p)).map(p=>p+' ('+nodeName(o.node)+')'))});if(lost.length)Q.push(B(FE('adresses de secours des VPN','VPN backup addresses'),this.cut([...new Set(lost)])+FE(' ne figurent sur aucun accès Internet des fichiers importés.',' are on no Internet access of the imported files.')))}
+    if(multi){const n=new Map();for(const t of sites)for(const d of t.devs)if(d.kind!=='switch')for(const x of SITES.lan(d))(n.get(x.net)||n.set(x.net,new Set()).get(x.net)).add(t.name);const two=[...n].filter(([k,q])=>q.size>1).map(([k,q])=>k+' ('+[...q].join(', ')+')');if(two.length)A.push(B(FE('même réseau sur plusieurs sites','same network on several sites'),this.cut(two)+'.'))}
+    for(const x of siteNotes)Q.push(x[0].toUpperCase()+x.slice(1)+'.');for(const x of new Set(rep.filter(q=>q.k==='out').flatMap(q=>q.notes||[])))Q.push(x[0].toUpperCase()+x.slice(1).replace(/\. À vérifier$/,', à vérifier')+'.');
+    if(all.some(d=>d.kind==='firewall'&&Object.keys(d.addr).length)&&!list.some(x=>x.k==='inv'))Q.push(B(FE('serveurs connus seulement par les objets du pare-feu','servers only known from firewall objects'),FE('certains n\'existent peut-être plus.','some may no longer exist.')));
+    for(const x of (mk?mk.notes:[]).filter(x=>!/^(borne\(s\)|access point\(s\))/.test(x)))Q.push(x[0].toUpperCase()+x.slice(1)+'.');
+    const ko=bad.filter(x=>x.k==='bad');if(ko.length)M.push(B(FE('fichiers illisibles','unreadable files'),ko.slice(0,10).map(x=>x.name+(x.why?' ('+x.why.replace(/\.$/,'')+')':'')).join(' ; ')+(ko.length>10?'…':'')+'.'));
+    for(const x of rep.filter(q=>q.k==='out'&&q.warn))M.push(B(x.f,x.warn+'.'));
+    if(!list.some(x=>x.k==='inv'))M.push(B(FE('exports AD et DHCP','AD and DHCP exports'),FE('ils donneraient le nom et l\'adresse des postes et des imprimantes.','they would give the name and address of the workstations and printers.')));
+    if(!all.some(d=>d.kind!=='switch'))M.push(B(FE('pare-feu ou routeur','firewall or router'),FE('aucune configuration importée : ni accès Internet, ni règles, ni passerelles.','no configuration imported: no Internet access, rules or gateways.')));
+    const sec=(h,l)=>l.length?'\n## '+h+'\n'+[...new Set(l)].slice(0,40).map(x=>'- '+x).join('\n')+'\n':'',n=list.filter(x=>x.k!=='skip').length;
+    return'# '+title+FE(' : notes de l\'import',': import notes')+'\n\n'+FE(`Schéma dessiné automatiquement le ${new Date().toLocaleDateString(I18N.loc)} à partir de ${n} fichier(s). Constats tirés des seuls fichiers importés, à vérifier avant d'agir. Aucun mot de passe ni clé n'est repris ici.`,`Diagram drawn automatically on ${new Date().toLocaleDateString(I18N.loc)} from ${n} file(s). Findings come from the imported files only; check them before acting. No password or key is copied here.`)+'\n'
+      +sec(FE('À vérifier en priorité','To check first'),P)+sec(FE('Anomalies relevées','Anomalies found'),A)+sec(FE('À confirmer','To confirm'),Q)+sec(FE('Non dessiné','Not drawn'),N)+sec(FE('Pour compléter','To complete'),M)}};
 /* ---------- import groupé : tous les fichiers d'un client d'un coup ----------
    On dépose ensemble configurations (.exp, .bin, .conf, .txt…), inventaires CSV (AD, DHCP) ou scans Nmap, tables MAC / LLDP / ARP et tableaux de flux.
    Chaque fichier est reconnu d'après son contenu, puis appliqué dans l'ordre qui fait marcher la suite : configurations (une seule page, toutes ensemble,
@@ -5481,7 +5720,7 @@ const BULK={
   read(fs){return Promise.all(fs.slice(0,this.MAXF).map(f=>this.SKIP.test(this.ext(f.name))?Promise.resolve({name:f.name,text:'',skip:/^(vsdx|vsdm)$/.test(this.ext(f.name))?FE('schéma Isomesh ou Visio : à importer seul','Isomesh or Visio diagram: import it on its own'):FE('format non pris en charge','unsupported format')}):CFGIMP.readOne(f).then(x=>({...x,time:f.lastModified||0,path:f.webkitRelativePath||f.relPath||''})).catch(e=>({name:f.name,text:'',err:String(e&&e.message||e)}))))},
   async open(fs){if(!this.canWrite())return toast('🔒 Lecture seule');const l=await this.read(fs),items=l.map(x=>this.item(x));
     this.items=items;this.show()},
-  item(x){const k=this.kind(x);/* les mêmes noms de fichiers reviennent pour chaque site : le dossier les distingue */return{name:k.mk&&x.path?x.path.split('/').slice(-2).join('/'):x.name,time:x.time||0,...k,on:k.k!=='bad'&&k.k!=='skip'}},
+  item(x){const k=this.kind(x);/* les mêmes noms de fichiers reviennent pour chaque site : le dossier les distingue */return{name:k.mk&&x.path?x.path.split('/').slice(-2).join('/'):x.name,time:x.time||0,path:x.path||'',dir:String(x.path||'').split('/').slice(0,-1).join('/'),...k,on:k.k!=='bad'&&k.k!=='skip'}},
   home(){return NET.on&&(HOME.isOpen()||!NET.diag)},
   show(){const items=this.items,home=this.home(),ok=items.filter(x=>x.on&&this.STEPS.some(s=>s[0]===x.k)),cfg=items.filter(x=>x.on&&x.k==='config'),mk=cfg.filter(x=>x.mk).length;
     const pgEmpty=!home&&!page().items.some(i=>i.kind==='node'||i.kind==='zone');
@@ -5489,13 +5728,13 @@ const BULK={
     const row=(x,i)=>`<label class="blk-r${x.on?'':' off'}"><input type="checkbox" data-bi="${i}"${x.on?' checked':''}${this.STEPS.some(s=>s[0]===x.k)?'':' disabled'}><b>${esc(x.name)}</b><small>${esc(x.det||x.why||'')}</small></label>`;
     const sec=([k,l])=>{const xs=items.map((x,i)=>[x,i]).filter(([x])=>x.k===k);return xs.length?`<h5>${esc(l)}</h5>`+xs.map(([x,i])=>row(x,i)).join(''):''};
     const bad=items.map((x,i)=>[x,i]).filter(([x])=>x.k==='bad'||x.k==='skip');
-    const defT=this.title||(cfg.length===1&&cfg[0].dev?cfg[0].dev.host:cfg.length&&!mk?FE('Infrastructure — ','Infrastructure — ')+cfg.length+FE(' équipements',' devices'):FE('Import du ','Import of ')+new Date().toLocaleDateString(I18N.loc));
+    const roots=new Set(items.map(x=>(x.path||'').split('/')).map(p=>p.length>1?p[0]:'')),root=roots.size===1?[...roots][0].replace(/_/g,' '):'';const defT=this.title||root||(cfg.length===1&&cfg[0].dev?cfg[0].dev.host:cfg.length&&!mk?FE('Infrastructure — ','Infrastructure — ')+cfg.length+FE(' équipements',' devices'):FE('Import du ','Import of ')+new Date().toLocaleDateString(I18N.loc));
     const c=fmodal(`<h3>${FE('Importer un dossier client','Import a customer folder')}</h3>
       <p class="tips" style="margin-top:0">${FE(`${items.length} fichier(s) lu(s), ${ok.length} reconnu(s). Ils seront appliqués dans cet ordre. `,`${items.length} file(s) read, ${ok.length} recognised. They will be applied in this order. `)}${dest}</p>
       ${home?`<div style="margin:6px 0 10px">${F(FE('Nom du schéma','Diagram name'),`<input id="blkTitle" value="${esc(defT)}">`)}</div>`:''}
       <div class="blk-l">${this.STEPS.map(sec).join('')}${bad.length?`<h5>${FE('Non repris','Skipped')}</h5>`+bad.map(([x,i])=>row(x,i)).join(''):''}</div>
-      ${cfg.length>1?`<p class="tips">${FE('Toutes les configurations sont lues ensemble : un seul schéma, des liaisons entre équipements et pas de zone en double.','All configurations are read together: one diagram, links between devices and no duplicate zone.')}</p>`:''}
-      ${cfg.length?`<label class="blk-r${this.tidy?'':' off'}"><input type="checkbox" data-btidy${this.tidy?' checked':''}><b>${FE('Présentation propre, en deux pages','Clean layout, on two pages')}</b><small>${FE('Câblage physique (qui est branché sur quel port, d\'après les tables MAC, LLDP et les descriptions) et réseaux / VLAN. Postes, téléphones et copieurs regroupés. Décochez pour garder une icône par machine, sur une seule page.','Physical wiring (what is plugged into which port, from MAC tables, LLDP and descriptions) and networks / VLANs. Workstations, phones and printers grouped. Untick to keep one icon per host, on a single page.')}</small></label>`:''}
+      ${cfg.length>1?`<p class="tips">${FE('Toutes les configurations sont lues ensemble : un seul schéma, des liaisons entre équipements et pas de zone en double. Plusieurs sites : mettez de préférence les fichiers de chacun dans un sous-dossier à son nom.','All configurations are read together: one diagram, links between devices and no duplicate zone. Several sites: preferably put the files of each one in a sub-folder with its name.')}</p>`:''}
+      ${cfg.length?`<label class="blk-r${this.tidy?'':' off'}"><input type="checkbox" data-btidy${this.tidy?' checked':''}><b>${FE('Présentation propre, page par page','Clean layout, page by page')}</b><small>${FE('Câblage physique (qui est branché sur quel port, d\'après les tables MAC, LLDP et les descriptions) et réseaux / VLAN. Postes, téléphones, copieurs et bornes regroupés. S\'il y a plusieurs sites : deux pages par site et une vue d\'ensemble avec les VPN. Les anomalies relevées sont écrites dans la documentation. Décochez pour garder une icône par machine, sur une seule page.','Physical wiring (what is plugged into which port, from MAC tables, LLDP and descriptions) and networks / VLANs. Workstations, phones, printers and access points grouped. With several sites: two pages per site and an overview with the VPNs. Anomalies found are written in the documentation. Untick to keep one icon per host, on a single page.')}</small></label>`:''}
       <div class="btns" style="justify-content:space-between"><button class="btn" data-bmore>${FE('+ Ajouter des fichiers…','+ Add files…')}</button> <button class="btn" data-bdir>${FE('+ Ajouter un dossier…','+ Add a folder…')}</button><span><button class="btn" data-close>${FE('Annuler','Cancel')}</button> <button class="btn pri" data-bgo${ok.length?'':' disabled'}>${FE('Importer','Import')} (${ok.length})</button></span></div>`,'wide');
     c.onchange=e=>{const t=e.target;if(t.dataset.btidy!==undefined){this.tidy=t.checked;this.keepTitle();this.show()}if(t.dataset.bi!==undefined){items[+t.dataset.bi].on=t.checked;this.keepTitle();this.show()}};
     c.onclick=e=>{if(e.target.closest('[data-bmore],[data-bdir]')){this.keepTitle();const f=document.createElement('input');f.type='file';f.multiple=true;
@@ -5503,29 +5742,40 @@ const BULK={
       if(e.target.closest('[data-bgo]')){const ti=$('#blkTitle');const title=(ti&&ti.value.trim())||defT;this.title='';closeModals();this.run(items.filter(x=>x.on),title)}}},
   keepTitle(){const ti=$('#blkTitle');if(ti)this.title=ti.value},
   /* application, dans l'ordre ; renvoie le compte rendu */
-  steps(list,title){const rep=[],cf=list.filter(x=>x.k==='config'&&x.dev),mkF=list.filter(x=>x.mk),mk=mkF.length?MERAKI.devs(mkF,cf.map(x=>x.dev)):null,tabs=[];let links=[];let drawn=page().items.some(i=>i.kind==='node'||i.kind==='zone')?null:page();
-    if(mk){for(const d of mk.devs)cf.push({name:'Meraki',dev:d});if(!mk.devs.length)rep.push({k:'config',f:'Meraki',warn:FE('aucun switch dans ces fichiers : il faut au moins l\'inventaire ou les ports','no switch in these files: the inventory or the ports are needed'),notes:mk.notes})}
-    if(cf.length){const r=CFGIMP.build(cf.map(x=>x.dev)),pg=page();links=r.links;
-      if(!pg.items.some(i=>i.kind==='node'||i.kind==='zone')){pg.items=r.page.items;if(this.home()||/^(page|plan)\s*\d*$/i.test(pg.name||''))pg.name=r.page.name}else{S.doc.pages.push(r.page);S.cur=S.doc.pages.length-1;drawn=r.page}
-      if(r.flows.length)S.doc.flows=[...FLOWS.list(),...r.flows];const st=r.stats;
-      rep.push({k:'config',f:(n=>n===1?(mkF[0]||cf[0]).name:n+FE(' fichiers',' files'))(cf.filter(x=>x.name!=='Meraki'||!mk).length+mkF.length),ok:FE(`${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+(st.routes||st.nat?FE(` · ${st.routes} route(s), ${st.nat} NAT`,` · ${st.routes} route(s), ${st.nat} NAT`):''),notes:[...r.notes,...(mk?mk.notes:[])]})}
+  steps(list,title,bad=[]){const rep=[],cf=list.filter(x=>x.k==='config'&&x.dev),mkF=list.filter(x=>x.mk),blank=!page().items.some(i=>i.kind==='node'||i.kind==='zone'),tidy=!!this.tidy&&(cf.length||mkF.length)>0,mk=mkF.length?MERAKI.devs(mkF,cf.map(x=>x.dev),{merge:tidy}):null,outs=list.filter(x=>x.k==='out'),tabs=[];
+    let drawn=blank?page():null,sites=[],vpn=[],multi=false;const siteNotes=[];
+    if(mk){for(const d of mk.devs)cf.push({name:'Meraki',dev:d,dir:d.dir});if(!mk.devs.length)rep.push({k:'config',f:'Meraki',warn:FE('aucun switch dans ces fichiers : il faut au moins l\'inventaire ou les ports','no switch in these files: the inventory or the ports are needed'),notes:mk.notes})}
+    /* page seule sous les yeux des étapes suivantes : deux sites peuvent avoir les mêmes adresses */
+    const only=(pg,fn)=>{if(!multi)return fn();const keep=S.doc.pages,c=S.cur;S.doc.pages=[pg];S.cur=0;try{return fn()}finally{S.doc.pages=keep;S.cur=c}};
+    if(cf.length){const sp=tidy?SITES.split(cf,mk,outs):null;multi=!!sp;sites=sp?sp.sites:[{name:title,devs:cf.map(x=>x.dev),dirs:new Set()}];if(sp)siteNotes.push(...sp.notes);const st={dev:0,zones:0,hosts:0,links:0,flows:0,routes:0,nat:0},nt=[],B=[];
+      for(const t of sites){const r=CFGIMP.build(t.devs,{lean:tidy,defer:multi}),pg=page();t.links=r.links;B.push(r);
+        if(!pg.items.some(i=>i.kind==='node'||i.kind==='zone')){pg.items=r.page.items;t.pg=pg;if(multi||this.home()||/^(page|plan)\s*\d*$/i.test(pg.name||''))pg.name=r.page.name}else{S.doc.pages.push(r.page);S.cur=S.doc.pages.length-1;drawn=t.pg=r.page}
+        if(r.flows.length)S.doc.flows=[...FLOWS.list(),...r.flows];for(const k in st)st[k]+=r.stats[k];nt.push(...r.notes.map(x=>multi?t.name+FE(' : ',': ')+x:x))}
+      if(multi)B.forEach((r,i)=>{const f=r.doFlows(B.filter(x=>x!==r),FLOWS.list());/* 2000 flux au plus dans un schéma */const room=Math.max(0,2000-FLOWS.list().length);if(f.flows.length>room){f.notes.push(FE(`${f.flows.length-room} flux au-delà de 2000 non repris`,`${f.flows.length-room} flows beyond 2000 not imported`));f.flows.length=room}st.flows+=f.flows.length;if(f.flows.length)S.doc.flows=[...FLOWS.list(),...f.flows];nt.push(...f.notes.map(x=>sites[i].name+FE(' : ',': ')+x))});
+      vpn=SITES.vpns(cf.map(x=>x.dev));
+      rep.push({k:'config',f:(n=>n===1?(mkF[0]||cf[0]).name:n+FE(' fichiers',' files'))(cf.filter(x=>x.name!=='Meraki'||!mk).length+mkF.length),ok:(multi?FE(`${sites.length} sites (${sites.map(x=>x.name).join(', ')}) · `,`${sites.length} sites (${sites.map(x=>x.name).join(', ')}) · `):'')+FE(`${st.dev} équipement(s), ${st.zones} réseau(x), ${st.hosts} machine(s), ${st.links} liaison(s), ${st.flows} flux`,`${st.dev} device(s), ${st.zones} network(s), ${st.hosts} host(s), ${st.links} link(s), ${st.flows} flow(s)`)+(st.routes||st.nat?FE(` · ${st.routes} route(s), ${st.nat} NAT`,` · ${st.routes} route(s), ${st.nat} NAT`):''),notes:[...siteNotes,...nt,...(mk?mk.notes:[])]})}
+    const siteOf=n=>sites.find(t=>t.devs.some(d=>d.node===n)||(t.pg&&t.pg.items.includes(n)))||sites[0];
     for(const x of list.filter(x=>x.k==='inv')){const pg=page();
-      if(!pg.items.some(i=>i.kind==='node')){const g=autoNetPage(x.hosts,x.name.replace(/\.[^.]+$/,''));pg.items=[...pg.items,...g.items];if(this.home()&&!cf.length)pg.name=g.name;rep.push({k:'inv',f:x.name,ok:FE(`${x.hosts.length} machine(s), plan réseau généré`,`${x.hosts.length} host(s), network plan generated`)});continue}
-      const rows=scanDiff(x.hosts,x.nmap?'nmap':'csv'),del=rows.filter(r=>r.t==='del').length,c=applyScanDiff(rows.filter(r=>r.on&&(r.t==='add'||r.t==='mod')),'down',true);
+      if(!multi&&!pg.items.some(i=>i.kind==='node')){const g=autoNetPage(x.hosts,x.name.replace(/\.[^.]+$/,''));pg.items=[...pg.items,...g.items];if(this.home()&&!cf.length)pg.name=g.name;rep.push({k:'inv',f:x.name,ok:FE(`${x.hosts.length} machine(s), plan réseau généré`,`${x.hosts.length} host(s), network plan generated`)});continue}
+      /* plusieurs sites : chaque machine va dans celui dont un réseau contient son adresse (à égalité, celui du dossier du fichier) */
+      const part=new Map(),near=multi&&(sites.find(t=>x.dir&&t.devs.length&&[...t.dirs].some(d=>d===x.dir&&!sites.some(o=>o!==t&&o.dirs.has(d))))||sites[0]);
+      if(!multi)part.set(null,x.hosts);else for(const h of x.hosts){const ip=ip2n((h.info||{}).ip),l=ip==null?[]:sites.filter(t=>t.pg.items.some(i=>i.kind==='zone'&&i.cidr&&inCidr(ip,parseCidr(i.cidr)))),t=l.includes(near)?near:l[0]||near;(part.get(t)||part.set(t,[]).get(t)).push(h)}
+      const c={a:0,m:0};let del=0;for(const[t,hs]of part)only(t&&t.pg,()=>{const rows=scanDiff(hs,x.nmap?'nmap':'csv');del+=rows.filter(r=>r.t==='del').length;const q=applyScanDiff(rows.filter(r=>r.on&&(r.t==='add'||r.t==='mod')),'down',true);c.a+=q.a;c.m+=q.m});
       rep.push({k:'inv',f:x.name,ok:FE(`${c.a} ajoutée(s), ${c.m} complétée(s)`,`${c.a} added, ${c.m} completed`),notes:del?[FE(`${del} équipement(s) du schéma absent(s) du fichier : laissé(s) tel(s) quel(s)`,`${del} diagram device(s) missing from the file: left as they are`)]:[]})}
-    if(mk)for(const{dev,r}of mk.outs){const src={n:dev.node},rows=DEVOUT.diff(r,src).filter(x=>x.t!=='same'&&x.on),c=rows.length?DEVOUT.apply(rows,src,r,true):{a:0,l:0,m:0};tabs.push({n:dev.node,r});
+    if(mk)for(const{dev,r}of mk.outs){const src={n:dev.node},c=only(siteOf(dev.node).pg,()=>{const rows=DEVOUT.diff(r,src).filter(x=>x.t!=='same'&&x.on);return rows.length?DEVOUT.apply(rows,src,r,true):{a:0,l:0,m:0}});tabs.push({n:dev.node,r});
       rep.push({k:'out',f:dev.host,ok:FE(`voisins Meraki : ${c.a} équipement(s), ${c.l} liaison(s), ${c.m} complété(s)`,`Meraki neighbours: ${c.a} device(s), ${c.l} link(s), ${c.m} completed`)})}
-    const outs=list.filter(x=>x.k==='out');
     if(outs.length){const pl=DEVOUT.plan(outs.map(x=>DEVOUT.mark(x.name)+'\n'+x.text).join('\n\n'));
+      /* membre d'une pile annoncé sous son propre nom : la pile, port « membre/port » */
+      for(const g of pl)for(const n of g.r.neigh)for(const x of cf){const k=(x.dev.units>1?x.dev.alias:[]).findIndex(a=>shortHost(a)===shortHost(n.name));if(k>=0){n.name=x.dev.host;n.ip='';if(n.rport)n.rport=(k+1)+'/'+MERAKI.port(n.rport)}}
       /* sortie sans nom d'équipement (« lldp_neighbors.txt ») : s'il ne reste qu'un switch importé sans sortie, et que tous ses ports existent, c'est la sienne */
       const lost=pl.filter(g=>!g.src.n&&!g.src.name),free=lost.length===1?cf.filter(x=>x.dev.kind==='switch'&&x.dev.fmt!=='meraki'&&!pl.some(g=>g.src.n===x.dev.node)&&!tabs.some(t=>t.n===x.dev.node)):[];
       if(free.length===1){const g=lost[0],d=free[0].dev,has=new Set(d.ifs.flatMap(i=>[TIDY.pk(i.name),...(i.po?['po'+i.po]:[])])),l=[...g.r.neigh.map(x=>x.lport),...g.r.mac.map(x=>x.port)].filter(Boolean);
         if(l.length&&l.every(p=>has.has(TIDY.pk(p)))){g.src={n:d.node};g.ded=FE(`attribué à ${d.host} : seul switch importé sans sortie, et ses ports correspondent. À vérifier`,`assigned to ${d.host}: only imported switch without an output, and its ports match. To be checked`)}}
       for(const g of pl){const fl=g.files.join(', ')||FE('sortie','output'),notes=g.ded?[g.ded]:[];
         if(!g.src.n&&!g.src.name){rep.push({k:'out',f:fl,warn:FE('équipement introuvable : mettez son nom dans le nom du fichier, ou importez ce fichier seul par « Sorties d\'équipements » et choisissez-le','device not found: put its name in the file name, or import this file alone through « Device outputs » and pick it')});continue}
-        const rows=DEVOUT.diff(g.r,g.src).filter(r=>r.t!=='same'&&r.on);
-        if(!rows.length&&g.src.n){tabs.push({n:g.src.n,r:g.r});rep.push({k:'out',f:fl,ok:nodeName(g.src.n)+FE(' : rien de nouveau',' : nothing new'),notes});continue}
-        const c=DEVOUT.apply(rows,g.src,g.r,true),sn=g.src.n||(page().items.find(i=>i.kind==='node'&&i.label===g.src.name));if(sn)tabs.push({n:sn,r:g.r});rep.push({k:'out',f:fl,ok:(g.src.n?nodeName(g.src.n):g.src.name+FE(' (créé)',' (created)'))+FE(` : ${c.a} machine(s), ${c.l} liaison(s), ${c.m} complétée(s)`,` : ${c.a} host(s), ${c.l} link(s), ${c.m} completed`),notes})}}
+        only(multi&&siteOf(g.src.n).pg,()=>{const rows=DEVOUT.diff(g.r,g.src).filter(r=>r.t!=='same'&&r.on);
+        if(!rows.length&&g.src.n){tabs.push({n:g.src.n,r:g.r});rep.push({k:'out',f:fl,ok:nodeName(g.src.n)+FE(' : rien de nouveau',' : nothing new'),notes});return}
+        const c=DEVOUT.apply(rows,g.src,g.r,true),sn=g.src.n||(page().items.find(i=>i.kind==='node'&&i.label===g.src.name));if(sn)tabs.push({n:sn,r:g.r});rep.push({k:'out',f:fl,ok:(g.src.n?nodeName(g.src.n):g.src.name+FE(' (créé)',' (created)'))+FE(` : ${c.a} machine(s), ${c.l} liaison(s), ${c.m} complétée(s)`,` : ${c.a} host(s), ${c.l} link(s), ${c.m} completed`),notes})})}}
     for(const x of list.filter(x=>x.k==='flows')){
       /* mêmes règles que dans la sauvegarde .exp importée avec, où les objets d'adresse sont connus : le CSV n'ajouterait que des doublons moins précis */
       const fw=FLOWCSV.isSonic(x.rows[x.h])&&cf.find(c=>c.dev.fmt==='sonicos'&&c.dev.rules.length);
@@ -5533,16 +5783,19 @@ const BULK={
       const r=FLOWCSV.merge(x.rows,x.h);
       rep.push({k:'flows',f:x.name,ok:FE(`${r.flows.length} flux ajouté(s)`,`${r.flows.length} flow(s) added`)+(r.dup?FE(` · ${r.dup} déjà présent(s)`,` · ${r.dup} already there`):''),notes:r.skipped.slice(0,5).concat(r.skipped.length>5?['…']:[])})}
     /* page dessinée par cet import : rangée en disposition compacte une fois tout placé (lisible à l'écran comme à l'impression) */
-    if(drawn&&drawn===page()){if(cf.length&&this.tidy){const notes=TIDY.run(drawn,cf.map(x=>x.dev),tabs,links,title);
-        rep.push({k:'tidy',f:FE('Mise en page','Layout'),ok:S.doc.pages.includes(drawn)&&page()!==drawn?FE('deux pages : câblage physique, réseaux et VLAN','two pages: physical wiring, networks and VLANs'):FE('une page : réseaux et VLAN (aucun branchement connu)','one page: networks and VLANs (no known wiring)'),notes});
-        /* les suppositions restent avec le schéma, dans sa documentation */
-        if(notes.length)S.doc.wiki=(S.doc.wiki?S.doc.wiki.replace(/\s+$/,'')+'\n\n':'')+'## '+title+FE(' : notes de l\'import du ',': notes of the import of ')+new Date().toLocaleDateString(I18N.loc)+'\n\n'+notes.map(x=>'- '+x).join('\n')+'\n'}
-      else compactPage(drawn)}
+    if(drawn&&(multi||drawn===page())){if(cf.length&&tidy){let first=null,phys=0;
+        for(const t of sites){S.cur=S.doc.pages.indexOf(t.pg);const o={site:multi?t.name:'',vpn,sites,st:{}};t.notes=TIDY.run(t.pg,t.devs,tabs.filter(x=>!multi||siteOf(x.n)===t),t.links,multi?t.name:title,o);t.st=o.st;t.W=o.W;if(o.phys)phys++;first=first||o.phys||t.pg}
+        if(multi){const pg=TIDY.overview(sites,vpn,title);S.doc.pages.splice(S.doc.pages.indexOf(first),0,pg);first=pg}
+        S.cur=S.doc.pages.indexOf(first);const n=(multi?1:0)+sites.length+phys;
+        rep.push({k:'tidy',f:FE('Mise en page','Layout'),ok:multi?FE(`${n} pages : vue d'ensemble, puis câblage physique et réseaux de chaque site`,`${n} pages: overview, then the physical wiring and networks of each site`):phys?FE('deux pages : câblage physique, réseaux et VLAN','two pages: physical wiring, networks and VLANs'):FE('une page : réseaux et VLAN (aucun branchement connu)','one page: networks and VLANs (no known wiring)'),notes:[FE('anomalies, points à confirmer et éléments non dessinés : bouton « Documentation » du schéma','anomalies, points to confirm and items not drawn: "Documentation" button of the diagram')]});
+        /* constats et suppositions restent avec le schéma, dans sa documentation */
+        const w=AUDIT.write({sites,vpn,mk,list,bad,rep,siteNotes,multi},title);if(w)S.doc.wiki=(S.doc.wiki?S.doc.wiki.replace(/\s+$/,'')+'\n\n':'')+w}
+      else if(!multi)compactPage(drawn)}
     return rep},
   async run(list,title){const home=this.home(),keep={doc:S.doc,cur:S.cur};let rep=[],err=null,doc=null;
     if(!home&&S.preview)stopPreview();
     BULK_HOLD=true;
-    try{if(home){S.doc=normDoc({v:1,title,pages:[{id:uid(),name:FE('Page 1','Page 1'),items:[]}],flows:[],customIcons:[]});S.cur=0}rep=this.steps(list,home?title:S.doc.title||title)}
+    try{if(home){S.doc=normDoc({v:1,title,pages:[{id:uid(),name:FE('Page 1','Page 1'),items:[]}],flows:[],customIcons:[]});S.cur=0}rep=this.steps(list,home?title:S.doc.title||title,(this.items||[]).filter(x=>x.k==='bad'||x.k==='skip'))}
     catch(e){err=e;console.error(e)}
     finally{if(home){doc=S.doc;S.doc=keep.doc;S.cur=keep.cur}BULK_HOLD=false}
     if(err){if(!home){S.doc=clone(S.base);S.cur=Math.min(keep.cur,S.doc.pages.length-1);refreshAll()}return toast(FE('⚠️ Import interrompu, rien n\'a été modifié : ','⚠️ Import stopped, nothing was changed: ')+(err.message||err),10000)}

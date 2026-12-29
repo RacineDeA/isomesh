@@ -29,21 +29,20 @@ test('Meraki : switchs, ports, piles, bornes et voisins ; D-Link reconnu sans no
   const d = await page.evaluate(() => {
     const p = S.doc.pages[0], by = id => p.items.find(i => i.id === id), N = p.items.filter(i => i.kind === 'node');
     return { pages: S.doc.pages.map(x => x.name), links: p.items.filter(c => c.kind === 'conn' && c.label).map(c => [by(c.from.id).label, by(c.to.id).label, c.label]), labels: N.map(n => n.label),
-      zones: S.doc.pages[1].items.filter(i => i.kind === 'zone').length, sw: S.doc.pages[1].items.filter(i => i.kind === 'node' && /^ORM-SWI/.test(i.label)).map(n => [n.label, (n.info || {}).ip || '', (n.info || {}).model]) };
+      zones: S.doc.pages[1].items.filter(i => i.kind === 'zone').length, sw: S.doc.pages[1].items.filter(i => i.kind === 'node' && /^(ORM-SWI|PILE)/.test(i.label)).map(n => [n.label, (n.info || {}).ip || '', (n.info || {}).model]) };
   });
   expect(d.pages).toEqual(['Câblage physique', 'Réseaux et VLAN']);
   expect(d.links).toEqual(expect.arrayContaining([
-    ['ORM-SWI-COEUR1', 'ORM-SWI-COEUR2', 'pile'],
-    ['ORM-SWI-COEUR1', 'ORM-SWI-ATELIER', 'M7 ↔ 28'],
+    // la pile est un seul équipement, ses ports sont numérotés « membre/port »
+    ['PILE-COEUR', 'ORM-SWI-ATELIER', '1/M7 ↔ 28'],
     ['ORM-SWI-ATELIER', 'ORM-SWI-QUAI', '27 ↔ 1/0/24'],
-    ['FW-ORME', 'ORM-SWI-COEUR1', 'X0 ↔ 1'],
-    ['FW-ORME', 'ORM-SWI-COEUR2', 'X0 (2e boîtier) ↔ 1']]));
+    ['FW-ORME', 'PILE-COEUR', 'X0 ↔ 1/1']]));
   expect(d.labels).toEqual(expect.arrayContaining(['ORM-WIF-001', 'ORM-WIF-002', 'ORM-PFW-004', 'ORM-PFW-021', '2 téléphones', 'ESX-ORM-01', 'NAS-ORM']));
   // le pare-feu n'est dessiné qu'une fois, un champ LLDP vide n'avale pas la ligne suivante, le port coupé ne donne rien
   expect(d.labels.filter(l => /sonicwall|^System|ancien poste/i.test(l))).toEqual([]);
-  // « 1-1000 » autorisés sur un trunk ne créent pas mille zones ; l'adresse de la pile n'est portée que par son membre actif
+  // « 1-1000 » autorisés sur un trunk ne créent pas mille zones ; la pile garde l'adresse de son membre actif
   expect(d.zones).toBeLessThan(8);
-  expect(d.sw).toEqual(expect.arrayContaining([['ORM-SWI-COEUR1', '10.60.99.10', 'MS390-24'], ['ORM-SWI-COEUR2', '', 'MS390-24'], ['ORM-SWI-ATELIER', '10.60.99.12', 'MS125-24P']]));
+  expect(d.sw).toEqual(expect.arrayContaining([['PILE-COEUR', '10.60.99.10', 'MS390-24'], ['ORM-SWI-ATELIER', '10.60.99.12', 'MS125-24P']]));
 });
 
 test('SonicWall : ce que la matrice dit venir d\'Internet en vient vraiment, avec ses limites', async ({ localPage: page }) => {
@@ -110,12 +109,14 @@ test('deux pare-feu : chaque port « Secondary » va au bon, les accès Internet
   const files = walk(DIR).map(f => ({ name: path.relative(DIR, f).replace(/\//g, '_'), mimeType: 'text/plain', buffer: fs.readFileSync(f) }));
   await go(page, [...files, { name: 'pare-feu-frene.exp', mimeType: 'text/plain', buffer: Buffer.from(Buffer.from(t).toString('base64') + '&&\n') }]);
   const d = await page.evaluate(() => {
-    const it = S.doc.pages[0].items, by = id => it.find(i => i.id === id) || {};
-    return { fw: it.filter(i => i.kind === 'node' && i.icon === 'firewall').map(n => n.label).sort(), globes: it.filter(i => i.kind === 'node' && i.icon === 'globe').map(n => n.x).sort((a, b) => a - b),
-      links: it.filter(c => c.kind === 'conn' && c.label).map(c => [by(c.from.id).label, by(c.to.id).label, c.label]) };
+    const at = n => S.doc.pages.find(p => p.name === n), over = at('Vue d\'ensemble').items, ph = S.doc.pages.find(p => /Câblage/.test(p.name)).items, by = id => ph.find(i => i.id === id) || {};
+    return { pages: S.doc.pages.map(p => p.name), fw: over.filter(i => i.kind === 'node' && i.icon === 'firewall').map(n => n.label).sort(), wans: over.filter(i => i.kind === 'node' && /^(globe|ont|antenna)$/.test(i.icon)).map(n => n.x).sort((a, b) => a - b),
+      links: ph.filter(c => c.kind === 'conn' && c.label).map(c => [by(c.from.id).label, by(c.to.id).label, c.label, c.desc || '']) };
   });
+  // aucun réseau commun entre les deux : deux sites, une vue d'ensemble
+  expect(d.pages[0]).toBe('Vue d\'ensemble');
   expect(d.fw).toEqual(['FW-FRENE', 'FW-ORME']);
-  expect(d.links).toContainEqual(['FW-ORME', 'ORM-SWI-COEUR2', 'X0 (2e boîtier) ↔ 1']);
-  expect(d.globes.length).toBe(4);
-  expect(Math.min(...d.globes.slice(1).map((x, i) => x - d.globes[i]))).toBeGreaterThanOrEqual(1.99);
+  expect(d.links).toContainEqual(['FW-ORME', 'PILE-COEUR', 'X0 ↔ 1/1', expect.stringContaining('X0 (2e boîtier) ↔ 2/1')]);
+  expect(d.wans.length).toBe(4);
+  expect(Math.min(...d.wans.slice(1).map((x, i) => x - d.wans[i]))).toBeGreaterThanOrEqual(1.99);
 });
