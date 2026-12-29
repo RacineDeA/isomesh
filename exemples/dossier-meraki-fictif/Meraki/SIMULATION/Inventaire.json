@@ -1,0 +1,10 @@
+﻿[
+ {
+  "name": "Switch démo",
+  "serial": "SW-ORME",
+  "model": "MS",
+  "mac": null,
+  "lanIp": "192.0.2.1",
+  "productType": "switch"
+ }
+]

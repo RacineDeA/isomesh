@@ -1,0 +1,322 @@
+﻿[
+ {
+  "portId": "1",
+  "name": "SonicWall Secondary X0",
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "1,50,99",
+  "poeEnabled": true
+ },
+ {
+  "portId": "2",
+  "name": "ESX-ORM-01 vmnic1",
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "1-1000",
+  "poeEnabled": true
+ },
+ {
+  "portId": "3",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "4",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "5",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "6",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "7",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "8",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "9",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "10",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "11",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "12",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "13",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "14",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "15",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "16",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "17",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "18",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "19",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "20",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "21",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "22",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "23",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "24",
+  "name": null,
+  "enabled": true,
+  "type": "access",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_1",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_2",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_3",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_4",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_5",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_6",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_7",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ },
+ {
+  "portId": "1_MA-MOD-8X10G_8",
+  "name": null,
+  "enabled": true,
+  "type": "trunk",
+  "vlan": 1,
+  "voiceVlan": null,
+  "allowedVlans": "all",
+  "poeEnabled": true
+ }
+]

@@ -1,0 +1,31 @@
+﻿[
+ {
+  "sourceMac": "00:00:5e:10:00:01",
+  "ports": {
+   "1::MA-MOD-8X10G::7": {
+    "lldp": {
+     "systemName": "Meraki MS125-24P - ORM-SWI-ATELIER",
+     "systemDescription": "Meraki MS125-24P Cloud Managed Switch",
+     "chassisId": "00:00:5e:10:00:03",
+     "managementVlan": 99,
+     "managementAddress": "10.60.99.12",
+     "portId": "28",
+     "portDescription": "Port 28",
+     "systemCapabilities": "MAC bridge"
+    },
+    "cdp": {
+     "deviceId": "00005e100003",
+     "platform": "MS125-24P",
+     "address": "10.60.99.12",
+     "portId": "Port 28"
+    }
+   },
+   "4": {
+    "lldp": {
+     "chassisId": "ORM-PFW-004",
+     "portId": "00:00:5e:10:03:04"
+    }
+   }
+  }
+ }
+]

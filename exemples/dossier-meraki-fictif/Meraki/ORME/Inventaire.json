@@ -1,0 +1,62 @@
+﻿[
+ {
+  "name": "ORM-SWI-COEUR1",
+  "serial": "QAAA-0001-CORE",
+  "model": "MS390-24",
+  "mac": "00:00:5e:10:00:01",
+  "lanIp": "10.60.99.10",
+  "firmware": "switch-18-1-8",
+  "productType": "switch",
+  "networkId": "N_1"
+ },
+ {
+  "name": "ORM-SWI-COEUR2",
+  "serial": "QAAA-0002-CORE",
+  "model": "MS390-24",
+  "mac": "00:00:5e:10:00:02",
+  "lanIp": "10.60.99.10",
+  "firmware": "switch-18-1-8",
+  "productType": "switch",
+  "networkId": "N_1"
+ },
+ {
+  "name": "ORM-SWI-ATELIER",
+  "serial": "QAAA-0003-ATEL",
+  "model": "MS125-24P",
+  "mac": "00:00:5e:10:00:03",
+  "lanIp": "10.60.99.12",
+  "firmware": "switch-18-1-8",
+  "productType": "switch",
+  "networkId": "N_1"
+ },
+ {
+  "name": "ORM-WIF-001",
+  "serial": "QAAA-0011-WIFI",
+  "model": "MR44",
+  "mac": "00:00:5e:10:01:01",
+  "lanIp": "10.60.50.11",
+  "firmware": "wireless-31-1-6",
+  "productType": "wireless",
+  "networkId": "N_1"
+ },
+ {
+  "name": "ORM-WIF-002",
+  "serial": "QAAA-0012-WIFI",
+  "model": "MR44",
+  "mac": "00:00:5e:10:01:02",
+  "lanIp": "10.60.50.12",
+  "firmware": "wireless-31-1-6",
+  "productType": "wireless",
+  "networkId": "N_1"
+ },
+ {
+  "name": "ORM-WIF-003",
+  "serial": "QAAA-0013-WIFI",
+  "model": "MR44",
+  "mac": "00:00:5e:10:01:03",
+  "lanIp": "10.60.50.13",
+  "firmware": "wireless-31-1-6",
+  "productType": "wireless",
+  "networkId": "N_1"
+ }
+]

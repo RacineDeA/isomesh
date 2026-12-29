@@ -1,0 +1,69 @@
+﻿[
+ {
+  "sourceMac": "00:00:5e:10:00:03",
+  "ports": {
+   "28": {
+    "lldp": {
+     "systemName": "Meraki MS390-24 - ORM-SWI-COEUR1",
+     "systemDescription": "Meraki MS390-24 Cloud Managed Switch",
+     "chassisId": "00:00:5e:10:00:01",
+     "managementVlan": 99,
+     "managementAddress": "10.60.99.10",
+     "portId": "Te1/1/7",
+     "portDescription": "TenGigabitEthernet1/1/7",
+     "systemCapabilities": "MAC bridge"
+    },
+    "cdp": {
+     "deviceId": "00005e100001",
+     "platform": "MS390-24",
+     "address": "10.60.99.10",
+     "portId": "TenGigabitEthernet1/1/7"
+    }
+   },
+   "1": {
+    "lldp": {
+     "systemName": "Meraki MR44 - ORM-WIF-001",
+     "systemDescription": "Meraki MR44 Cloud Managed AP",
+     "chassisId": "00:00:5e:10:01:01",
+     "portId": "0",
+     "systemCapabilities": "WLAN access point"
+    },
+    "cdp": {
+     "deviceId": "00005e100101",
+     "platform": "Meraki MR44 Cloud Managed AP",
+     "address": "10.60.50.11",
+     "portId": "Port 0"
+    }
+   },
+   "2": {
+    "lldp": {
+     "systemName": "Meraki MR44 - ORM-WIF-002",
+     "systemDescription": "Meraki MR44 Cloud Managed AP",
+     "chassisId": "00:00:5e:10:01:02",
+     "portId": "0",
+     "systemCapabilities": "WLAN access point"
+    },
+    "cdp": {
+     "deviceId": "00005e100102",
+     "platform": "Meraki MR44 Cloud Managed AP",
+     "address": "10.60.50.12",
+     "portId": "Port 0"
+    }
+   },
+   "3": {
+    "lldp": {
+     "chassisId": "00:00:5e:10:02:01",
+     "portId": "00:00:5e:10:02:01",
+     "systemCapabilities": "Telephone"
+    }
+   },
+   "4": {
+    "lldp": {
+     "chassisId": "00:00:5e:10:02:02",
+     "portId": "00:00:5e:10:02:02",
+     "systemCapabilities": "Telephone"
+    }
+   }
+  }
+ }
+]
