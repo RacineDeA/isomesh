@@ -90,3 +90,53 @@ test('règles automatiques SonicWall laissées de côté, VPN et DHCP lus', asyn
   expect(d.wiki).toContain('boîtier de secours actif');
   expect(d.labels).toEqual(expect.arrayContaining(['Vers Nord', 'Clients DHCP', 'Nomades (VPN SSL)']));
 });
+
+test('réseau joint par un VPN et par une route statique : dessiné une seule fois, les flux gardent leur extrémité', async ({ localPage: page }) => {
+  const add = `
+config vpn ipsec phase1-interface
+    edit "VPN-ROUTE"
+        set interface "wan1"
+        set remote-gw 203.0.113.222
+    next
+end
+config firewall address
+    edit "NET-PRESTA"
+        set subnet 172.31.9.0 255.255.255.0
+    next
+end
+config router static
+    edit 91
+        set dst 172.31.9.0 255.255.255.0
+        set device "VPN-PRESTA"
+    next
+    edit 92
+        set dst 172.31.44.0 255.255.255.0
+        set device "VPN-ROUTE"
+    next
+end
+config firewall policy
+    edit 901
+        set name "Vers prestataire"
+        set srcintf "lan"
+        set dstintf "VPN-PRESTA"
+        set srcaddr "all"
+        set dstaddr "NET-PRESTA"
+        set action accept
+        set schedule "always"
+        set service "HTTPS"
+    next
+end
+`;
+  await go(page, FILES.filter(f => /SIEGE/.test(f.path)).map(f => f.name === 'FW-SIEGE.conf' ? { ...f, text: f.text + add } : f));
+  const d = await page.evaluate(() => {
+    const I = S.doc.pages.flatMap(p => p.items), ids = new Set(I.map(i => i.id)), n = I.filter(i => i.kind === 'node' && /^(cloud|building)$/.test(i.icon)), ends = I.filter(i => i.kind === 'conn').flatMap(c => [c.from.id, c.to.id]).filter(Boolean), f = S.doc.flows.find(f => f.name === 'Vers prestataire');
+    return { far: n.map(x => [x.icon, x.label, x.sub]).sort((a, b) => a[1].localeCompare(b[1])), vpn: I.filter(i => i.media === 'vpn').length, lost: ends.filter(i => !ids.has(i)).length, dup: I.length - ids.size, dst: f && FLOWS.eName(f.dst), checks: runChecks().map(x => x.msg).filter(m => /aucun chemin|en double/.test(m)), zones: S.doc.pages.flatMap(p => p.items.filter(z => z.kind === 'zone' && /distant/.test(z.label)).map(z => [z.label, p.items.filter(n => n.kind === 'node' && zoneOfNode(n, p) === z).map(n => n.label)])), dead: S.doc.flows.flatMap(f => [f.src, f.dst]).filter(e => e && e.id && !ids.has(e.id)).length };
+  });
+  expect(d.far).toEqual([['building', 'VPN-DEPOT', '172.20.5.0/24'], ['building', 'VPN-LYON', '192.168.1.0/24'], ['building', 'VPN-PRESTA', '172.31.9.0/24'], ['building', 'VPN-ROUTE', '172.31.44.0/24']]);
+  expect(d.vpn).toBe(4);
+  expect([d.lost, d.dup, d.dead]).toEqual([0, 0, 0]);
+  // la zone du réseau distant ne reste que si un flux s'en sert : elle contient alors le site
+  expect(d.dst).toBe('Réseau distant 172.31.9.0/24 (172.31.9.0/24)');
+  expect(d.zones).toEqual([['Réseau distant 172.31.9.0/24', ['VPN-PRESTA']]]);
+  expect(d.checks).toEqual([]);
+});
