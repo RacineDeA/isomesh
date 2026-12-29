@@ -1,0 +1,15 @@
+﻿[
+ {
+  "id": "A",
+  "switchPorts": [
+   {
+    "serial": "QAAA-0003-ATEL",
+    "portId": "11"
+   },
+   {
+    "serial": "QAAA-0003-ATEL",
+    "portId": "12"
+   }
+  ]
+ }
+]

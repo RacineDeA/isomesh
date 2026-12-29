@@ -1,0 +1,20 @@
+﻿[
+ {
+  "id": "1",
+  "name": "PILE-COEUR",
+  "serials": [
+   "QAAA-0001-CORE",
+   "QAAA-0002-CORE"
+  ],
+  "members": [
+   {
+    "serial": "QAAA-0002-CORE",
+    "role": "member"
+   },
+   {
+    "serial": "QAAA-0001-CORE",
+    "role": "active"
+   }
+  ]
+ }
+]

@@ -1,0 +1,25 @@
+Port ID : eth1/0/1
+------------------------------------------------------------
+Remote Entities Count : 1
+Entity 1
+    Chassis ID Subtype                         : Local
+    Chassis ID                                 : ORM-PFW-021
+    Port ID Subtype                            : MAC Address
+    Port ID                                    : 00-00-5E-10-03-21
+    Port Description                           :
+    System Name                                :
+    System Description                         :
+    System Capabilities                        :
+
+Port ID : eth1/0/24
+------------------------------------------------------------
+Remote Entities Count : 1
+Entity 1
+    Chassis ID Subtype                         : MAC Address
+    Chassis ID                                 : 00-00-5E-10-00-03
+    Port ID Subtype                            : Local
+    Port ID                                    : 27
+    Port Description                           : Port 27
+    System Name                                : ORM-SWI-ATELIER
+    System Description                         : Meraki MS125-24P Cloud Managed PoE Switch
+    System Capabilities                        : Bridge
