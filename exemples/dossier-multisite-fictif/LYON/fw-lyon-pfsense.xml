@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<pfsense>
+  <version>22.9</version>
+  <system><hostname>fw-lyon</hostname><domain>exemple.test</domain></system>
+  <interfaces>
+    <wan><enable/><if>igb0</if><descr>WAN fibre</descr><ipaddr>198.51.100.50</ipaddr><subnet>29</subnet><gateway>WANGW</gateway></wan>
+    <lan><enable/><if>igb1</if><descr>LAN</descr><ipaddr>192.168.1.254</ipaddr><subnet>24</subnet></lan>
+  </interfaces>
+  <gateways><gateway_item><interface>wan</interface><gateway>198.51.100.49</gateway><name>WANGW</name><defaultgw/></gateway_item></gateways>
+  <dhcpd><lan><enable/><range><from>192.168.1.100</from><to>192.168.1.199</to></range></lan></dhcpd>
+  <ipsec>
+    <phase1><ikeid>1</ikeid><interface>wan</interface><remote-gateway>198.51.100.10</remote-gateway><pre-shared-key>SECRET-FICTIF</pre-shared-key><descr>Vers siege</descr></phase1>
+    <phase2><ikeid>1</ikeid><mode>tunnel</mode><localid><type>lan</type></localid><remoteid><type>network</type><address>10.10.20.0</address><netbits>24</netbits></remoteid></phase2>
+  </ipsec>
+  <aliases><alias><name>SRV_LYON</name><type>host</type><address>192.168.1.10</address><descr>Serveur de fichiers</descr></alias></aliases>
+  <filter>
+    <rule><type>pass</type><interface>lan</interface><protocol>tcp</protocol><source><network>lan</network></source><destination><any/><port>443</port></destination><descr>Web</descr></rule>
+  </filter>
+</pfsense>
