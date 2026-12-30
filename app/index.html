@@ -4615,7 +4615,7 @@ const CFGIMP={
     /* une entrée d'ACL ramenée à l'écriture Cisco : masques en /n, groupes d'adresses et de ports nommés */
     const ace=s=>{const w=s.replace(/(\d+\.\d+\.\d+\.\d+)\/(\d+\.\d+\.\d+\.\d+)/g,(x,a,k)=>a+'/'+this.len(k)).split(/\s+/),o=[];let k=0;if(/^\d+$/.test(w[0]))k++;if(!/^(permit|deny)$/.test(w[k]||''))return'';o.push(w[k++],w[k++]||'any');
       const ad=()=>{const x=w[k++];if(!x)return;if(x==='any'||ip2n(x.split('/')[0])!=null)o.push(x);else o.push('object-group',x)},po=()=>{const x=w[k];if(/^(eq|gt|lt)$/.test(x||'')){o.push(x,w[k+1]||'');k+=2}else if(x==='range'){o.push(x,w[k+1]||'',w[k+2]||'');k+=3}else if(x==='group'){const g=w[k+1];k+=2;return g}return''};
-      ad();po();ad();const g=po();if(g&&d.svc[g])o.push('object-group',g);return o.join(' ')};
+      ad();po();ad();const g=po();if(g){/* un groupe de ports vaut pour le protocole de la règle ; absent du fichier : signalé, pas « tous les ports » */const pr=o[1].toUpperCase(),n=g+'/'+pr,l=d.svc[g];d.svc[n]=l&&l[0].ports?[{p:pr,ports:l[0].ports}]:[{unres:g}];o.push('object-group',n)}return o.join(' ')};
     for(const b of B){const m=b.h.match(/^object-group (ip address|port) (\S+)/);if(!m)continue;const l=[];for(const{s:k}of b.k){let q;const x=k.replace(/^\d+\s+(?=\S)/,'');
         if(m[1]!=='port'&&(q=x.match(/^(\d+\.\d+\.\d+\.\d+)(?:\/(\S+))?$/)))l.push({cidr:this.net(q[1],q[2]?this.len(q[2]):32)});
         else if(m[1]==='port'&&(q=x.match(/^(eq|gt|lt|range) (\S+)(?: (\S+))?/)))l.push(q[1]==='eq'?this.port(q[2]):q[1]==='range'?this.port(q[2])+'-'+this.port(q[3]):q[1]==='gt'?(+this.port(q[2])+1)+'-65535':'1-'+(+this.port(q[2])-1))}

@@ -56,6 +56,9 @@ test('AOS-CX : agrégats, passerelles virtuelles, VSX, ACL avec groupes, routes'
   expect(e.I['Port 1/1/1'].ip).toEqual(['192.0.2.1/31']);
   expect(e.I['1/1/1.110']).toMatchObject({ vlan: '110', phys: false });
   expect(e.I['Port 1/1/2']).toMatchObject({ native: '20', trunk: 'all' });
+  // groupe de ports : protocole de la règle ; groupe absent du fichier : signalé, pas « tous les ports »
+  const g = await page.evaluate(() => CFGIMP.parse('!Version ArubaOS-CX GL.10.10.1000\nhostname CX3\nobject-group port DNS\n    10 eq 53\naccess-list ip A\n    10 permit udp any any group DNS\n    20 permit tcp any any group ABSENT\ninterface vlan 5\n    ip address 10.5.0.1/24\n    apply access-list ip A routed-in\n', 'x').rules.map(r => r.svc));
+  expect(g).toEqual([[{ p: 'UDP', ports: ['53'] }], [{ unres: 'ABSENT' }]]);
   // les Cisco restent des Cisco
   expect(await page.evaluate(l => l.map(t => CFGIMP.detect(t)), ['SW-CORE-ios-xe.txt', 'SW-ETAGE1-ios.txt', 'SW-DC-nxos.txt', 'SW-AGENCE-dgs1510.txt', 'SW-ETAGE2-dlink.cfg'].map(f => read('configs-fictives/' + f)))).toEqual(['ios', 'ios', 'nxos', 'ios', 'dlink']);
 });
